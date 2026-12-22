@@ -1,7 +1,7 @@
 #!/bin/zsh
 # Builds and publishes the version in project.yml.
 #
-#   scripts/release.sh dist       build, notarize and sign Foo.dmg and its appcast. Publishes nothing.
+#   scripts/release.sh dist       test, build, notarize and sign Foo.dmg and its appcast. Publishes nothing.
 #   scripts/release.sh publish    push the tag and publish what `dist` has built
 #
 # The keychain needs a Developer ID certificate, the notarytool profile "foo-notary",
@@ -32,7 +32,23 @@ feed=$out/feed
 check_source() {
     [[ -z $(git status --porcelain) ]] || die "there are uncommitted changes"
     [[ -s $notes ]] || die "$notes is missing"
-    [[ -z $(git ls-remote --tags origin refs/tags/$tag) ]] || die "$tag is already published"
+    [[ $(curl -sSL -o /dev/null -w '%{http_code}' https://github.com/$repository/releases/download/$tag/appcast.xml) == 404 ]] \
+        || die "$tag is already published"
+    # An interrupted run may have pushed the tag already.
+    local tagged=$(tagged_commit)
+    [[ -z $tagged || $tagged == $(git rev-parse HEAD) ]] || die "$tag points to another commit"
+}
+
+# The commit of the tag on GitHub. The last line is the commit of an annotated tag.
+tagged_commit() { git ls-remote origin "refs/tags/$tag" "refs/tags/$tag^{}" | tail -1 | cut -f1 }
+
+push_tag() {
+    git fetch --quiet origin main
+    git merge-base --is-ancestor HEAD origin/main || die "push main first"
+    [[ -z $(tagged_commit) ]] || return 0
+    git rev-parse -q --verify refs/tags/$tag >/dev/null || git tag -a $tag -m "Foo $version"
+    [[ $(git rev-parse "$tag^{commit}") == $(git rev-parse HEAD) ]] || die "the local tag $tag points to another commit"
+    git push --quiet origin refs/tags/$tag
 }
 
 # Installed copies compare build numbers, so a lower one would never be offered.
@@ -52,6 +68,9 @@ dist() {
     check_source
     check_build_number
     xcrun notarytool history --keychain-profile $profile >/dev/null || die "the notarytool profile $profile does not work"
+
+    step "Test"
+    make test
     rm -rf $out
     mkdir -p $feed
 
@@ -89,6 +108,8 @@ dist() {
         --download-url-prefix https://github.com/$repository/releases/download/$tag/ \
         --link https://github.com/$repository $feed
     grep -q "<sparkle:version>$build<" $feed/appcast.xml || die "the appcast does not contain build $build"
+    swift scripts/verify-update.swift $(plutil -extract SUPublicEDKey raw $out/export/Foo.app/Contents/Info.plist) \
+        $(sed -nE 's/.*<enclosure .*sparkle:edSignature="([^"]+)".*/\1/p' $feed/appcast.xml) $feed/Foo.dmg
 
     git rev-parse HEAD > $out/commit
     step "Ready: $feed/Foo.dmg"
@@ -101,16 +122,14 @@ publish() {
     [[ -f $out/commit ]] || die "run \`make dist\` first"
     local commit=$(<$out/commit)
     [[ $commit == $(git rev-parse HEAD) ]] || die "the disk image was built from another commit"
-    git fetch --quiet origin main
-    git merge-base --is-ancestor $commit origin/main || die "push main first"
 
     step "Publish $tag"
-    git rev-parse -q --verify refs/tags/$tag >/dev/null || git tag -a $tag -m "Foo $version"
-    [[ $(git rev-parse "$tag^{commit}") == $commit ]] || die "$tag points to another commit"
-    git push --quiet origin refs/tags/$tag
-    # A draft is not visible, so nobody gets a release without its files.
-    gh release create $tag -R $repository --verify-tag --draft --title "Foo $version" --notes-file $notes \
-        $feed/Foo.dmg $feed/appcast.xml
+    push_tag
+    # A draft is not visible, so nobody gets a release without its files. An
+    # interrupted run may have left one.
+    gh release view $tag -R $repository >/dev/null 2>&1 \
+        || gh release create $tag -R $repository --verify-tag --draft --title "Foo $version" --notes-file $notes
+    gh release upload $tag -R $repository --clobber $feed/Foo.dmg $feed/appcast.xml
     local file expected
     for file in Foo.dmg appcast.xml; do
         expected=sha256:$(shasum -a 256 $feed/$file | cut -d' ' -f1)

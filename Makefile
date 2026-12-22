@@ -30,7 +30,7 @@ install: ## Build Release and copy it to /Applications
 e2e: ## Drive the development build through its CLI
 	@scripts/e2e.sh $(APP)
 
-dist: ## Build the notarized disk image and its appcast in build/release
+dist: ## Test, then build the notarized disk image and its appcast in build/release
 	@scripts/release.sh dist
 
 publish: ## Publish what `make dist` has built on GitHub
