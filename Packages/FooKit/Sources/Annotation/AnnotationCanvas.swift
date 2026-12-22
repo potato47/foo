@@ -78,6 +78,9 @@ public final class AnnotationCanvas: NSView, NSTextViewDelegate {
         guard let context = NSGraphicsContext.current?.cgContext else { return }
         let origin = shownRect.origin
         context.translateBy(x: -origin.x, y: -origin.y)
+        // Views draw outside their bounds by default. Only the knobs may.
+        context.saveGState()
+        context.clip(to: shownRect)
         if drawsImage {
             context.interpolationQuality = .high
             AnnotationRenderer.drawUpright(document.image.image, in: document.imageBounds, context: context)
@@ -87,6 +90,7 @@ public final class AnnotationCanvas: NSView, NSTextViewDelegate {
             on: document.image,
             in: context,
         )
+        context.restoreGState()
         drawSelection(in: context)
         if document.tool == .crop { drawCrop(in: context) }
     }
@@ -280,6 +284,8 @@ public final class AnnotationCanvas: NSView, NSTextViewDelegate {
         case 51, 117: // Delete
             guard document.selectedID != nil else { return false }
             document.deleteSelected()
+        case 36 where document.tool == .crop, 76 where document.tool == .crop: // Return
+            document.tool = .arrow
         case 6 where modifiers == .command: // Z
             document.undo()
         case 6 where modifiers == [.command, .shift]:

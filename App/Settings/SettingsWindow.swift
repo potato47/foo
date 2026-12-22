@@ -21,10 +21,9 @@ enum SettingsWindow {
     static func show(page: String? = nil) {
         if let page { SettingsNavigation.shared.selection = page }
         WindowCoordinator.shared.show(id: "settings") {
-            let window = NSWindow.hosting(
-                SettingsView(registry: AppDelegate.shared.registry),
-                title: tr("Settings"), size: CGSize(width: 760, height: 560),
-            )
+            let view = SettingsView(registry: AppDelegate.shared.registry)
+            // The split view sets the title only when the page changes.
+            let window = NSWindow.hosting(view, title: view.title, size: CGSize(width: 760, height: 560))
             window.minSize = CGSize(width: 680, height: 440)
             window.setFrameAutosaveName("Settings")
             window.collectionBehavior.insert(.fullScreenNone)
@@ -42,6 +41,10 @@ final class SettingsNavigation {
 private struct SettingsView: View {
     let registry: CommandRegistry
     @State private var navigation = SettingsNavigation.shared
+
+    var title: String {
+        sections.joined().first { $0.id == SettingsNavigation.shared.selection }?.title ?? tr("Settings")
+    }
 
     private var sections: [[SettingsPane]] {
         typealias Page = SettingsWindow.Page

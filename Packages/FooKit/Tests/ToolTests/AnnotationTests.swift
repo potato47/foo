@@ -1,4 +1,5 @@
 @testable import Annotation
+import AppKit
 import CaptureEngine
 import CoreGraphics
 import Testing
@@ -82,6 +83,32 @@ struct AnnotationTests {
             #expect(color(image, 60, 40) == [0, 0, 0])
             #expect(color(image, 140, 40) == [255, 255, 255])
         }
+    }
+
+    @Test @MainActor func `the canvas shows only the crop after it is confirmed`() async throws {
+        let document = AnnotationDocument(image: base, tool: .crop)
+        let canvas = AnnotationCanvas(document: document, drawsImage: true)
+        document.change { $0.crop = CGRect(x: 90, y: 10, width: 80, height: 40) }
+        let enter = try #require(NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil,
+            characters: "\r", charactersIgnoringModifiers: "\r", isARepeat: false, keyCode: 36,
+        ))
+        #expect(canvas.handleKeyDown(enter))
+        #expect(document.tool == .arrow)
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(canvas.frame.size == CGSize(width: 80, height: 40))
+        #expect(!canvas.handleKeyDown(enter))
+
+        // Nothing of the image may show around the canvas.
+        let parent = NSView(frame: CGRect(x: 0, y: 0, width: 200, height: 100))
+        parent.addSubview(canvas)
+        canvas.setFrameOrigin(CGPoint(x: 60, y: 30))
+        let bitmap = try #require(parent.bitmapImageRepForCachingDisplay(in: parent.bounds))
+        parent.cacheDisplay(in: parent.bounds, to: bitmap)
+        let scale = bitmap.pixelsWide / 200
+        #expect(bitmap.colorAt(x: 100 * scale, y: 50 * scale)?.alphaComponent == 1)
+        #expect(bitmap.colorAt(x: 30 * scale, y: 50 * scale)?.alphaComponent == 0)
+        #expect(bitmap.colorAt(x: 100 * scale, y: 15 * scale)?.alphaComponent == 0)
     }
 
     @Test func `crops after drawing`() {
