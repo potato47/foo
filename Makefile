@@ -31,7 +31,7 @@ e2e: ## Drive the development build through its CLI
 	@scripts/e2e.sh $(APP)
 
 format:
-	@swiftformat App CLI Packages
+	@swiftformat App CLI Packages scripts
 
 clean:
 	@rm -rf $(DERIVED) Foo.xcodeproj

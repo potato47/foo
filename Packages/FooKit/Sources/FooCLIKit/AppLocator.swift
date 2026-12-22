@@ -17,6 +17,10 @@ enum AppLocator {
         return AppIdentity(bundleID: bundleID ?? AppIdentity.releaseID)
     }()
 
+    /// The version of the app, which the tool always shares.
+    static let version = appURL
+        .flatMap { Bundle(url: $0)?.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String } ?? ""
+
     static var isCommandLineEnabled: Bool {
         // The app stores every setting as text.
         UserDefaults(suiteName: identity.bundleID)?.string(forKey: "cli.enabled") == "true"

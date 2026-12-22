@@ -16,6 +16,7 @@ public struct FooCLI: AsyncParsableCommand {
             退出码：0 成功，1 失败，3 用户取消，4 缺少权限，5 无法连接 App，64 参数错误。
             """,
         ),
+        version: AppLocator.version,
         subcommands: [
             Capture.self, Record.self, Export.self, OCR.self, Pin.self, PickColor.self,
             List.self, History.self, Config.self, Panel.self, Settings.self, Status.self,

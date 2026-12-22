@@ -333,10 +333,14 @@ private final class RecordingAccessory: SelectionAccessory {
                     self?.overlay?.finish()
                 } label: {
                     Label(tr("Record"), systemImage: "record.circle")
-                        .padding(.horizontal, 4)
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 12)
+                        .frame(height: 30)
+                        .background(.red, in: .capsule)
+                        .contentShape(.capsule)
                 }
-                .buttonStyle(.glassProminent)
-                .tint(.red)
+                // The system style turns gray on displays without the key window.
+                .buttonStyle(.plain)
             }
             .padding(6)
             .panelGlass(in: .capsule),
