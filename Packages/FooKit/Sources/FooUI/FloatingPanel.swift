@@ -37,6 +37,8 @@ open class FloatingPanel: NSPanel {
         let host = FirstClickHostingView(rootView: content.fooTheme())
         host.sizingOptions = [.intrinsicContentSize]
         contentView = host
+        // Its size is wrong until the first layout.
+        host.layoutSubtreeIfNeeded()
         setContentSize(host.fittingSize)
     }
 

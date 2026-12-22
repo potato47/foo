@@ -116,7 +116,7 @@ public enum AnnotationTool: String, CaseIterable, Identifiable {
         case .ellipse: "circle"
         case .pen: "scribble"
         case .highlighter: "highlighter"
-        case .text: "textformat"
+        case .text: "t.square"
         case .counter: "1.circle"
         case .pixelate: "squareshape.split.3x3"
         case .blur: "drop.halffull"

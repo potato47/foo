@@ -37,6 +37,7 @@ final class SelectionView: NSView {
     private let badge = SelectionBadge()
     private let magnifier: MagnifierView?
     private var toolbar: NSView?
+    private var toolbarSize = CGSize.zero
 
     init(displayID: CGDirectDisplayID, displayFrame: CGRect, screenshot: CapturedImage?, overlay: SelectionOverlay) {
         self.displayID = displayID
@@ -337,10 +338,19 @@ final class SelectionView: NSView {
                 if let canvas = accessory.canvas { addSubview(canvas) }
                 // The toolbar changes its size when a tool shows more options.
                 let content = accessory.toolbar.fixedSize()
-                    .onGeometryChange(for: CGSize.self) { $0.size } action: { [weak self] _ in self?.placeAccessory() }
+                    .onGeometryChange(for: CGSize.self) { $0.size } action: { [weak self] size in
+                        guard let self else { return }
+                        toolbarSize = size
+                        placeAccessory()
+                        // The handles disappear when a tool is chosen.
+                        redraw()
+                    }
                 let toolbar = FirstClickHostingView(rootView: content.fooTheme())
                 toolbar.sizingOptions = [.intrinsicContentSize]
                 addSubview(toolbar)
+                // Its size is zero until the first layout.
+                toolbar.layoutSubtreeIfNeeded()
+                toolbarSize = toolbar.fittingSize
                 self.toolbar = toolbar
             }
             placeAccessory()
@@ -359,9 +369,8 @@ final class SelectionView: NSView {
         guard let toolbar else { return }
         // Keep clear of the menu bar and the camera housing.
         let safeArea = CGRect(x: 0, y: 32, width: bounds.width, height: bounds.height - 32)
-        let size = toolbar.fittingSize
         toolbar.frame = CGRect(
-            origin: RectGeometry.toolbarOrigin(size: size, selection: rect, in: safeArea), size: size,
+            origin: RectGeometry.toolbarOrigin(size: toolbarSize, selection: rect, in: safeArea), size: toolbarSize,
         )
     }
 

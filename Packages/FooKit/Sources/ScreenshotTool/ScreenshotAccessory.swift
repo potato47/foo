@@ -101,13 +101,11 @@ private struct ScreenshotToolbar: View {
             VStack(spacing: 8) {
                 HStack(spacing: 2) {
                     AnnotationToolButtons(document: document, tools: AnnotationTool.inline)
-                    if document.canUndo || document.canRedo {
-                        separator
-                        ToolbarIcon(tr("Undo"), symbol: "arrow.uturn.backward", action: document.undo)
-                            .disabled(!document.canUndo)
-                        ToolbarIcon(tr("Redo"), symbol: "arrow.uturn.forward", action: document.redo)
-                            .disabled(!document.canRedo)
-                    }
+                    separator
+                    ToolbarIcon(tr("Undo"), symbol: "arrow.uturn.backward", action: document.undo)
+                        .disabled(!document.canUndo)
+                    ToolbarIcon(tr("Redo"), symbol: "arrow.uturn.forward", action: document.redo)
+                        .disabled(!document.canRedo)
                     separator
                     ToolbarIcon(tr("Pin to Screen"), symbol: "pin") { perform(.pin) }
                     ToolbarIcon(tr("Recognize Text"), symbol: "text.viewfinder") { perform(.recognizeText) }

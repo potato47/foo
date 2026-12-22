@@ -1,6 +1,7 @@
 import AppKit
 @testable import CaptureEngine
 @testable import CaptureUI
+@testable import ScreenshotTool
 import SwiftUI
 import Testing
 
@@ -21,6 +22,7 @@ struct SelectionTests {
     private let overlay: SelectionOverlay
     private let view: SelectionView
     private let window: NSWindow
+    private let screenshot: CapturedImage
     /// A display to the left of the main one.
     private let display = CGRect(x: -800, y: 100, width: 800, height: 600)
     private let target = ScreenContent.Window(
@@ -33,8 +35,9 @@ struct SelectionTests {
             data: nil, width: 1600, height: 1200, bitsPerComponent: 8, bytesPerRow: 0,
             space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue,
         )!
+        screenshot = CapturedImage(image: context.makeImage()!, scale: 2)
         view = SelectionView(
-            displayID: 7, displayFrame: display, screenshot: CapturedImage(image: context.makeImage()!, scale: 2),
+            displayID: 7, displayFrame: display, screenshot: screenshot,
             overlay: overlay,
         )
         window = NSWindow(contentRect: view.frame, styleMask: .borderless, backing: .buffered, defer: true)
@@ -42,11 +45,17 @@ struct SelectionTests {
     }
 
     /// `x` and `y` are relative to the top left of the display.
-    private func mouse(_ type: NSEvent.EventType, _ x: CGFloat, _ y: CGFloat, _ flags: NSEvent.ModifierFlags = []) {
-        let event = NSEvent.mouseEvent(
+    private func mouseEvent(
+        _ type: NSEvent.EventType, _ x: CGFloat, _ y: CGFloat, _ flags: NSEvent.ModifierFlags = []
+    ) -> NSEvent {
+        NSEvent.mouseEvent(
             with: type, location: CGPoint(x: x, y: 600 - y), modifierFlags: flags, timestamp: 0,
             windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1,
         )!
+    }
+
+    private func mouse(_ type: NSEvent.EventType, _ x: CGFloat, _ y: CGFloat, _ flags: NSEvent.ModifierFlags = []) {
+        let event = mouseEvent(type, x, y, flags)
         switch type {
         case .leftMouseDown: view.mouseDown(with: event)
         case .leftMouseDragged: view.mouseDragged(with: event)
@@ -126,5 +135,24 @@ struct SelectionTests {
         drag(from: CGPoint(x: 100, y: 100), to: CGPoint(x: 200, y: 200))
         key(36)
         #expect(accessory.defaultActions == 1)
+    }
+
+    /// The toolbar must not jump after it has appeared.
+    @Test func theToolbarAppearsInItsPlace() async throws {
+        let accessory = ScreenshotAccessory()
+        let overlay = SelectionOverlay(mode: .area, accessory: accessory, windows: [])
+        let view = SelectionView(displayID: 7, displayFrame: display, screenshot: screenshot, overlay: overlay)
+        window.contentView = view
+        let selection = CGRect(x: 100, y: 100, width: 300, height: 200)
+        view.mouseDown(with: mouseEvent(.leftMouseDown, 100, 100))
+        view.mouseDragged(with: mouseEvent(.leftMouseDragged, 200, 200))
+        view.mouseDragged(with: mouseEvent(.leftMouseDragged, 400, 300))
+        view.mouseUp(with: mouseEvent(.leftMouseUp, 400, 300))
+        let toolbar = try #require(view.subviews.last)
+        let first = toolbar.frame
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(first == toolbar.frame)
+        #expect(first.height > 30 && first.width > 300)
+        #expect(first.minY == selection.maxY + 10)
     }
 }
