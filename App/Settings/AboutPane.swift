@@ -1,6 +1,7 @@
 import FooCore
 import FooUI
 import SwiftUI
+import Updates
 
 struct AboutPane: View {
     var body: some View {
@@ -17,14 +18,22 @@ struct AboutPane: View {
             }
             Text(tr("Screenshots and screen recordings, one click away."))
                 .multilineTextAlignment(.center)
-            Link(destination: AppInfo.website) {
-                Label { Text(verbatim: "semicoder.dev") } icon: { Image(systemName: "globe") }
+            HStack {
+                if Updater.isEnabled {
+                    Button(tr("Check for Updates…"), systemImage: "arrow.down.circle") {
+                        Updater.shared.checkForUpdates()
+                    }
+                }
+                Link(destination: AppInfo.website) {
+                    Label { Text(verbatim: "semicoder.dev") } icon: { Image(systemName: "globe") }
+                }
             }
             .glassButton()
             .controlSize(.large)
             VStack(spacing: 2) {
                 Text(verbatim: "© 2026 semicoder.dev")
                 Text(tr("Uses Swift Argument Parser by Apple Inc., Apache License 2.0."))
+                Text(tr("Uses Sparkle by the Sparkle Project, MIT License."))
             }
             .font(.footnote)
             .foregroundStyle(.tertiary)

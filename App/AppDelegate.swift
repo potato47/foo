@@ -5,6 +5,7 @@ import FooProtocol
 import FooUI
 import RecordingTool
 import ScreenshotTool
+import Updates
 
 /// Creates the tools and connects them to the menu bar, the settings window
 /// and the command line.
@@ -41,6 +42,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         MainMenu.install()
         startCommandLine()
+        Updater.shared.start()
 
         if !SettingsStore.shared[.didOnboard] { Onboarding.show() }
     }

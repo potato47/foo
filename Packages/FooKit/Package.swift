@@ -19,9 +19,11 @@ let package = Package(
         .library(name: "Annotation", targets: ["Annotation"]),
         .library(name: "ScreenshotTool", targets: ["ScreenshotTool"]),
         .library(name: "RecordingTool", targets: ["RecordingTool"]),
+        .library(name: "Updates", targets: ["Updates"]),
     ],
     dependencies: [
         .package(url: "https://github.com/apple/swift-argument-parser", from: "1.8.2"),
+        .package(url: "https://github.com/sparkle-project/Sparkle", from: "2.11.0"),
     ],
     targets: [
         // Shared by the app and the command line tool. No AppKit.
@@ -34,6 +36,13 @@ let package = Package(
         // Pure engines. No user interface.
         .target(name: "ImageStitching"),
         .target(name: "CaptureEngine", dependencies: ["FooProtocol"]),
+
+        // Updates of the app itself.
+        .target(
+            name: "Updates",
+            dependencies: [.product(name: "Sparkle", package: "Sparkle")],
+            swiftSettings: mainActor,
+        ),
 
         // User interface and tools.
         .target(name: "FooCore", dependencies: ["FooProtocol"], resources: strings, swiftSettings: mainActor),

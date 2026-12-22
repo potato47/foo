@@ -3,10 +3,12 @@ import FooCore
 import FooUI
 import ServiceManagement
 import SwiftUI
+import Updates
 
 struct GeneralPane: View {
     @State private var settings = SettingsStore.shared
     @State private var opensAtLogin = SMAppService.mainApp.status == .enabled
+    @State private var checksForUpdates = Updater.shared.checksAutomatically
     @State private var isConfirmingClear = false
 
     var body: some View {
@@ -27,6 +29,10 @@ struct GeneralPane: View {
                 Toggle(tr("Open at login"), isOn: $opensAtLogin)
                     .onChange(of: opensAtLogin) { _, isOn in setOpensAtLogin(isOn) }
                 Toggle(tr("Play sounds"), isOn: settings.binding(.playsSounds))
+                if Updater.isEnabled {
+                    Toggle(tr("Check for updates automatically"), isOn: $checksForUpdates)
+                        .onChange(of: checksForUpdates) { _, isOn in Updater.shared.checksAutomatically = isOn }
+                }
             }
             Section {
                 Picker(tr("Keep recent items for"), selection: settings.binding(.historyDays)) {

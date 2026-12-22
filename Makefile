@@ -3,7 +3,7 @@ DERIVED := build
 XCODEBUILD := xcodebuild -project Foo.xcodeproj -scheme Foo -derivedDataPath $(DERIVED) -destination 'platform=macOS,arch=arm64' -quiet
 APP := $(DERIVED)/Build/Products/$(CONFIG)/Foo.app
 
-.PHONY: gen build test run stop install format e2e clean
+.PHONY: gen build test run stop install format e2e dist publish clean
 
 gen: ## Generate Foo.xcodeproj from project.yml
 	@xcodegen generate --quiet
@@ -29,6 +29,12 @@ install: ## Build Release and copy it to /Applications
 
 e2e: ## Drive the development build through its CLI
 	@scripts/e2e.sh $(APP)
+
+dist: ## Build the notarized disk image and its appcast in build/release
+	@scripts/release.sh dist
+
+publish: ## Publish what `make dist` has built on GitHub
+	@scripts/release.sh publish
 
 format:
 	@swiftformat App CLI Packages scripts

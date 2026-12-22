@@ -2,6 +2,7 @@ import AppKit
 import FooCore
 import FooUI
 import Observation
+import Updates
 
 /// The menu bar menus. They are visible only while a window is open, but their
 /// key equivalents are needed in every text field.
@@ -17,8 +18,11 @@ enum MainMenu {
 
     private static func make() -> NSMenu {
         let menu = NSMenu()
+        let updates: [NSMenuItem] = Updater.isEnabled
+            ? [.action(tr("Check for Updates…")) { Updater.shared.checkForUpdates() }] : []
         menu.addItem(submenu(AppInfo.name, [
             .action(tr("About Foo")) { SettingsWindow.show(.about) },
+        ] + updates + [
             .separator(),
             .action(tr("Settings…"), key: ",") { SettingsWindow.show() },
             .separator(),

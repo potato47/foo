@@ -6,11 +6,11 @@
 
 ## 安装
 
-```bash
-make install
-```
+**[下载 Foo.dmg](https://github.com/potato47/foo/releases/latest/download/Foo.dmg)**（始终为最新版本）
 
-这会构建 Release 版并复制到 `/Applications`。首次打开时按引导授予“录屏与系统录音”权限。
+打开后将 Foo 拖入“应用程序”。首次打开时按引导授予“录屏与系统录音”权限。各版本的说明见 [Releases](https://github.com/potato47/foo/releases)。
+
+Foo 每天检查一次更新，发现新版本时在面板和右键菜单中提示，由你确认后安装。可在“设置 › 通用”中关闭，或在“设置 › 关于”中手动检查。
 
 | 权限 | 用途 | 是否必需 |
 |---|---|---|
@@ -71,9 +71,10 @@ make run      # 构建并打开开发版
 make test     # 检查翻译并运行单元测试
 make e2e      # 通过命令行驱动开发版，检查生成的文件
 make format
+make install  # 构建 Release 版并复制到 /Applications
 ```
 
-开发版（Foo Dev，`dev.semicoder.foo.debug`）与正式版的权限、设置和命令行互不影响，因此需要单独授权。`make e2e` 要求开发版正在运行、已有录屏权限并已启用命令行。
+开发版（Foo Dev，`dev.semicoder.foo.debug`）与正式版的权限、设置和命令行互不影响，因此需要单独授权。开发版不检查更新。`make e2e` 要求开发版正在运行、已有录屏权限并已启用命令行。
 
 ```
 App/                    应用外壳：菜单栏、面板、设置、引导、快捷指令
@@ -89,6 +90,7 @@ Packages/FooKit/
   ImageStitching        长截图拼接
   ScreenshotTool        截图模块
   RecordingTool         录屏模块
+  Updates               应用更新（Sparkle）
 ```
 
 ### 添加工具
@@ -101,6 +103,19 @@ Packages/FooKit/
 - `register(with:settings:)`：命令行请求，以及 `foo config` 可读写的设置
 
 界面文字以英文为键，用 `tr("…")` 书写；`scripts/strings.py` 检查是否缺少中文翻译。
+
+### 发布新版本
+
+1. 在 [project.yml](project.yml) 中提高 `MARKETING_VERSION` 和 `CURRENT_PROJECT_VERSION`。更新时比较的是后者，每次发布都必须增加。
+2. 在 `releases/<版本>.md` 中写更新说明，它会显示在更新窗口和 GitHub 上。
+3. 运行 `make test` 和 `make e2e`，然后提交并推送 `main`。
+4. `make dist` 构建、签名并公证安装包，结果在 `build/release/<版本>/`，此时尚未公开。
+5. `make publish` 推送标签并公开 Release，用户随后就能下载和更新。
+
+发布用的 Mac 需要 Developer ID 证书，以及钥匙串中的两项：
+
+- 公证凭据：`xcrun notarytool store-credentials foo-notary --team-id 947ZA68N2J`
+- 更新签名私钥：Sparkle `generate_keys` 的账户 `dev.semicoder.foo`。请另外备份；丢失后，已安装的 Foo 将无法再更新。
 
 ## 限制
 

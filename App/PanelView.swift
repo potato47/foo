@@ -1,6 +1,7 @@
 import FooCore
 import FooUI
 import SwiftUI
+import Updates
 
 /// The panel below the menu bar icon, with one section for each tool.
 struct PanelView: View {
@@ -39,6 +40,21 @@ struct PanelView: View {
             }
             .buttonStyle(PanelButtonStyle())
             Spacer()
+            if let version = Updater.shared.availableVersion {
+                Button {
+                    close()
+                    Updater.shared.checkForUpdates()
+                } label: {
+                    Label(tr("Update to Foo \(version)…"), systemImage: "arrow.down.circle")
+                        .lineLimit(1)
+                        .foregroundStyle(.tint)
+                        .padding(.horizontal, 14)
+                        .frame(height: 34)
+                        .panelGlass(in: .capsule)
+                        .contentShape(.capsule)
+                }
+                .buttonStyle(PanelButtonStyle())
+            }
             Menu {
                 Button(tr("Keyboard Shortcuts…"), systemImage: "keyboard") {
                     close()
@@ -47,6 +63,12 @@ struct PanelView: View {
                 Button(tr("About Foo"), systemImage: "info.circle") {
                     close()
                     SettingsWindow.show(.about)
+                }
+                if Updater.isEnabled {
+                    Button(tr("Check for Updates…"), systemImage: "arrow.down.circle") {
+                        close()
+                        Updater.shared.checkForUpdates()
+                    }
                 }
                 Divider()
                 Button(tr("Quit Foo"), systemImage: "power") { NSApp.terminate(nil) }

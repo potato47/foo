@@ -3,6 +3,7 @@ import FooCore
 import FooUI
 import Observation
 import SwiftUI
+import Updates
 
 /// The menu bar icon and the panel below it.
 final class StatusItemController: NSObject {
@@ -70,6 +71,11 @@ final class StatusItemController: NSObject {
                 menu.addItem(entry)
             }
             menu.addItem(.separator())
+        }
+        if let version = Updater.shared.availableVersion {
+            menu.addItem(.action(tr("Update to Foo \(version)…"), symbol: "arrow.down.circle") {
+                Updater.shared.checkForUpdates()
+            })
         }
         menu.addItem(.action(tr("Settings…"), symbol: "gearshape") { SettingsWindow.show() })
         menu.addItem(.action(tr("Quit Foo"), symbol: "power") { NSApp.terminate(nil) })
