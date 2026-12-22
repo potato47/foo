@@ -6,10 +6,13 @@ import SwiftUI
 enum Onboarding {
     static func show() {
         WindowCoordinator.shared.show(id: "onboarding") {
+            // Not the key window: Foo may be in the background when the button is clicked.
+            weak var openWindow: NSWindow?
             let window = NSWindow.hosting(
-                OnboardingView { NSApp.keyWindow?.close() },
+                OnboardingView { openWindow?.close() },
                 title: "", size: CGSize(width: 480, height: 570), style: [.titled, .closable, .fullSizeContentView],
             )
+            openWindow = window
             window.titlebarAppearsTransparent = true
             window.isMovableByWindowBackground = true
             return window
