@@ -1,0 +1,107 @@
+import Foundation
+import Observation
+import OSLog
+
+/// All modules and commands, and the only place that runs a command.
+@Observable
+public final class CommandRegistry {
+    public enum HotKeyProblem: Equatable {
+        case usedBySystem
+        case usedByCommand(String)
+        case unavailable
+    }
+
+    public let modules: [any FooModule]
+    public let commands: [FooCommand]
+    public private(set) var hotKeyProblems: [String: HotKeyProblem] = [:]
+
+    /// Closes the panel and similar surfaces before a command starts.
+    @ObservationIgnored public var willRun: (_ id: String) -> Void = { _ in }
+    /// Presents a failure to the user.
+    @ObservationIgnored public var didFail: (any Error) -> Void = { _ in }
+
+    @ObservationIgnored private let settings: SettingsStore
+    @ObservationIgnored private let center = HotKeyCenter()
+    @ObservationIgnored private var registrations: [String: UInt32] = [:]
+    @ObservationIgnored private let logger = Logger(category: "commands")
+
+    public init(modules: [any FooModule], settings: SettingsStore = .shared) {
+        self.modules = modules
+        self.settings = settings
+        self.commands = modules.flatMap(\.commands)
+        for command in commands {
+            settings.register(command.hotKeySetting)
+            settings.observe(command.hotKeySetting) { [unowned self] _ in updateHotKeys() }
+        }
+    }
+
+    public func command(_ id: String) -> FooCommand? {
+        commands.first { $0.id == id }
+    }
+
+    public func run(_ id: String) {
+        Task {
+            do {
+                try await perform(id)
+            } catch {
+                guard !FooError.isCancellation(error) else { return }
+                logger.error("\(id, privacy: .public) failed: \(error.localizedDescription, privacy: .public)")
+                didFail(error)
+            }
+        }
+    }
+
+    /// Runs a command and waits for it. Failures are left to the caller.
+    public func perform(_ id: String) async throws {
+        guard let command = command(id) else {
+            logger.error("Unknown command \(id, privacy: .public)")
+            return
+        }
+        willRun(id)
+        try await command.action()
+    }
+
+    // MARK: Shortcuts
+
+    public func hotKey(for command: FooCommand) -> HotKey? {
+        settings[command.hotKeySetting].hotKey
+    }
+
+    public func setHotKey(_ hotKey: HotKey?, for command: FooCommand) {
+        settings[command.hotKeySetting] = HotKeySetting(hotKey)
+    }
+
+    public func resetHotKeys() {
+        for command in commands {
+            settings.set(nil, forName: command.hotKeySetting.name)
+        }
+    }
+
+    /// Registers every shortcut again. Shortcuts that cannot be used are
+    /// reported in `hotKeyProblems`.
+    public func updateHotKeys() {
+        suspendHotKeys()
+        var owners: [HotKey: String] = [:]
+        var problems: [String: HotKeyProblem] = [:]
+        for command in commands {
+            guard let hotKey = hotKey(for: command) else { continue }
+            if let owner = owners[hotKey] {
+                problems[command.id] = .usedByCommand(owner)
+                continue
+            }
+            do throws(HotKeyCenter.Failure) {
+                registrations[command.id] = try center.register(hotKey) { [unowned self] in run(command.id) }
+                owners[hotKey] = command.id
+            } catch {
+                problems[command.id] = error == .usedBySystem ? .usedBySystem : .unavailable
+            }
+        }
+        hotKeyProblems = problems
+    }
+
+    /// Releases all shortcuts, so that a new one can be recorded.
+    public func suspendHotKeys() {
+        registrations.values.forEach(center.unregister)
+        registrations = [:]
+    }
+}

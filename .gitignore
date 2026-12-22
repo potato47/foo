@@ -1,0 +1,9 @@
+.DS_Store
+/Foo.xcodeproj
+/build
+.build
+.swiftpm
+xcuserdata
+*.xcresult
+/App/Info.plist
+/App/Foo.entitlements

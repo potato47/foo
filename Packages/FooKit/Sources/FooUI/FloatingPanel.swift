@@ -1,0 +1,78 @@
+import AppKit
+import FooCore
+import SwiftUI
+
+/// A transparent panel above other apps that does not activate Foo.
+open class FloatingPanel: NSPanel {
+    private let acceptsKeyboard: Bool
+
+    public init(level: NSWindow.Level = .floating, acceptsKeyboard: Bool = false) {
+        self.acceptsKeyboard = acceptsKeyboard
+        super.init(
+            contentRect: .zero,
+            styleMask: [.borderless, .nonactivatingPanel, .fullSizeContentView],
+            backing: .buffered,
+            defer: false,
+        )
+        self.level = level
+        isOpaque = false
+        backgroundColor = .clear
+        hasShadow = false
+        hidesOnDeactivate = false
+        isReleasedWhenClosed = false
+        animationBehavior = .none
+        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle, .stationary]
+    }
+
+    override open var canBecomeKey: Bool {
+        acceptsKeyboard
+    }
+
+    override open var canBecomeMain: Bool {
+        false
+    }
+
+    /// Installs SwiftUI content that decides the size of the panel.
+    public func setContent(_ content: some View) {
+        let host = FirstClickHostingView(rootView: content.fooTheme())
+        host.sizingOptions = [.intrinsicContentSize]
+        contentView = host
+        setContentSize(host.fittingSize)
+    }
+
+    /// Fades the panel in, or shows it at once when motion is reduced.
+    public func fadeIn(duration: TimeInterval = 0.18) {
+        alphaValue = 0
+        if acceptsKeyboard { makeKeyAndOrderFront(nil) } else { orderFrontRegardless() }
+        animate(duration) { self.animator().alphaValue = 1 }
+    }
+
+    public func fadeOut(duration: TimeInterval = 0.15, then completion: @escaping @MainActor () -> Void = {}) {
+        animate(duration) {
+            self.animator().alphaValue = 0
+        } completion: {
+            self.orderOut(nil)
+            completion()
+        }
+    }
+
+    private func animate(
+        _ duration: TimeInterval,
+        _ changes: () -> Void,
+        completion: @escaping @MainActor () -> Void = {},
+    ) {
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 0 : duration
+            changes()
+        } completionHandler: {
+            MainActor.assumeIsolated(completion)
+        }
+    }
+}
+
+/// Reacts to the first click even though its window is not key.
+public final class FirstClickHostingView<Content: View>: NSHostingView<Content> {
+    override public func acceptsFirstMouse(for _: NSEvent?) -> Bool {
+        true
+    }
+}

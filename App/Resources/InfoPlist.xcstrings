@@ -1,0 +1,20 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "NSAudioCaptureUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Foo records system audio only while a recording with system audio is in progress." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "仅在你录制系统声音时，Foo 才会使用系统音频。" } }
+      }
+    },
+    "NSMicrophoneUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Foo records your microphone only while a recording with microphone audio is in progress." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "仅在你录制麦克风声音时，Foo 才会使用麦克风。" } }
+      }
+    }
+  },
+  "version" : "1.0"
+}

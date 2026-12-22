@@ -1,0 +1,144 @@
+import AppKit
+import CaptureUI
+import FooCore
+import FooProtocol
+import FooUI
+import RecordingTool
+import ScreenshotTool
+
+/// Creates the tools and connects them to the menu bar, the settings window
+/// and the command line.
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    static var shared: AppDelegate {
+        NSApp.delegate as! AppDelegate
+    }
+
+    private(set) var registry: CommandRegistry!
+    let screenshots = ScreenshotModule()
+    private(set) var recordings: RecordingModule!
+
+    private let router = RemoteRouter()
+    private var statusItem: StatusItemController!
+
+    func applicationDidFinishLaunching(_: Notification) {
+        Theme.start()
+        recordings = RecordingModule()
+        // To add a tool, add its module here.
+        let library = LibraryModule { [screenshots, recordings] item in
+            switch item.kind {
+            case .screenshot: screenshots.open(item)
+            case .recording: recordings!.open(item)
+            }
+        }
+        let shell = ShellModule { [unowned self] in statusItem.toggle() }
+        registry = CommandRegistry(modules: [screenshots, recordings, library, shell])
+        statusItem = StatusItemController(registry: registry)
+        registry.willRun = { [statusItem] id in
+            if id != ShellModule.panelCommand { statusItem!.close() }
+        }
+        registry.didFail = { Self.present($0) }
+        registry.updateHotKeys()
+
+        MainMenu.install()
+        startCommandLine()
+
+        if !SettingsStore.shared[.didOnboard] { Onboarding.show() }
+    }
+
+    /// macOS hides menu bar icons that do not fit, so opening the app again has
+    /// to show the panel.
+    func applicationShouldHandleReopen(_: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        if !hasVisibleWindows { statusItem.show() }
+        return true
+    }
+
+    func applicationShouldTerminate(_: NSApplication) -> NSApplication.TerminateReply {
+        router.setListening(false)
+        Task {
+            // A running recording is finished before the app quits.
+            for module in registry.modules {
+                await module.stop()
+            }
+            NSApp.reply(toApplicationShouldTerminate: true)
+        }
+        return .terminateLater
+    }
+
+    static func present(_ error: any Error) {
+        if let permission = (error as? FooError)?.permission {
+            Toast.showError(error.localizedDescription, action: (tr("Open System Settings"), permission.openSettings))
+        } else {
+            Toast.showError(error.localizedDescription)
+        }
+    }
+
+    // MARK: Command line
+
+    private func startCommandLine() {
+        let settings = SettingsStore.shared
+        settings.register(.language)
+        settings.register(.appearance)
+        settings.register(.accent)
+        settings.register(.playsSounds)
+        settings.register(.allowsCommandLine)
+
+        router.handle(StatusCommand.self) { [unowned self] _ in
+            PermissionCenter.shared.refresh()
+            let granted = PermissionCenter.shared.granted
+            return .init(
+                version: AppInfo.version,
+                processID: ProcessInfo.processInfo.processIdentifier,
+                permissions: Dictionary(uniqueKeysWithValues: Permission.allCases.map { (
+                    $0.rawValue,
+                    granted.contains($0),
+                ) }),
+                recording: recordings.status,
+            )
+        }
+        router.handle(OpenSettingsCommand.self) { [unowned self] command in
+            let pages = SettingsWindow.pages(in: registry)
+            if let page = command.page, !pages.contains(page) {
+                throw FooError.invalid(tr("The pages are \(pages.joined(separator: ", "))."))
+            }
+            SettingsWindow.show(page: command.page)
+            return Acknowledgement()
+        }
+        router.handle(ShowPanelCommand.self) { [unowned self] _ in
+            statusItem.show()
+            return Acknowledgement()
+        }
+        router.handle(ConfigGetCommand.self) { command in
+            try (command.key.map { [$0] } ?? settings.registeredNames).map { try Self.entry($0, in: settings) }
+        }
+        router.handle(ConfigSetCommand.self) { command in
+            _ = try Self.entry(command.key, in: settings)
+            guard settings.set(command.value, forName: command.key) else {
+                throw FooError.invalid(tr("“\(command.value ?? "")” is not a valid value for “\(command.key)”."))
+            }
+            return try Self.entry(command.key, in: settings)
+        }
+        for module in registry.modules {
+            module.register(with: router, settings: settings)
+        }
+
+        router.setListening(settings[.allowsCommandLine])
+        settings.observe(.allowsCommandLine) { [router] isAllowed in
+            // The answer to `foo config set cli.enabled false` is still sent.
+            Task { router.setListening(isAllowed) }
+        }
+    }
+
+    private static func entry(_ name: String, in settings: SettingsStore) throws -> SettingEntry {
+        guard let entry = settings.entry(named: name) else {
+            throw FooError.invalid(tr("There is no setting named “\(name)”."))
+        }
+        return SettingEntry(key: name, value: entry.value, defaultValue: entry.defaultValue, allowed: entry.allowed)
+    }
+}
+
+enum AppInfo {
+    static let name = Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? "Foo"
+    static let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
+    static let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "0"
+    static let website = URL(string: "https://semicoder.dev")!
+}

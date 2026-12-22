@@ -1,0 +1,108 @@
+import FooProtocol
+import SwiftUI
+
+/// Something the user can do.
+///
+/// A command is defined once. The panel, the menu, global shortcuts and
+/// Shortcuts all run it through `CommandRegistry`.
+public struct FooCommand: Identifiable {
+    public let id: String
+    public let symbol: String
+    public let defaultHotKey: HotKey?
+    private let makeTitle: () -> String
+    let action: () async throws -> Void
+
+    public init(
+        id: String,
+        title: @autoclosure @escaping () -> String,
+        symbol: String,
+        hotKey: HotKey? = nil,
+        action: @escaping () async throws -> Void,
+    ) {
+        self.id = id
+        self.symbol = symbol
+        self.defaultHotKey = hotKey
+        self.makeTitle = title
+        self.action = action
+    }
+
+    /// The title in the current language and state.
+    public var title: String {
+        makeTitle()
+    }
+
+    var hotKeySetting: SettingKey<HotKeySetting> {
+        SettingKey("hotkey.\(id)", default: HotKeySetting(defaultHotKey))
+    }
+}
+
+/// A page in the settings window.
+public struct SettingsPane: Identifiable {
+    public let id: String
+    public let symbol: String
+    public let tint: Color
+    private let makeTitle: () -> String
+    public let content: () -> AnyView
+
+    public init(
+        id: String,
+        title: @autoclosure @escaping () -> String,
+        symbol: String,
+        tint: Color,
+        @ViewBuilder content: @escaping () -> some View,
+    ) {
+        self.id = id
+        self.symbol = symbol
+        self.tint = tint
+        self.makeTitle = title
+        self.content = { AnyView(content()) }
+    }
+
+    public var title: String {
+        makeTitle()
+    }
+}
+
+/// What the menu bar icon shows while a tool is busy.
+public struct StatusIndicator: Equatable {
+    public let symbol: String
+    public let text: String
+    public let isPaused: Bool
+
+    public init(symbol: String, text: String, isPaused: Bool) {
+        self.symbol = symbol
+        self.text = text
+        self.isPaused = isPaused
+    }
+}
+
+/// One tool. The app shell knows modules only through this protocol.
+public protocol FooModule: AnyObject {
+    var id: String { get }
+    var commands: [FooCommand] { get }
+    /// The section of the menu bar panel.
+    var panelSection: AnyView? { get }
+    var settingsPane: SettingsPane? { get }
+    var statusIndicator: StatusIndicator? { get }
+    /// Adds the handlers for the command line tool and the names of settings.
+    func register(with router: RemoteRouter, settings: SettingsStore)
+    /// Called before the app quits.
+    func stop() async
+}
+
+public extension FooModule {
+    var panelSection: AnyView? {
+        nil
+    }
+
+    var settingsPane: SettingsPane? {
+        nil
+    }
+
+    var statusIndicator: StatusIndicator? {
+        nil
+    }
+
+    func register(with _: RemoteRouter, settings _: SettingsStore) {}
+    func stop() async {}
+}

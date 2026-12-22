@@ -1,0 +1,63 @@
+import AppKit
+import SwiftUI
+
+/// Opens regular windows and shows the Dock icon only while there is one.
+public final class WindowCoordinator: NSObject, NSWindowDelegate {
+    public static let shared = WindowCoordinator()
+
+    private var windows: [String: NSWindow] = [:]
+    private var closeHandlers: [ObjectIdentifier: () -> Void] = [:]
+
+    /// Shows the window with this identifier, creating it if necessary.
+    public func show(id: String, make: () -> NSWindow) {
+        if let window = windows[id] {
+            present(window)
+            return
+        }
+        let window = make()
+        windows[id] = window
+        track(window) { [weak self] in self?.windows[id] = nil }
+    }
+
+    /// Shows a window that may exist more than once, such as an editor.
+    public func track(_ window: NSWindow, onClose: @escaping () -> Void = {}) {
+        window.isReleasedWhenClosed = false
+        window.delegate = self
+        closeHandlers[ObjectIdentifier(window)] = onClose
+        present(window)
+    }
+
+    private func present(_ window: NSWindow) {
+        NSApp.setActivationPolicy(.regular)
+        NSApp.activate()
+        window.makeKeyAndOrderFront(nil)
+    }
+
+    public func windowWillClose(_ notification: Notification) {
+        guard let window = notification.object as? NSWindow else { return }
+        closeHandlers.removeValue(forKey: ObjectIdentifier(window))?()
+        if closeHandlers.isEmpty {
+            NSApp.setActivationPolicy(.accessory)
+        }
+    }
+}
+
+public extension NSWindow {
+    /// A titled window with SwiftUI content. Without a title, the content sets
+    /// it with `navigationTitle`.
+    static func hosting(
+        _ content: some View,
+        title: String? = nil,
+        size: CGSize,
+        style: NSWindow.StyleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+    ) -> NSWindow {
+        let controller = NSHostingController(rootView: content.fooTheme())
+        controller.sceneBridgingOptions = [.toolbars, .title]
+        let window = NSWindow(contentViewController: controller)
+        window.styleMask = style
+        if let title { window.title = title }
+        window.setContentSize(size)
+        window.center()
+        return window
+    }
+}
