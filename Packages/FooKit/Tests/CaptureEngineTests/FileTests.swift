@@ -157,4 +157,37 @@ struct TextRecognitionTests {
         #expect(result.combined.contains("Hello Foo 2026"))
         #expect(result.combined.contains("世界"))
     }
+
+    @Test func `long images are read in overlapping parts`() {
+        #expect(TextRecognition.tiles(width: 1000, height: 2400).count == 1)
+        for height in [2501, 4000, 7944, 30000] {
+            let tiles = TextRecognition.tiles(width: 1000, height: height)
+            #expect(tiles.count > 1)
+            #expect(tiles.first?.kept.lowerBound == 0 && tiles.last?.kept.upperBound == height)
+            for tile in tiles {
+                #expect(tile.rows.count <= 2000 && tile.rows.clamped(to: tile.kept) == tile.kept)
+            }
+            // Every row belongs to exactly one part.
+            for (tile, next) in zip(tiles, tiles.dropFirst()) {
+                #expect(tile.kept.upperBound == next.kept.lowerBound)
+            }
+        }
+    }
+
+    @Test func `reads every line of a long image once`() async throws {
+        let image = try #require(bitmap(800, 6000) { context in
+            context.setFillColor(CGColor(gray: 1, alpha: 1))
+            context.fill(CGRect(x: 0, y: 0, width: 800, height: 6000))
+            let font = CTFontCreateWithName("PingFangSC-Regular" as CFString, 34, nil)
+            for row in 0 ..< 75 {
+                context.textPosition = CGPoint(x: 30, y: 6000 - Double(row) * 80 - 60)
+                let text = NSAttributedString(string: "Line number \(row + 100) 你好世界", attributes: [.font: font])
+                CTLineDraw(CTLineCreateWithAttributedString(text), context)
+            }
+        }.makeImage())
+        let text = try await TextRecognition.recognize(image).text
+        let numbers = text.matches(of: /number (\d+)/).compactMap { Int($0.1) }
+        #expect(numbers == Array(100 ..< 175))
+        #expect(text.matches(of: /你好世界/).count == 75)
+    }
 }

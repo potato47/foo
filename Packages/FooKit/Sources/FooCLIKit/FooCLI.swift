@@ -106,9 +106,9 @@ struct Capture: FooSubcommand {
     @OptionGroup var options: GlobalOptions
 
     func validate() throws {
-        if rect != nil, target != .area { throw ValidationError(text(
-            "--rect works only with area.",
-            "--rect 只能用于 area。",
+        if rect != nil, target != .area, target != .scroll { throw ValidationError(text(
+            "--rect works only with area and scroll.",
+            "--rect 只能用于 area 和 scroll。",
         )) }
         if window != nil, target != .window { throw ValidationError(text(
             "--window works only with window.",
@@ -137,7 +137,7 @@ struct Capture: FooSubcommand {
             return try .area(Arguments.rect(rect))
         case .window: return window.map { .window($0) } ?? .selectWindow
         case .screen: return .screen(display)
-        case .scroll: return .scroll
+        case .scroll: return try .scroll(rect.map(Arguments.rect))
         }
     }
 

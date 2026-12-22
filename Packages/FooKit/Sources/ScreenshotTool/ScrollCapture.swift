@@ -18,21 +18,24 @@ final class ScrollCapture {
         var isAutomatic = false
     }
 
-    private let selection: Selection
+    /// In the global display space.
+    private let rect: CGRect
+    private let displayID: CGDirectDisplayID
     private let model = Model()
     private var isFinished = false
     private var isCancelled = false
 
-    static func run(_ selection: Selection) async throws -> CapturedImage {
-        try await ScrollCapture(selection).run()
+    static func run(_ rect: CGRect, on displayID: CGDirectDisplayID) async throws -> CapturedImage {
+        try await ScrollCapture(rect, on: displayID).run()
     }
 
-    private init(_ selection: Selection) {
-        self.selection = selection
+    private init(_ rect: CGRect, on displayID: CGDirectDisplayID) {
+        self.rect = rect
+        self.displayID = displayID
     }
 
     private func run() async throws -> CapturedImage {
-        let capturer = try await AreaCapturer(rect: selection.rect, display: selection.displayID)
+        let capturer = try await AreaCapturer(rect: rect, display: displayID)
         let worker = StitchWorker()
         let outline = makeOutline()
         let controls = makeControls()
@@ -81,12 +84,12 @@ final class ScrollCapture {
 
     /// Scrolls less than half of the area, so that frames overlap well.
     private func scroll(back: Bool) {
-        let distance = Int32(max(20, min(selection.rect.height * 0.35, 400)))
+        let distance = Int32(max(20, min(rect.height * 0.35, 400)))
         guard let event = CGEvent(
             scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1, wheel1: back ? distance : -distance, wheel2: 0,
             wheel3: 0,
         ) else { return }
-        event.location = CGPoint(x: selection.rect.midX, y: selection.rect.midY)
+        event.location = CGPoint(x: rect.midX, y: rect.midY)
         event.post(tap: .cghidEventTap)
     }
 
@@ -96,7 +99,7 @@ final class ScrollCapture {
         panel.setContent(
             Rectangle()
                 .strokeBorder(.tint, lineWidth: 2)
-                .frame(width: selection.rect.width + 8, height: selection.rect.height + 8),
+                .frame(width: rect.width + 8, height: rect.height + 8),
         )
         let frame = appKitFrame.insetBy(dx: -4, dy: -4)
         panel.setFrame(frame, display: true)
@@ -112,7 +115,7 @@ final class ScrollCapture {
             finish: { [self] in isFinished = true },
             cancel: { [self] in isCancelled = true },
         ))
-        let screen = NSScreen.screens.first { $0.displayID == selection.displayID } ?? NSScreen.screens[0]
+        let screen = NSScreen.screens.first { $0.displayID == displayID } ?? NSScreen.screens[0]
         let area = appKitFrame
         let size = panel.frame.size
         let visible = screen.visibleFrame
@@ -128,7 +131,7 @@ final class ScrollCapture {
     }
 
     private var appKitFrame: CGRect {
-        DisplayGeometry.flip(selection.rect, mainHeight: NSScreen.screens[0].frame.height)
+        DisplayGeometry.flip(rect, mainHeight: NSScreen.screens[0].frame.height)
     }
 
     private func toggleAutomatic() {

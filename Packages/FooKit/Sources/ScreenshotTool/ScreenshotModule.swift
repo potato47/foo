@@ -64,7 +64,10 @@ public final class ScreenshotModule: FooModule {
         case .recognizeText:
             try await copyText(in: image)
         case .scroll:
-            try await deliver(ScrollCapture.run(selection), copies: true, saves: false, app: selection.window?.app)
+            try await deliver(
+                ScrollCapture.run(selection.rect, on: selection.displayID),
+                copies: true, saves: false, app: selection.window?.app,
+            )
         }
     }
 
@@ -92,7 +95,7 @@ public final class ScreenshotModule: FooModule {
     private func captureScrolling() async throws {
         try await prepare(delay: 0)
         let selection = try await SelectionOverlay.select(.area)
-        let image = try await ScrollCapture.run(selection)
+        let image = try await ScrollCapture.run(selection.rect, on: selection.displayID)
         try await deliver(image, copies: true, saves: false, app: selection.window?.app)
     }
 
@@ -369,24 +372,32 @@ public final class ScreenshotModule: FooModule {
                 throw FooError.invalid(tr("There is no display with the number \(String(id))."))
             }
             return try await (Screenshot.display(id ?? displayWithPointer, showsCursor: showsCursor), nil)
-        case .scroll:
+        case let .scroll(rect?):
+            return try await (ScrollCapture.run(rect.cgRect, on: display(for: rect.cgRect).id), nil)
+        case .scroll(nil):
             let selection = try await SelectionOverlay.select(.area)
-            return try await (ScrollCapture.run(selection), selection.window?.app)
+            return try await (ScrollCapture.run(selection.rect, on: selection.displayID), selection.window?.app)
         }
     }
 
-    private func captureArea(_ rect: CGRect, showsCursor: Bool) async throws -> CapturedImage {
+    /// The display that shows most of the area.
+    private func display(for rect: CGRect) throws -> (id: CGDirectDisplayID, frame: CGRect) {
         let mainHeight = NSScreen.screens[0].frame.height
         let displays = NSScreen.screens.map {
             (id: $0.displayID, frame: DisplayGeometry.flip($0.frame, mainHeight: mainHeight))
         }
         guard let id = DisplayGeometry.bestDisplay(for: rect, among: displays),
-              let frame = displays.first(where: { $0.id == id })?.frame else {
+              let display = displays.first(where: { $0.id == id }) else {
             throw FooError.invalid(tr("The area is not on any display."))
         }
-        let display = try await Screenshot.display(id, showsCursor: showsCursor)
-        guard let image = display.cropped(
-            to: DisplayGeometry.pixelRect(of: rect, in: frame, scale: display.scale),
+        return display
+    }
+
+    private func captureArea(_ rect: CGRect, showsCursor: Bool) async throws -> CapturedImage {
+        let (id, frame) = try display(for: rect)
+        let screenshot = try await Screenshot.display(id, showsCursor: showsCursor)
+        guard let image = screenshot.cropped(
+            to: DisplayGeometry.pixelRect(of: rect, in: frame, scale: screenshot.scale),
         ) else { throw captureFailure }
         return image
     }

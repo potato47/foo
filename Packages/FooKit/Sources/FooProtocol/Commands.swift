@@ -231,8 +231,8 @@ public struct CaptureCommand: RemoteCommand {
         case window(UInt32)
         /// The display with the pointer when nil.
         case screen(UInt32?)
-        /// The user selects an area and scrolls its content.
-        case scroll
+        /// The user scrolls the content of this area, or selects one first when nil.
+        case scroll(ScreenRect?)
     }
 
     public struct Response: Codable, Sendable {
