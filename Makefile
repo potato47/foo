@@ -11,7 +11,8 @@ gen: ## Generate Foo.xcodeproj from project.yml
 build: gen ## Build the app (CONFIG=Debug|Release)
 	@$(XCODEBUILD) -configuration $(CONFIG) build
 
-test: ## Run the unit tests
+test: ## Check the translations and run the unit tests
+	@python3 scripts/strings.py
 	@cd Packages/FooKit && xcodebuild test -scheme FooKit-Package -destination 'platform=macOS,arch=arm64' -derivedDataPath ../../$(DERIVED)/tests -quiet
 
 run: build stop ## Build and launch the app

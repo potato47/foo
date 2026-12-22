@@ -1,0 +1,131 @@
+#!/bin/zsh
+# Drives a running build through its command line tool and checks the files it writes.
+# Usage: scripts/e2e.sh [path/to/Foo.app]
+#
+# Needs the Screen Recording permission and "cli.enabled". Only a test window of its own is captured.
+
+set -u
+root=${0:A:h}/..
+app=${1:-$root/build/Build/Products/Debug/Foo.app}
+foo=${app:A}/Contents/Helpers/foo
+dir=$(mktemp -d -t foo-e2e)
+typeset -i passed=0 failed=0
+typeset -A saved
+typeset -a windows
+
+cleanup() {
+    for pid in $windows; do kill $pid 2>/dev/null; done
+    for key value in ${(kv)saved}; do $foo config set $key $value >/dev/null; done
+    rm -rf $dir
+}
+trap cleanup EXIT
+trap 'exit 130' INT TERM
+
+pass() { passed+=1; print -r -- "  ok    $1" }
+fail() { failed+=1; print -r -- "  FAIL  $1: $2" }
+
+# is NAME ACTUAL EXPECTED
+is() { [[ $2 == $3 ]] && pass $1 || fail $1 "got '$2', expected '$3'" }
+# has NAME TEXT PART
+has() { [[ $2 == *$3* ]] && pass $1 || fail $1 "'$3' not found in '${2:0:200}'" }
+# near NAME ACTUAL EXPECTED TOLERANCE
+near() { (( abs(${2:-0} - $3) <= $4 )) && pass $1 || fail $1 "got '$2', expected $3 ± $4" }
+# exits NAME STATUS COMMAND...
+exits() {
+    local name=$1 expected=$2; shift 2
+    "$@" >/dev/null 2>&1
+    is $name $? $expected
+}
+zmodload zsh/mathfunc
+
+# Opens the test window and sets $window to its number.
+open_window() {
+    : > $dir/window
+    $dir/target "$@" > $dir/window &
+    windows+=($!)
+    for _ in {1..50}; do [[ -s $dir/window ]] && break; sleep 0.1; done
+    window=$(<$dir/window)
+    [[ -n $window ]] || { print -u2 "The test window did not open."; exit 1 }
+}
+# Sets $width $height $seconds $frames $audio.
+inspect() {
+    width=0 height=0 seconds=0 frames=0 audio=0
+    [[ -s $1 ]] && read -r width height seconds frames audio <<< "$($dir/media $1)"
+}
+
+print "Preparing"
+swiftc -o $dir/target $root/scripts/e2e/target.swift & compiling=$!
+swiftc -o $dir/media $root/scripts/e2e/media.swift || exit 1
+wait $compiling || exit 1
+state=$($foo status --json) || { print -u2 "Foo does not answer. Start it and allow the command line tool."; exit 1 }
+[[ $(print -r -- $state | plutil -extract permissions.screenRecording raw -) == true ]] || {
+    print -u2 "Foo has no Screen Recording permission."; exit 4
+}
+scale=$($foo list displays --json | plutil -extract 0.scale raw -)
+saved[recording.countdown]=$($foo config get recording.countdown)
+$foo config set recording.countdown 0
+
+print "Arguments and settings"
+exits "unknown command" 64 $foo nonsense
+exits "bad rectangle" 64 $foo capture area --rect 1,2
+exits "stop without a recording" 1 $foo record stop
+exits "missing window" 64 $foo capture window --window 999999999 -o $dir/none.png
+exits "missing file" 64 $foo ocr $dir/none.png
+exits "unknown setting" 64 $foo config set no.such.setting 1
+exits "bad value" 64 $foo config set gif.fps abc
+saved[gif.fps]=$($foo config get gif.fps)
+$foo config set gif.fps 12
+is "setting is stored" "$($foo config get gif.fps)" 12
+$foo config set gif.fps $saved[gif.fps]
+
+print "Screenshots"
+open_window 60 120 500 400 30
+has "window is listed" "$($foo list windows)" $window
+output=$($foo capture window --window $window --no-shadow -o $dir/window.png)
+is "prints the path" $output $dir/window.png
+inspect $dir/window.png
+is "window size" "$width×$height" "$((int(500 * scale)))×$((int(400 * scale)))"
+$foo capture area --rect 100,180,300,200 -o $dir/area.heic >/dev/null
+inspect $dir/area.heic
+is "area size" "$width×$height" "$((int(300 * scale)))×$((int(200 * scale)))"
+has "heic format" "$(file -b $dir/area.heic)" "HEIF"
+$foo capture window --window $window --format jpeg -o - > $dir/pipe.jpg
+has "jpeg to standard output" "$(file -b $dir/pipe.jpg)" "JPEG"
+text=$($foo ocr $dir/window.png)
+has "recognizes English" $text "Hello Foo"
+has "recognizes Chinese" $text "你好世界"
+has "recognizes standard input" "$($foo ocr - < $dir/window.png)" "Row 3"
+has "history" "$($foo history --limit 5)" $dir/area.heic
+
+print "Recordings"
+open_window 600 120 400 300 30 animate
+$foo record start window --window $window --system-audio -o $dir/video.mov >/dev/null
+has "status while recording" "$($foo record status)" "recording"
+exits "second recording" 1 $foo record start screen
+sleep 2
+$foo record pause
+sleep 2
+$foo record resume
+sleep 2
+output=$($foo record stop)
+is "prints the path of the recording" $output $dir/video.mov
+inspect $dir/video.mov
+is "video size" "$width×$height" "$((int(400 * scale)))×$((int(300 * scale)))"
+near "pause is left out" $seconds 4 0.8
+is "system audio" $audio 1
+$foo record start area --rect 620,180,200,100 --no-system-audio --duration 2 -o $dir/area.mp4 >/dev/null
+inspect $dir/area.mp4
+near "fixed duration" $seconds 2 0.4
+is "no audio" $audio 0
+$foo export $dir/video.mov $dir/clip.gif --from 1 --to 2 --fps 10 --width 200 >/dev/null
+inspect $dir/clip.gif
+is "GIF size" "$width×$height" "200×150"
+near "GIF frames" $frames 10 1
+near "GIF duration" $seconds 1 0.15
+$foo export $dir/video.mov $dir/clip.mp4 --from 1 --to 2.5 >/dev/null
+inspect $dir/clip.mp4
+near "trimmed duration" $seconds 1.5 0.15
+
+print
+print "$passed passed, $failed failed"
+(( failed == 0 ))
