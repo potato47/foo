@@ -46,7 +46,7 @@ struct SelectionTests {
 
     /// `x` and `y` are relative to the top left of the display.
     private func mouseEvent(
-        _ type: NSEvent.EventType, _ x: CGFloat, _ y: CGFloat, _ flags: NSEvent.ModifierFlags = []
+        _ type: NSEvent.EventType, _ x: CGFloat, _ y: CGFloat, _ flags: NSEvent.ModifierFlags = [],
     ) -> NSEvent {
         NSEvent.mouseEvent(
             with: type, location: CGPoint(x: x, y: 600 - y), modifierFlags: flags, timestamp: 0,
@@ -138,7 +138,7 @@ struct SelectionTests {
     }
 
     /// The toolbar must not jump after it has appeared.
-    @Test func theToolbarAppearsInItsPlace() async throws {
+    @Test func `the toolbar appears in its place`() async throws {
         let accessory = ScreenshotAccessory()
         let overlay = SelectionOverlay(mode: .area, accessory: accessory, windows: [])
         let view = SelectionView(displayID: 7, displayFrame: display, screenshot: screenshot, overlay: overlay)

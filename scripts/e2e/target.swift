@@ -10,7 +10,7 @@ final class ContentView: NSView {
         true
     }
 
-    override func draw(_ dirtyRect: NSRect) {
+    override func draw(_: NSRect) {
         NSColor.white.setFill()
         bounds.fill()
         let attributes: [NSAttributedString.Key: Any] = [
@@ -61,6 +61,7 @@ if mode == "scroll" {
 } else {
     window.contentView = content
 }
+
 if mode == "animate" {
     content.showsMotion = true
     Timer.scheduledTimer(withTimeInterval: 1 / 60, repeats: true) { _ in content.needsDisplay = true }
@@ -71,5 +72,6 @@ DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
     print(window.windowNumber)
     fflush(stdout)
 }
+
 DispatchQueue.main.asyncAfter(deadline: .now() + numbers[4]) { exit(0) }
 app.run()

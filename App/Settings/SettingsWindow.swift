@@ -114,7 +114,9 @@ private struct SettingsView: View {
                     }
                 }
             }
-            .navigationSplitViewColumnWidth(200)
+            // Outside of a SwiftUI scene, the column width alone is not respected.
+            .frame(minWidth: 200)
+            .navigationSplitViewColumnWidth(min: 200, ideal: 200, max: 260)
             .toolbar(removing: .sidebarToggle)
         } detail: {
             let pane = sections.joined().first { $0.id == navigation.selection }
