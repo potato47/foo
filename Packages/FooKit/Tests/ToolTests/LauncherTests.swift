@@ -126,6 +126,42 @@ struct LauncherSearchTests {
     }
 }
 
+struct LauncherPanelTests {
+    private func command(_ title: String) -> LauncherItem {
+        LauncherItem(command: title, title: title, detail: "", symbol: "") {}
+    }
+
+    @Test func `starts again each time it opens`() {
+        var weights = ["A": 2.0, "B": 1.0]
+        let model = LauncherModel { weights[$0] ?? 0 }
+        model.reset(with: [command("A"), command("B")])
+        model.query = "b"
+        model.showsNumbers = true
+        model.hovered = "B"
+        // What was just opened comes first, and is selected.
+        weights["B"] = 3
+        model.reset(with: [command("A"), command("B")])
+        #expect(model.query.isEmpty && !model.showsNumbers && model.hovered == nil)
+        #expect(model.results.map(\.title) == ["B", "A"])
+        #expect(model.selection == 0)
+    }
+
+    /// The panel is prepared while it is hidden.
+    @Test func `takes the size of its content while hidden`() {
+        let model = LauncherModel { _ in 1 }
+        let panel = LauncherPanel(model: model, open: { _ in }, dismiss: {})
+        panel.layOut()
+        let empty = panel.frame.height
+        model.reset(with: [command("A"), command("B")])
+        panel.layOut()
+        #expect(panel.frame.height > empty + 80)
+        model.reset(with: [])
+        panel.layOut()
+        #expect(panel.frame.height == empty)
+        #expect(!panel.isVisible)
+    }
+}
+
 struct LauncherStorageTests {
     private let folder = FileManager.default.temporaryDirectory.appending(path: "foo-tests-\(UUID().uuidString)")
 

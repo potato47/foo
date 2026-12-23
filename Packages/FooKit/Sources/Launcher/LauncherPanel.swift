@@ -9,32 +9,46 @@ final class LauncherPanel: FloatingPanel {
     private let open: (LauncherItem) -> Void
     private let dismiss: () -> Void
     private var monitor: Any?
+    private var area = CGRect.zero
 
     init(model: LauncherModel, open: @escaping (LauncherItem) -> Void, dismiss: @escaping () -> Void) {
         self.model = model
         self.open = open
         self.dismiss = dismiss
         super.init(level: .modalPanel, acceptsKeyboard: true)
-        setAccessibilityTitle(tr("Search Apps and Commands"))
+        setContent(LauncherView(
+            model: model,
+            open: open,
+            close: dismiss,
+            didResize: { [weak self] in self?.place($0) },
+        ))
     }
 
+    /// Appears at once. A fade would only delay the first key that is visible.
     func show(on screen: NSScreen) {
-        let area = screen.visibleFrame
-        // The field stays in place while the list below it grows.
-        let top = area.maxY - area.height * 0.2 + LauncherView.margin
-        let place = { [weak self] (size: CGSize) in
-            guard let self else { return }
-            setFrame(CGRect(
-                x: (area.midX - size.width / 2).rounded(), y: (top - size.height).rounded(),
-                width: size.width, height: size.height,
-            ), display: true)
-        }
-        setContent(LauncherView(model: model, open: open, close: dismiss, didResize: place))
-        place(frame.size)
-        fadeIn(duration: 0.1)
+        setAccessibilityTitle(tr("Search Apps and Commands"))
+        area = screen.visibleFrame
+        layOut()
+        makeKeyAndOrderFront(nil)
         focusField()
         let clicks: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown, .otherMouseDown]
         monitor = NSEvent.addGlobalMonitorForEvents(matching: clicks) { [weak self] _ in self?.dismiss() }
+    }
+
+    /// Brings the content up to date, also while the panel is hidden.
+    func layOut() {
+        guard let contentView else { return }
+        contentView.layoutSubtreeIfNeeded()
+        place(contentView.fittingSize)
+    }
+
+    /// The field stays in place while the list below it grows.
+    private func place(_ size: CGSize) {
+        let top = area.maxY - area.height * 0.2 + LauncherView.margin
+        setFrame(CGRect(
+            x: (area.midX - size.width / 2).rounded(), y: (top - size.height).rounded(),
+            width: size.width, height: size.height,
+        ), display: true)
     }
 
     private func focusField() {
@@ -51,6 +65,8 @@ final class LauncherPanel: FloatingPanel {
         monitor = nil
         // At once, so that it is not part of a screenshot.
         orderOut(nil)
+        // Ends the composition of an input method.
+        makeFirstResponder(nil)
     }
 
     override func resignKey() {

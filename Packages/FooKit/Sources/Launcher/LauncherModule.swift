@@ -29,11 +29,22 @@ public final class LauncherModule: FooModule {
     private let actions: () -> [Action]
     private let index = AppIndex()
     private let usage = UsageStore()
-    private var panel: LauncherPanel?
+    private lazy var model = LauncherModel { [usage] in usage.weight(of: $0) }
+    /// Kept while it is hidden, because building it takes longer than showing it.
+    private lazy var panel = LauncherPanel(
+        model: model,
+        open: { [weak self] in self?.run($0) },
+        dismiss: { [weak self] in self?.close() },
+    )
+    private var isOpen = false
+    private var appItems: (apps: [InstalledApp], detail: String, items: [LauncherItem])?
 
     public init(actions: @escaping () -> [Action]) {
         self.actions = actions
-        Task { [index] in await index.refresh() }
+        Task { [weak self, index] in
+            await index.refresh()
+            self?.prepare()
+        }
     }
 
     public private(set) lazy var commands: [FooCommand] = [
@@ -46,19 +57,14 @@ public final class LauncherModule: FooModule {
     // MARK: Panel
 
     private func toggle() {
-        if panel == nil { show() } else { close() }
+        if isOpen { close() } else { show() }
     }
 
     private func show() {
-        guard panel == nil, let screen = NSScreen.withPointer else { return }
-        let model = LauncherModel { [usage] in usage.weight(of: $0) }
-        model.items = items()
-        let panel = LauncherPanel(
-            model: model,
-            open: { [weak self] in self?.run($0) },
-            dismiss: { [weak self] in self?.close() },
-        )
-        self.panel = panel
+        guard !isOpen, let screen = NSScreen.withPointer else { return }
+        isOpen = true
+        // Commands and their shortcuts may have changed since `prepare`.
+        model.reset(with: items())
         panel.show(on: screen)
         Task {
             // Apps may have been installed since the last time.
@@ -69,9 +75,17 @@ public final class LauncherModule: FooModule {
     }
 
     public func close() {
-        guard let panel else { return }
-        self.panel = nil
+        guard isOpen else { return }
+        isOpen = false
         panel.close()
+        Task { prepare() }
+    }
+
+    /// Lays out the hidden panel, so that it only has to be shown.
+    private func prepare() {
+        guard !isOpen else { return }
+        model.reset(with: items())
+        panel.layOut()
     }
 
     private func run(_ item: LauncherItem) {
@@ -97,8 +111,10 @@ public final class LauncherModule: FooModule {
     }
 
     private var apps: [LauncherItem] {
-        index.apps.map { app in
-            LauncherItem(app, detail: tr("App")) {
+        let apps = index.apps, detail = tr("App")
+        if let appItems, appItems.apps == apps, appItems.detail == detail { return appItems.items }
+        let items = apps.map { app in
+            LauncherItem(app, detail: detail) {
                 do {
                     try await NSWorkspace.shared.openApplication(at: app.url, configuration: .init())
                 } catch {
@@ -106,6 +122,8 @@ public final class LauncherModule: FooModule {
                 }
             }
         }
+        appItems = (apps, detail, items)
+        return items
     }
 
     private var commandItems: [LauncherItem] {

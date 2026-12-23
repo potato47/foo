@@ -31,8 +31,12 @@ struct LauncherView: View {
                     ForEach(Array(model.results.enumerated()), id: \.element.id) { index, item in
                         LauncherRow(
                             item: item, number: model.showsNumbers ? index + 1 : nil,
-                            isSelected: index == model.selection,
+                            isSelected: index == model.selection, isHovered: item.id == model.hovered,
                         ) { open(item) }
+                            .onHover { isInside in
+                                if isInside { model.hovered = item.id }
+                                else if model.hovered == item.id { model.hovered = nil }
+                            }
                     }
                 }
                 .padding(8)
@@ -75,8 +79,8 @@ private struct LauncherRow: View {
     let item: LauncherItem
     let number: Int?
     let isSelected: Bool
+    let isHovered: Bool
     let open: () -> Void
-    @State private var isHovered = false
 
     var body: some View {
         Button(action: open) {
@@ -106,7 +110,6 @@ private struct LauncherRow: View {
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .onHover { isHovered = $0 }
         .accessibilityLabel(item.title)
         .accessibilityValue(item.detail)
         .accessibilityAddTraits(isSelected ? .isSelected : [])

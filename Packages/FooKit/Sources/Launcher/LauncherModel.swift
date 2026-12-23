@@ -48,8 +48,19 @@ struct LauncherItem: Identifiable {
         icon = .symbol(symbol)
         self.shortcut = shortcut
         // The identifier makes the English words work in every language.
-        texts = [title, id].map(SearchText.init)
+        texts = [title, id].map(Self.searchText)
         self.open = open
+    }
+
+    /// Commands are listed again each time the field opens. Reading pinyin is
+    /// too slow for that, and their few names rarely change.
+    private static var searchTexts: [String: SearchText] = [:]
+
+    private static func searchText(_ name: String) -> SearchText {
+        if let known = searchTexts[name] { return known }
+        let text = SearchText(name)
+        searchTexts[name] = text
+        return text
     }
 }
 
@@ -95,6 +106,8 @@ final class LauncherModel {
 
     private(set) var results: [LauncherItem] = []
     var selection = 0
+    /// The item below the pointer.
+    var hovered: String?
     /// Shows the numbers for ⌘1 to ⌘8.
     var showsNumbers = false
 
@@ -110,6 +123,15 @@ final class LauncherModel {
 
     var selected: LauncherItem? {
         results.indices.contains(selection) ? results[selection] : nil
+    }
+
+    /// Starts again with an empty field, because the panel is used many times.
+    func reset(with items: [LauncherItem]) {
+        query = ""
+        showsNumbers = false
+        hovered = nil
+        self.items = items
+        selection = 0
     }
 
     /// Moves through the list and continues at the other end.
