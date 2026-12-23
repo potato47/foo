@@ -15,8 +15,9 @@ public final class CommandRegistry {
     public let commands: [FooCommand]
     public private(set) var hotKeyProblems: [String: HotKeyProblem] = [:]
 
-    /// Closes the panel and similar surfaces before a command starts.
-    @ObservationIgnored public var willRun: (_ id: String) -> Void = { _ in }
+    /// Closes the panel and similar surfaces before a command starts. The panel
+    /// stays open if `keepsPanel` is true.
+    @ObservationIgnored public var willRun: (_ id: String, _ keepsPanel: Bool) -> Void = { _, _ in }
     /// Presents a failure to the user.
     @ObservationIgnored public var didFail: (any Error) -> Void = { _ in }
 
@@ -39,10 +40,10 @@ public final class CommandRegistry {
         commands.first { $0.id == id }
     }
 
-    public func run(_ id: String) {
+    public func run(_ id: String, fromHotKey: Bool = false) {
         Task {
             do {
-                try await perform(id)
+                try await perform(id, fromHotKey: fromHotKey)
             } catch {
                 guard !FooError.isCancellation(error) else { return }
                 logger.error("\(id, privacy: .public) failed: \(error.localizedDescription, privacy: .public)")
@@ -52,12 +53,12 @@ public final class CommandRegistry {
     }
 
     /// Runs a command and waits for it. Failures are left to the caller.
-    public func perform(_ id: String) async throws {
+    public func perform(_ id: String, fromHotKey: Bool = false) async throws {
         guard let command = command(id) else {
             logger.error("Unknown command \(id, privacy: .public)")
             return
         }
-        willRun(id)
+        willRun(id, fromHotKey && command.capturesPanel)
         try await command.action()
     }
 
@@ -90,7 +91,9 @@ public final class CommandRegistry {
                 continue
             }
             do throws(HotKeyCenter.Failure) {
-                registrations[command.id] = try center.register(hotKey) { [unowned self] in run(command.id) }
+                registrations[command.id] = try center.register(hotKey) { [unowned self] in
+                    run(command.id, fromHotKey: true)
+                }
                 owners[hotKey] = command.id
             } catch {
                 problems[command.id] = error == .usedBySystem ? .usedBySystem : .unavailable

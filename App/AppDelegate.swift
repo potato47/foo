@@ -47,9 +47,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         registry = CommandRegistry(modules: [screenshots, recordings, library, launcher, shell])
         launcher.registry = registry
         statusItem = StatusItemController(registry: registry)
-        registry.willRun = { [statusItem] id in
+        registry.willRun = { [statusItem] id, keepsPanel in
             if id != LauncherModule.showCommand { launcher.close() }
-            if id != ShellModule.panelCommand { statusItem!.close() }
+            if id != ShellModule.panelCommand, !keepsPanel { statusItem!.close() }
         }
         registry.didFail = { Self.present($0) }
         registry.updateHotKeys()

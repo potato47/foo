@@ -11,6 +11,7 @@ final class StatusItemController: NSObject {
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private var panel: FloatingPanel?
     private var monitors: [Any] = []
+    private var isShowingMenu = false
 
     init(registry: CommandRegistry) {
         self.registry = registry
@@ -80,10 +81,15 @@ final class StatusItemController: NSObject {
         menu.addItem(.action(tr("Settings…"), symbol: "gearshape") { SettingsWindow.show() })
         menu.addItem(.action(tr("Quit Foo"), symbol: "power") { NSApp.terminate(nil) })
 
-        // A menu that stays assigned would replace the panel.
-        item.menu = menu
-        item.button?.performClick(nil)
-        item.menu = nil
+        guard let button = item.button else { return }
+        isShowingMenu = true
+        button.highlight(true)
+        // Returns when the menu has closed.
+        let bottom = button.isFlipped ? button.bounds.maxY : button.bounds.minY
+        menu.popUp(positioning: nil, at: CGPoint(x: button.bounds.minX, y: bottom), in: button)
+        button.highlight(false)
+        isShowingMenu = false
+        item.expandedInterfaceSession?.cancel()
     }
 
     // MARK: Panel
@@ -114,6 +120,7 @@ final class StatusItemController: NSObject {
     private func showPanel() {
         guard panel == nil else { return }
         let panel = FloatingPanel(level: .popUpMenu, acceptsKeyboard: true)
+        panel.appearsInScreenshots = true
         let anchor = visibleFrame
         guard let screen = anchor?.screen ?? NSScreen.withPointer else { return }
         let anchorFrame = anchor?.frame
@@ -169,6 +176,8 @@ final class StatusItemController: NSObject {
 
 extension StatusItemController: @MainActor NSStatusItemExpandedInterfaceDelegate {
     func statusItem(_: NSStatusItem, didBegin _: NSStatusItemExpandedInterfaceSession) {
+        // macOS also begins a session for a secondary click.
+        guard !isShowingMenu else { return }
         showPanel()
     }
 

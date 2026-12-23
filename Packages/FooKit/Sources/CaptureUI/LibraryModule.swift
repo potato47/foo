@@ -47,7 +47,7 @@ private struct RecentCaptures: View {
                     LazyHStack(spacing: 8) {
                         ForEach(library.items.prefix(20)) { item in
                             RecentCapture(item: item, library: library) {
-                                registry.willRun(item.id.uuidString)
+                                registry.willRun(item.id.uuidString, false)
                                 open(item)
                             }
                         }

@@ -9,6 +9,8 @@ public struct FooCommand: Identifiable {
     public let id: String
     public let symbol: String
     public let defaultHotKey: HotKey?
+    /// The shortcut leaves the menu bar panel open, so that it can be captured.
+    public let capturesPanel: Bool
     private let makeTitle: () -> String
     private let makeFullTitle: (() -> String)?
     private let checkAvailability: () -> Bool
@@ -21,12 +23,14 @@ public struct FooCommand: Identifiable {
         fullTitle: (() -> String)? = nil,
         symbol: String,
         hotKey: HotKey? = nil,
+        capturesPanel: Bool = false,
         isAvailable: @escaping () -> Bool = { true },
         action: @escaping @MainActor () async throws -> Void,
     ) {
         self.id = id
         self.symbol = symbol
         self.defaultHotKey = hotKey
+        self.capturesPanel = capturesPanel
         self.makeTitle = title
         self.makeFullTitle = fullTitle
         self.checkAvailability = isAvailable

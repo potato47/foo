@@ -92,6 +92,7 @@ struct CommandRegistryTests {
         var runs = 0
         private(set) lazy var commands = [
             FooCommand(id: "test.ok", title: "OK", symbol: "circle") { [unowned self] in runs += 1 },
+            FooCommand(id: "test.captures", title: "Captures", symbol: "circle", capturesPanel: true) {},
             FooCommand(id: "test.fails", title: "Fails", symbol: "circle") { throw FooError.failed("Broken") },
             FooCommand(id: "test.cancels", title: "Cancels", symbol: "circle") { @MainActor in
                 throw FooError.cancelled
@@ -105,7 +106,7 @@ struct CommandRegistryTests {
         let registry = CommandRegistry(modules: [module], settings: store)
         var failures: [String] = [], started: [String] = []
         registry.didFail = { failures.append($0.localizedDescription) }
-        registry.willRun = { started.append($0) }
+        registry.willRun = { id, _ in started.append(id) }
         for id in ["test.ok", "test.fails", "test.cancels", "test.unknown"] {
             registry.run(id)
         }
@@ -116,6 +117,18 @@ struct CommandRegistryTests {
         // The user knows about a cancellation.
         #expect(failures == ["Broken"])
         #expect(started.sorted() == ["test.cancels", "test.fails", "test.ok"])
+    }
+
+    @Test func `only a shortcut for a capture keeps the panel`() async throws {
+        let module = Module()
+        let store = try SettingsStore(defaults: #require(UserDefaults(suiteName: "foo-tests-\(UUID().uuidString)")))
+        let registry = CommandRegistry(modules: [module], settings: store)
+        var kept: [Bool] = []
+        registry.willRun = { kept.append($1) }
+        try await registry.perform("test.captures", fromHotKey: true)
+        try await registry.perform("test.captures")
+        try await registry.perform("test.ok", fromHotKey: true)
+        #expect(kept == [true, false, false])
     }
 }
 

@@ -5,6 +5,16 @@ import SwiftUI
 /// A transparent panel above other apps that does not activate Foo.
 open class FloatingPanel: NSPanel {
     private let acceptsKeyboard: Bool
+    /// Other windows of Foo are left out of screenshots.
+    public var appearsInScreenshots = false
+
+    /// The panels on screen that belong in a screenshot.
+    public static var windowsInScreenshots: [CGWindowID] {
+        NSApp.windows.compactMap { window in
+            guard let panel = window as? FloatingPanel, panel.appearsInScreenshots, panel.isVisible else { return nil }
+            return CGWindowID(panel.windowNumber)
+        }
+    }
 
     public init(level: NSWindow.Level = .floating, acceptsKeyboard: Bool = false) {
         self.acceptsKeyboard = acceptsKeyboard

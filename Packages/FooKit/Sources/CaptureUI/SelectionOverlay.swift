@@ -113,10 +113,13 @@ public final class SelectionOverlay {
 
     private static func captureAllDisplays(showsCursor: Bool) async throws -> [CGDirectDisplayID: CapturedImage] {
         let displays = NSScreen.screens.map(\.displayID)
+        let ownWindows = FloatingPanel.windowsInScreenshots
         return try await Task.detached {
             try await withThrowingTaskGroup(of: (CGDirectDisplayID, CapturedImage).self) { group in
                 for id in displays {
-                    group.addTask { try await (id, Screenshot.display(id, showsCursor: showsCursor)) }
+                    group.addTask {
+                        try await (id, Screenshot.display(id, showsCursor: showsCursor, including: ownWindows))
+                    }
                 }
                 var images: [CGDirectDisplayID: CapturedImage] = [:]
                 for try await (id, image) in group {

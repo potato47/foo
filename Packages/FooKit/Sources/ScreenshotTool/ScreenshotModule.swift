@@ -29,7 +29,7 @@ public final class ScreenshotModule: FooModule {
     public private(set) lazy var commands: [FooCommand] = [
         FooCommand(
             id: "capture.area", title: tr("Area"), fullTitle: { tr("Capture Area") }, symbol: "rectangle.dashed",
-            hotKey: HotKey(settingText: "opt+cmd+4"),
+            hotKey: HotKey(settingText: "opt+cmd+4"), capturesPanel: true,
         ) { [self] in try await captureArea() },
         FooCommand(
             id: "capture.window", title: tr("Window"), fullTitle: { tr("Capture Window") }, symbol: "macwindow",
@@ -38,7 +38,7 @@ public final class ScreenshotModule: FooModule {
         FooCommand(
             id: "capture.screen", title: tr("Screen"), fullTitle: { tr("Capture Screen") },
             symbol: "menubar.dock.rectangle",
-            hotKey: HotKey(settingText: "opt+cmd+3"),
+            hotKey: HotKey(settingText: "opt+cmd+3"), capturesPanel: true,
         ) { [self] in try await captureScreen() },
         FooCommand(
             id: "capture.scroll", title: tr("Scrolling"), fullTitle: { tr("Capture Scrolling Page") },
@@ -91,7 +91,9 @@ public final class ScreenshotModule: FooModule {
 
     private func captureScreen() async throws {
         try await prepare(delay: settings[.screenshotDelay])
-        let image = try await Screenshot.display(displayWithPointer, showsCursor: settings[.screenshotCursor])
+        let image = try await Screenshot.display(
+            displayWithPointer, showsCursor: settings[.screenshotCursor], including: FloatingPanel.windowsInScreenshots,
+        )
         try await deliver(image, copies: settings[.screenshotCopies], saves: settings[.screenshotSaves], app: nil)
     }
 
