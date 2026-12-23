@@ -96,8 +96,10 @@ final class StatusItemController: NSObject {
 
     /// Closes the panel, for example because a command starts.
     func close() {
-        item.expandedInterfaceSession?.cancel()
+        // First, because ending the session fades the panel out, and a
+        // screenshot would show it.
         dismissPanel(animated: false)
+        item.expandedInterfaceSession?.cancel()
     }
 
     /// Shows the panel without a click on the icon.

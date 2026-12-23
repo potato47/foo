@@ -60,6 +60,8 @@ open class FloatingPanel: NSPanel {
     }
 
     public func fadeOut(duration: TimeInterval = 0.15, then completion: @escaping @MainActor () -> Void = {}) {
+        // It is on its way out, so a screenshot taken now must not show it.
+        appearsInScreenshots = false
         animate(duration) {
             self.animator().alphaValue = 0
         } completion: {
