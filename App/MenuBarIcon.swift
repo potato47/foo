@@ -1,11 +1,20 @@
 import AppKit
 
 /// The app icon as a template image: an f whose bar runs into an infinity sign,
-/// which reads as "foo".
+/// which reads as "foo". The development build has an orange one, to tell it
+/// from the installed app.
 enum MenuBarIcon {
+    #if DEBUG
+        private static let isDevelopment = true
+    #else
+        private static let isDevelopment = false
+    #endif
+
+    private static let color: NSColor = isDevelopment ? .systemOrange : .black
+
     static let image: NSImage = {
         let image = NSImage(size: CGSize(width: 20, height: 18), flipped: true) { _ in
-            NSColor.black.setStroke()
+            color.setStroke()
             let path = NSBezierPath()
             path.lineWidth = 1.6
             path.lineCapStyle = .round
@@ -49,7 +58,7 @@ enum MenuBarIcon {
             path.stroke()
             return true
         }
-        image.isTemplate = true
+        image.isTemplate = !isDevelopment
         return image
     }()
 }

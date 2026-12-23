@@ -51,7 +51,13 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: $(FOO_BUNDLE_ID)
         PRODUCT_NAME: Foo
         SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
-        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+      configs:
+        Debug:
+          ASSETCATALOG_COMPILER_APPICON_NAME: AppIconDev
+          EXCLUDED_SOURCE_FILE_NAMES: AppIcon.icon
+        Release:
+          ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+          EXCLUDED_SOURCE_FILE_NAMES: AppIconDev.icon
     info:
       path: App/Info.plist
       properties:
