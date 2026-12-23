@@ -23,6 +23,17 @@
         }
       }
     },
+    "Foo cannot read who may use the command line. See Foo › Settings › Command Line." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Foo 无法读取命令行的授权信息，因此拒绝所有调用。见 Foo ›“设置”›“命令行”。"
+          }
+        }
+      }
+    },
     "Foo needs the “%@” permission. Turn it on in System Settings › Privacy & Security." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -122,6 +133,28 @@
         }
       }
     },
+    "The token in FOO_TOKEN is not valid. It may have been revoked." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FOO_TOKEN 中的 token 无效，可能已被撤销。"
+          }
+        }
+      }
+    },
+    "The token “%@” does not allow “%@”. Change it in Foo › Settings › Command Line." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "token“%@”无权使用“%@”。可在 Foo ›“设置”›“命令行”中修改。"
+          }
+        }
+      }
+    },
     "This version of Foo does not support “%@”." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -129,6 +162,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "当前版本的 Foo 不支持“%@”。"
+          }
+        }
+      }
+    },
+    "“%@” needs a token in FOO_TOKEN. Create one in Foo › Settings › Command Line." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用“%@”需要在 FOO_TOKEN 中提供 token。请在 Foo ›“设置”›“命令行”中创建。"
           }
         }
       }

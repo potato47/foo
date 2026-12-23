@@ -1,4 +1,5 @@
 import Darwin
+import FooProtocol
 import Foundation
 
 /// The program that runs this tool.
@@ -6,17 +7,19 @@ import Foundation
 /// The user sees its name to know where a question comes from. A program can
 /// choose its own name, so nothing may depend on it.
 enum Caller {
-    static var name: String? {
+    static let info: CallerInfo = {
         var id = getppid()
         // Shells and similar programs only stand between the tool and its user.
         for _ in 0 ..< 16 where id > 1 {
             if let (executable, arguments) = commandLine(of: id),
-               let name = name(executable: executable, arguments: arguments) { return name }
-            guard let parent = parent(of: id) else { return nil }
+               let name = name(executable: executable, arguments: arguments) {
+                return CallerInfo(name: name, executable: executable, processID: id)
+            }
+            guard let parent = parent(of: id) else { break }
             id = parent
         }
-        return nil
-    }
+        return CallerInfo(name: nil, executable: nil, processID: getppid())
+    }()
 
     private static let shells: Set = ["sh", "bash", "zsh", "dash", "ksh", "fish", "csh", "tcsh"]
     private static let wrappers: Set = ["login", "env", "sudo", "xargs", "nohup", "time"]

@@ -3,27 +3,57 @@ import FooProtocol
 import Foundation
 
 public struct FooCLI: AsyncParsableCommand {
-    public static let configuration = CommandConfiguration(
-        commandName: "foo",
-        abstract: text("Screenshots, recordings and more from the command line.", "在命令行中截图、录屏和使用其他工具。"),
-        discussion: text(
-            """
-            Results go to standard output, messages to standard error.
-            Exit status: 0 success, 1 failure, 3 cancelled, 4 permission missing, 5 app unavailable, 64 wrong arguments.
-            """,
-            """
-            结果写到标准输出，提示写到标准错误。
-            退出码：0 成功，1 失败，3 用户取消，4 缺少权限，5 无法连接 App，64 参数错误。
-            """,
-        ),
-        version: AppLocator.version,
-        subcommands: [
-            Capture.self, Record.self, Export.self, OCR.self, Pin.self, PickColor.self,
-            Search.self, UI.self, List.self, History.self, Config.self, Panel.self, Settings.self, Status.self,
-        ],
+    static let commands = CommandList(
+        .init(Capture.self, .capture), .init(Record.self, .record), .init(Export.self, .export),
+        .init(OCR.self, .ocr), .init(Pin.self, .pin), .init(PickColor.self, .color),
+        .init(Search.self, .search, .open), .init(UI.self, .ui), .init(List.self, .list),
+        .init(History.self, .history), .init(Config.self, .readConfig, .writeConfig),
+        .init(Panel.self, .panel), .init(Settings.self, .settings), .init(Status.self),
     )
 
+    public static var configuration: CommandConfiguration {
+        CommandConfiguration(
+            commandName: "foo",
+            abstract: text(
+                "Screenshots, recordings and more from the command line.",
+                "在命令行中截图、录屏和使用其他工具。",
+            ),
+            discussion: text(
+                """
+                Results go to standard output, messages to standard error.
+                Exit status: 0 success, 1 failure, 3 cancelled, 4 macOS permission missing, 5 app unavailable, \
+                6 not allowed, 64 wrong arguments.
+                What you may do depends on the token in the environment variable FOO_TOKEN.
+                """,
+                """
+                结果写到标准输出，提示写到标准错误。
+                退出码：0 成功，1 失败，3 用户取消，4 缺少系统权限，5 无法连接 App，6 未获授权，64 参数错误。
+                可用的命令取决于环境变量 FOO_TOKEN 中的 token。
+                """,
+            ) + commands.note,
+            version: AppLocator.version,
+            subcommands: commands.visible,
+        )
+    }
+
     public init() {}
+
+    /// Like `main`, but the help shows only what the caller may do.
+    public static func start() async {
+        let arguments = Array(CommandLine.arguments.dropFirst())
+        do {
+            var command = try await asyncParseAsRoot(arguments)
+            if var command = command as? any AsyncParsableCommand {
+                try await command.run()
+            } else {
+                try command.run()
+            }
+        } catch {
+            // The help is written here, after all commands have been parsed.
+            let showsList = exitCode(for: error).isSuccess && CommandList.isShown(for: arguments)
+            CommandList.$allowed.withValue(showsList ? CommandList.allowedScopes() : nil) { exit(withError: error) }
+        }
+    }
 }
 
 // MARK: - capture
@@ -457,12 +487,8 @@ struct List: AsyncParsableCommand {
         @OptionGroup var options: GlobalOptions
         func run() async throws {
             try await send(ListWindowsCommand()) { windows in
-                Console.table(windows.map { [String($0.id), $0.app, Self.describe($0.frame), $0.title] })
+                Console.table(windows.map { [String($0.id), $0.app, $0.frame.description, $0.title] })
             }
-        }
-
-        static func describe(_ rect: ScreenRect) -> String {
-            [rect.x, rect.y, rect.width, rect.height].map { String(Int($0)) }.joined(separator: ",")
         }
     }
 
@@ -471,8 +497,9 @@ struct List: AsyncParsableCommand {
         @OptionGroup var options: GlobalOptions
         func run() async throws {
             try await send(ListDisplaysCommand()) { displays in
-                Console
-                    .table(displays.map { [String($0.id), $0.name, Windows.describe($0.frame), "@\(Int($0.scale))x"] })
+                Console.table(displays.map {
+                    [String($0.id), $0.name, $0.frame.description, "@\(Int($0.scale))x"]
+                })
             }
         }
     }
@@ -564,10 +591,17 @@ struct History: FooSubcommand {
 // MARK: - config, settings, status
 
 struct Config: AsyncParsableCommand {
-    static let configuration = CommandConfiguration(
-        abstract: text("Read and change settings.", "读取和修改设置。"),
-        subcommands: [Get.self, Set.self, Reset.self],
+    static let commands = CommandList(
+        .init(Get.self, .readConfig), .init(Set.self, .writeConfig), .init(Reset.self, .writeConfig),
     )
+
+    static var configuration: CommandConfiguration {
+        CommandConfiguration(
+            abstract: text("Read and change settings.", "读取和修改设置。"),
+            discussion: commands.note,
+            subcommands: commands.visible,
+        )
+    }
 
     private static func describe(_ entry: SettingEntry) -> [String] {
         [
@@ -634,8 +668,8 @@ struct Settings: FooSubcommand {
 
 struct Status: FooSubcommand {
     static let configuration = CommandConfiguration(abstract: text(
-        "Show the version, permissions and recording state.",
-        "显示版本、权限和录制状态。",
+        "Show the version, permissions, recording state and what you may do.",
+        "显示版本、权限、录制状态和可用的命令。",
     ))
     @OptionGroup var options: GlobalOptions
     func run() async throws {
@@ -646,6 +680,8 @@ struct Status: FooSubcommand {
                     "recording",
                     status.recording.state.rawValue,
                 ],
+                ["token", status.token ?? "-"],
+                ["access", status.access.map(\.rawValue).joined(separator: " ")],
             ] + permissions)
         }
     }

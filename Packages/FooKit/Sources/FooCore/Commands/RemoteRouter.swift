@@ -3,40 +3,100 @@ import Foundation
 import OSLog
 
 /// Runs the requests of the command line tool.
+///
+/// This is the only place that decides whether a request is allowed, and it
+/// records every one.
 public final class RemoteRouter {
-    private var handlers: [String: (Data) async -> Data] = [:]
+    /// The sender of a request and what it may do.
+    public struct Access {
+        public let tokenName: String?
+        public let scopes: Set<CommandScope>
+    }
+
+    private struct Outcome {
+        let response: Data
+        var error: RemoteError.Code?
+        var detail: String?
+    }
+
+    private var handlers: [String: (Data, AccessControl.Caller) async -> Outcome] = [:]
     private var server: SocketServer?
+    private let access: AccessControl
+    private let audit: AuditLog
     private let logger = Logger(category: "remote")
 
-    public init() {}
+    public init(access: AccessControl = .shared, audit: AuditLog = .shared) {
+        self.access = access
+        self.audit = audit
+    }
 
     public func handle<Command: RemoteCommand>(
         _: Command.Type,
         _ body: @escaping (Command) async throws -> Command.Response,
     ) {
-        handlers[Command.name] = { data in
-            let response: ResponseEnvelope<Command.Response>
+        handle(Command.self) { command, _ in try await body(command) }
+    }
+
+    /// For the few commands that depend on who sends them.
+    public func handle<Command: RemoteCommand>(
+        _: Command.Type,
+        _ body: @escaping (Command, Access) async throws -> Command.Response,
+    ) {
+        handlers[Command.name] = { [access] data, caller in
+            var detail: String?
             do {
-                let request = try WireFormat.decoder().decode(RequestEnvelope<Command>.self, from: data)
-                response = try await ResponseEnvelope(result: body(request.payload))
+                let command = try WireFormat.decoder().decode(RequestEnvelope<Command>.self, from: data).payload
+                detail = command.auditDetail
+                try access.check(command.scope, for: caller)
+                let tokenName: String? = if case let .token(token) = caller { token.name } else { nil }
+                let response = try await body(command, Access(tokenName: tokenName, scopes: access.scopes(of: caller)))
+                return Outcome(response: Self.encode(ResponseEnvelope(result: response)), detail: detail)
             } catch let error as DecodingError {
-                response = ResponseEnvelope(error: RemoteError(.invalidRequest, String(describing: error)))
+                return Self.failure(RemoteError(.invalidRequest, String(describing: error)), detail)
             } catch {
-                response = ResponseEnvelope(error: RemoteError(error))
+                return Self.failure(RemoteError(error), detail)
             }
-            return Self.encode(response)
         }
     }
 
     public func respond(to data: Data) async -> Data {
         guard let header = try? WireFormat.decoder().decode(RequestHeader.self, from: data) else {
-            return Self.failure(.invalidRequest, tr("The request could not be read."))
-        }
-        guard header.version == WireFormat.version, let handler = handlers[header.command] else {
-            return Self.failure(.invalidRequest, tr("This version of Foo does not support “\(header.command)”."))
+            return Self.failure(RemoteError(.invalidRequest, tr("The request could not be read."))).response
         }
         logger.info("Request \(header.command, privacy: .public)")
-        return await handler(data)
+        let date = Date.now, start = ContinuousClock.now
+        let caller = access.caller(withToken: header.token)
+        let outcome = await run(header, data, caller)
+        // Sent for every page of help, and it changes nothing.
+        if header.command != StatusCommand.name || outcome.error != nil {
+            record(header, caller, outcome, date: date, duration: start.duration(to: .now))
+        }
+        return outcome.response
+    }
+
+    private func run(_ header: RequestHeader, _ data: Data, _ caller: AccessControl.Caller) async -> Outcome {
+        guard header.version == WireFormat.version, let handler = handlers[header.command] else {
+            return Self.failure(RemoteError(
+                .invalidRequest, tr("This version of Foo does not support “\(header.command)”."),
+            ))
+        }
+        return await handler(data, caller)
+    }
+
+    private func record(
+        _ header: RequestHeader, _ caller: AccessControl.Caller, _ outcome: Outcome, date: Date, duration: Duration,
+    ) {
+        let credential: AuditEntry.Credential, token: AccessPolicy.Token?
+        switch caller {
+        case .withoutToken: (credential, token) = (.none, nil)
+        case let .token(known): (credential, token) = (.token, known)
+        case .invalid: (credential, token) = (.invalid, nil)
+        }
+        audit.record(AuditEntry(
+            id: UUID(), date: date, command: header.command, detail: outcome.detail,
+            credential: credential, tokenID: token?.id, tokenName: token?.name, caller: header.caller,
+            error: outcome.error, duration: duration / .seconds(1),
+        ))
     }
 
     /// Opens or closes the socket.
@@ -55,8 +115,8 @@ public final class RemoteRouter {
         }
     }
 
-    private static func failure(_ code: RemoteError.Code, _ message: String) -> Data {
-        encode(ResponseEnvelope<Acknowledgement>(error: RemoteError(code, message)))
+    private static func failure(_ error: RemoteError, _ detail: String? = nil) -> Outcome {
+        Outcome(response: encode(ResponseEnvelope<Acknowledgement>(error: error)), error: error.code, detail: detail)
     }
 
     private static func encode(_ response: ResponseEnvelope<some Codable & Sendable>) -> Data {

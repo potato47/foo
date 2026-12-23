@@ -59,7 +59,7 @@ struct UI: AsyncParsableCommand {
         }
 
         var question: Question {
-            Question(message, detail: detail, source: Caller.name, timeout: timeout)
+            Question(message, detail: detail, source: Caller.info.name, timeout: timeout)
         }
     }
 

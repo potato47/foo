@@ -7,6 +7,18 @@ import Foundation
 public protocol RemoteCommand: Codable, Sendable {
     associatedtype Response: Codable & Sendable
     static var name: String { get }
+    /// What the caller must be allowed to do. There is no default, so that
+    /// nobody forgets it. Nil only if every caller may send the command.
+    var scope: CommandScope? { get }
+    /// What the list of calls shows besides the name. It is stored on disk, so
+    /// it must not contain anything private, like text the user has entered.
+    var auditDetail: String? { get }
+}
+
+public extension RemoteCommand {
+    var auditDetail: String? {
+        nil
+    }
 }
 
 public enum WireFormat {
@@ -31,16 +43,22 @@ public enum WireFormat {
 public struct RequestHeader: Codable, Sendable {
     public let version: Int
     public let command: String
+    public let token: String?
+    public let caller: CallerInfo?
 }
 
 public struct RequestEnvelope<Command: RemoteCommand>: Codable, Sendable {
     public let version: Int
     public let command: String
+    public let token: String?
+    public let caller: CallerInfo?
     public let payload: Command
 
-    public init(_ payload: Command) {
+    public init(_ payload: Command, token: String? = nil, caller: CallerInfo? = nil) {
         self.version = WireFormat.version
         self.command = Command.name
+        self.token = token
+        self.caller = caller
         self.payload = payload
     }
 }
@@ -74,6 +92,8 @@ public struct RemoteError: Error, Codable, Sendable, Equatable, LocalizedError {
         case permissionDenied
         case unavailable
         case invalidRequest
+        /// The caller has no valid token, or one that does not allow this.
+        case notAllowed
     }
 
     public let code: Code
@@ -95,6 +115,7 @@ public struct RemoteError: Error, Codable, Sendable, Equatable, LocalizedError {
         case .cancelled: 3
         case .permissionDenied: 4
         case .unavailable: 5
+        case .notAllowed: 6
         case .invalidRequest: 64
         }
     }

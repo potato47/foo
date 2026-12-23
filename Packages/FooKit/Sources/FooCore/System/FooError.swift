@@ -36,6 +36,10 @@ public nonisolated struct FooError: LocalizedError {
         FooError(.failed, message)
     }
 
+    public static func notAllowed(_ message: String) -> FooError {
+        FooError(.notAllowed, message)
+    }
+
     public static func isCancellation(_ error: any Error) -> Bool {
         error is CancellationError || (error as? FooError)?.code == .cancelled
     }

@@ -2,7 +2,8 @@
 # Drives a running build through its command line tool and checks the files it writes.
 # Usage: scripts/e2e.sh [path/to/Foo.app]
 #
-# Needs the Screen Recording permission and "cli.enabled". Only a test window of its own is captured.
+# Needs the Screen Recording permission, "cli.enabled" and a token in FOO_TOKEN that allows everything.
+# Only a test window of its own is captured.
 
 set -u
 root=${0:A:h}/..
@@ -59,7 +60,20 @@ swiftc -o $dir/panels $root/scripts/e2e/panels.swift & compiling_panels=$!
 swiftc -o $dir/media $root/scripts/e2e/media.swift || exit 1
 wait $compiling || exit 1
 wait $compiling_panels || exit 1
-state=$($foo status --json) || { print -u2 "Foo does not answer. Start it and allow the command line tool."; exit 1 }
+state=$($foo status --json)
+case $? in
+    0) ;;
+    6) print -u2 "The token in FOO_TOKEN is not valid."; exit 6 ;;
+    *) print -u2 "Foo does not answer. Start it and allow the command line tool."; exit 1 ;;
+esac
+# The cleanup needs it as well, so this comes before anything is changed.
+for scope in capture record ocr list ui search open history export config.get config.set; do
+    [[ $(print -r -- $state | plutil -extract access json -o - -) == *\"$scope\"* ]] || {
+        print -u2 "FOO_TOKEN must contain a token of this build that allows everything, but “$scope” is missing."
+        print -u2 "Create one in Settings › Command Line."
+        exit 6
+    }
+done
 [[ $(print -r -- $state | plutil -extract permissions.screenRecording raw -) == true ]] || {
     print -u2 "Foo has no Screen Recording permission."; exit 4
 }
@@ -79,6 +93,25 @@ saved[gif.fps]=$($foo config get gif.fps)
 $foo config set gif.fps 12
 is "setting is stored" "$($foo config get gif.fps)" 12
 $foo config set gif.fps $saved[gif.fps]
+
+print "Access"
+bare=(env -u FOO_TOKEN $foo)
+wrong=(env FOO_TOKEN=foo_wrong $foo)
+allowed=" $($bare status --json | plutil -extract access json -o - - | tr -d '[]\"' | tr , ' ') "
+exits "status needs no token" 0 $bare status
+if [[ $allowed != *" capture "* ]]; then
+    exits "screenshot without a token" 6 $bare capture screen -o $dir/denied.png
+    is "nothing is captured" "$(ls $dir/denied.png 2>/dev/null)" ""
+    is "hidden in the help" "$($bare -h | grep -c '^  capture ')" 0
+fi
+[[ $allowed == *" ui "* ]] && exits "question without a token" 1 $bare ui alert "e2e" --timeout 1
+is "help with the token" "$($foo -h | grep -c '^  capture ')" 1
+has "help of a hidden command" "$($bare capture -h)" "--rect"
+is "completions are complete" "$($bare --generate-completion-script fish | grep -c 'capture')" \
+    "$($foo --generate-completion-script fish | grep -c 'capture')"
+# An invalid token is not the same as none.
+exits "wrong token" 6 $wrong ui alert "e2e" --timeout 1
+exits "wrong token for status" 6 $wrong status
 
 print "Search"
 has "finds an app" "$($foo search textedit)" "/System/Applications/TextEdit.app"

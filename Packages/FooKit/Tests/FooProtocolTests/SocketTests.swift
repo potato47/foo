@@ -7,6 +7,9 @@ private struct Echo: RemoteCommand {
     typealias Response = String
     static let name = "echo"
     let text: String
+    var scope: CommandScope? {
+        nil
+    }
 }
 
 struct SocketTests {

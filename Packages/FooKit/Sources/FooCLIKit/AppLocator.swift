@@ -26,9 +26,16 @@ enum AppLocator {
         UserDefaults(suiteName: identity.bundleID)?.string(forKey: "cli.enabled") == "true"
     }
 
+    /// The token is not an argument, because arguments end up in the history of the shell.
+    static let runningClient = SocketClient(
+        url: identity.socketURL,
+        token: ProcessInfo.processInfo.environment["FOO_TOKEN"].flatMap { $0.isEmpty ? nil : $0 },
+        caller: Caller.info,
+    )
+
     /// A client for the running app. Starts the app in the background first.
     static func client() async throws -> SocketClient {
-        let client = SocketClient(url: identity.socketURL)
+        let client = runningClient
         if client.isReachable { return client }
         guard isCommandLineEnabled else {
             throw RemoteError(.unavailable, text(

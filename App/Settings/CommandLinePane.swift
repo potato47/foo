@@ -11,9 +11,10 @@ struct CommandLinePane: View {
             Section {
                 Toggle(isOn: settings.binding(.allowsCommandLine)) {
                     Text(tr("Allow control from the command line"))
-                    Text(tr("Any program you run can then capture the screen and ask you questions through Foo."))
+                    Text(tr("Programs you run can then use the commands you allow below."))
                 }
             }
+            AccessSection()
             Section {
                 LabeledContent {
                     Button(isInstalled ? tr("Uninstall") : tr("Install"), action: toggle)

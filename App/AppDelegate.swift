@@ -103,7 +103,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         settings.register(.playsSounds)
         settings.register(.allowsCommandLine)
 
-        router.handle(StatusCommand.self) { [unowned self] _ in
+        router.handle(StatusCommand.self) { [unowned self] _, access in
             PermissionCenter.shared.refresh()
             let granted = PermissionCenter.shared.granted
             return .init(
@@ -114,6 +114,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     granted.contains($0),
                 ) }),
                 recording: recordings.status,
+                token: access.tokenName,
+                access: CommandScope.allCases.filter(access.scopes.contains),
             )
         }
         router.handle(OpenSettingsCommand.self) { [unowned self] command in

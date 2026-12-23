@@ -44,7 +44,7 @@ Foo 每天检查一次更新，发现新版本时在面板和右键菜单中提�
 
 ## 命令行
 
-在“设置 › 命令行”中启用并安装。启用后，以你的身份运行的任何程序都能通过 Foo 截屏和弹出提问，所以默认关闭。
+在“设置 › 命令行”中启用并安装。默认只允许 `foo ui` 和 `foo status`，其他命令需要[授权](#权限)。
 
 ```bash
 foo capture area --copy                                  # 框选并拷贝
@@ -59,16 +59,38 @@ foo export demo.mov demo.gif --from 1 --to 4 --width 640
 foo config set appearance.mode dark
 ```
 
-`foo help <命令>` 列出全部选项，多数命令支持 `--json`。结果写到标准输出，提示写到标准错误。
+`foo -h` 列出当前可用的命令，`foo help <命令>` 列出它的全部选项，多数命令支持 `--json`。结果写到标准输出，提示写到标准错误。
 
 | 退出码 | 含义 |
 |---|---|
 | 0 | 成功 |
 | 1 | 失败，或 `foo ui` 等待超时 |
 | 3 | 用户取消 |
-| 4 | 缺少权限 |
+| 4 | 缺少系统权限 |
 | 5 | 无法连接 Foo |
+| 6 | 未获授权，见[权限](#权限) |
 | 64 | 参数错误 |
+
+### 权限
+
+`foo` 使用的是 Foo 的录屏权限，所以能否调用由 Foo 决定，在“设置 › 命令行”中按调用方设置：
+
+- **不带 token 的调用**：默认只允许 `ui`。平时在终端中手动使用 `foo`，可以在这里多开放几个命令；全部关闭后，每次调用都需要 token。
+- **token**：为某个脚本或 AI 代理单独选择允许的命令，随时可以修改、撤销，或重新查看 token。
+
+```bash
+export FOO_TOKEN=foo_…     # 只写在需要它的程序的环境变量中
+foo status                 # 显示当前 token 和可用的命令
+```
+
+- 各 token 互不影响。使用 token 时，只看这个 token 的权限；token 无效时直接拒绝，不会当作没有 token。
+- 权限不够时不弹窗询问，直接以退出码 6 结束。授权只能在设置窗口中修改，没有对应的命令。
+- `foo search --open` 能运行 Foo 的任何指令，包括截图和录屏，因此与普通搜索分开授权。
+- 新版本增加的命令不会自动授予已有的 token。
+
+“查看调用记录”列出每次调用的时间、程序、token、命令和结果，包括被拒绝的。记录只保存在本机的 `~/Library/Application Support/dev.semicoder.foo/Audit/`，每天一个 JSON Lines 文件，保留 30 天；其中不含提问的内容与回答、搜索词、识别出的文字和设置的值。
+
+这套权限用来约束脚本和 AI 代理，**不能阻止恶意软件**：以你的身份运行的程序可以读到其他程序的环境变量，也就能拿到 token。授权信息和 token 保存在钥匙串中，其他程序无法读取；若被改动，Foo 会拒绝所有调用，直到你在设置中重置。“快捷指令”中的 Foo 操作不受这里限制。
 
 ### 向用户提问
 
@@ -103,7 +125,7 @@ make format
 make install  # 构建 Release 版并复制到 /Applications
 ```
 
-开发版（Foo Dev，`dev.semicoder.foo.debug`）与正式版的权限、设置和命令行互不影响，因此需要单独授权。开发版不检查更新。`make e2e` 要求开发版正在运行、已有录屏权限并已启用命令行。
+开发版（Foo Dev，`dev.semicoder.foo.debug`）与正式版的权限、设置和命令行互不影响，因此需要单独授权。开发版不检查更新。`make e2e` 要求开发版正在运行、已有录屏权限并已启用命令行，且 `FOO_TOKEN` 中有一个允许全部命令的开发版 token。
 
 ```
 App/                    应用外壳：菜单栏、面板、设置、引导、快捷指令
@@ -132,6 +154,8 @@ Packages/FooKit/
 - `panelSection`：面板中的分区
 - `settingsPane`：设置窗口中的页面
 - `register(with:settings:)`：命令行请求，以及 `foo config` 可读写的设置
+
+每个命令行请求都要用 `scope` 声明所需的权限；新的权限加在 [CommandScope](Packages/FooKit/Sources/FooProtocol/CommandScope.swift) 中。`auditDetail` 会写入调用记录，不要包含用户的内容。
 
 界面文字以英文为键，用 `tr("…")` 书写；`scripts/strings.py` 检查是否缺少中文翻译。
 

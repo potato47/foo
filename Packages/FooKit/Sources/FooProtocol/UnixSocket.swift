@@ -11,6 +11,15 @@ enum UnixSocket {
         return descriptor
     }
 
+    /// Reading and writing fail after this time.
+    static func setTimeout(_ timeout: Duration, of descriptor: Int32) {
+        let (seconds, attoseconds) = timeout.components
+        var time = timeval(tv_sec: Int(seconds), tv_usec: Int32(attoseconds / 1_000_000_000_000))
+        for option in [SO_RCVTIMEO, SO_SNDTIMEO] {
+            setsockopt(descriptor, SOL_SOCKET, option, &time, socklen_t(MemoryLayout<timeval>.size))
+        }
+    }
+
     static func withAddress<Result>(
         of url: URL,
         _ body: (UnsafePointer<sockaddr>, socklen_t) -> Result,

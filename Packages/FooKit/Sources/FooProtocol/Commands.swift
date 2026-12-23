@@ -5,7 +5,7 @@ import Foundation
 
 /// A rectangle in points, in the global display space: the origin is the
 /// top-left corner of the main display.
-public struct ScreenRect: Codable, Sendable, Equatable {
+public struct ScreenRect: Codable, Sendable, Equatable, CustomStringConvertible {
     public var x, y, width, height: Double
 
     public init(x: Double, y: Double, width: Double, height: Double) {
@@ -30,6 +30,12 @@ public struct ScreenRect: Codable, Sendable, Equatable {
 
     public var cgRect: CGRect {
         CGRect(x: x, y: y, width: width, height: height)
+    }
+
+    /// Whole numbers, in the form that `init(text:)` reads.
+    public var description: String {
+        // `Int` would crash for very large numbers. Adding zero avoids "-0".
+        [x, y, width, height].map { String(format: "%.0f", $0.rounded(.towardZero) + 0) }.joined(separator: ",")
     }
 }
 
@@ -61,16 +67,29 @@ public struct StatusCommand: RemoteCommand {
         /// Permission name to whether it is granted.
         public let permissions: [String: Bool]
         public let recording: RecordingStatus
+        /// The name of the caller's token. Nil without one.
+        public let token: String?
+        /// What the caller may do.
+        public let access: [CommandScope]
 
-        public init(version: String, processID: Int32, permissions: [String: Bool], recording: RecordingStatus) {
+        public init(
+            version: String, processID: Int32, permissions: [String: Bool], recording: RecordingStatus,
+            token: String?, access: [CommandScope],
+        ) {
             self.version = version
             self.processID = processID
             self.permissions = permissions
             self.recording = recording
+            self.token = token
+            self.access = access
         }
     }
 
     public init() {}
+
+    public var scope: CommandScope? {
+        nil
+    }
 }
 
 public struct OpenSettingsCommand: RemoteCommand {
@@ -81,12 +100,20 @@ public struct OpenSettingsCommand: RemoteCommand {
     public init(page: String?) {
         self.page = page
     }
+
+    public var scope: CommandScope? {
+        .settings
+    }
 }
 
 public struct ShowPanelCommand: RemoteCommand {
     public typealias Response = Acknowledgement
     public static let name = "panel.show"
     public init() {}
+
+    public var scope: CommandScope? {
+        .panel
+    }
 }
 
 public struct SettingEntry: Codable, Sendable, Equatable {
@@ -112,6 +139,14 @@ public struct ConfigGetCommand: RemoteCommand {
     public init(key: String?) {
         self.key = key
     }
+
+    public var scope: CommandScope? {
+        .readConfig
+    }
+
+    public var auditDetail: String? {
+        key
+    }
 }
 
 public struct ConfigSetCommand: RemoteCommand {
@@ -123,6 +158,14 @@ public struct ConfigSetCommand: RemoteCommand {
     public init(key: String, value: String?) {
         self.key = key
         self.value = value
+    }
+
+    public var scope: CommandScope? {
+        .writeConfig
+    }
+
+    public var auditDetail: String? {
+        key
     }
 }
 
@@ -174,18 +217,30 @@ public struct ListDisplaysCommand: RemoteCommand {
     public typealias Response = [DisplayInfo]
     public static let name = "list.displays"
     public init() {}
+
+    public var scope: CommandScope? {
+        .list
+    }
 }
 
 public struct ListWindowsCommand: RemoteCommand {
     public typealias Response = [WindowInfo]
     public static let name = "list.windows"
     public init() {}
+
+    public var scope: CommandScope? {
+        .list
+    }
 }
 
 public struct ListMicrophonesCommand: RemoteCommand {
     public typealias Response = [MicrophoneInfo]
     public static let name = "list.microphones"
     public init() {}
+
+    public var scope: CommandScope? {
+        .list
+    }
 }
 
 public struct HistoryEntry: Codable, Sendable, Equatable {
@@ -214,6 +269,10 @@ public struct HistoryCommand: RemoteCommand {
     public let limit: Int
     public init(limit: Int) {
         self.limit = limit
+    }
+
+    public var scope: CommandScope? {
+        .history
     }
 }
 
@@ -268,6 +327,23 @@ public struct CaptureCommand: RemoteCommand {
     public init(target: Target) {
         self.target = target
     }
+
+    public var scope: CommandScope? {
+        .capture
+    }
+
+    public var auditDetail: String? {
+        let area = switch target {
+        case .selectArea: "area"
+        case let .area(rect): "area \(rect)"
+        case .selectWindow: "window"
+        case let .window(id): "window \(id)"
+        case let .screen(id): id.map { "screen \($0)" } ?? "screen"
+        case let .scroll(rect): rect.map { "scroll \($0)" } ?? "scroll"
+        }
+        // A file that the caller deletes says nothing.
+        return isTransient ? area : ([area] + [output].compactMap(\.self)).joined(separator: " → ")
+    }
 }
 
 public struct RecognizedText: Codable, Sendable, Equatable {
@@ -294,6 +370,14 @@ public struct RecognizeTextCommand: RemoteCommand {
     public init(path: String?) {
         self.path = path
     }
+
+    public var scope: CommandScope? {
+        .ocr
+    }
+
+    public var auditDetail: String? {
+        path
+    }
 }
 
 public struct PinCommand: RemoteCommand {
@@ -302,6 +386,14 @@ public struct PinCommand: RemoteCommand {
     public let path: String
     public init(path: String) {
         self.path = path
+    }
+
+    public var scope: CommandScope? {
+        .pin
+    }
+
+    public var auditDetail: String? {
+        path
     }
 }
 
@@ -335,6 +427,10 @@ public struct SearchCommand: RemoteCommand {
         self.limit = limit
         self.opens = opens
     }
+
+    public var scope: CommandScope? {
+        opens ? .open : .search
+    }
 }
 
 public struct PickColorCommand: RemoteCommand {
@@ -353,6 +449,10 @@ public struct PickColorCommand: RemoteCommand {
     }
 
     public init() {}
+
+    public var scope: CommandScope? {
+        .color
+    }
 }
 
 // MARK: - User interface for other programs
@@ -397,6 +497,10 @@ public struct ConfirmCommand: RemoteCommand {
     public init(question: Question) {
         self.question = question
     }
+
+    public var scope: CommandScope? {
+        .ui
+    }
 }
 
 public struct InputCommand: RemoteCommand {
@@ -419,6 +523,10 @@ public struct InputCommand: RemoteCommand {
     public init(question: Question) {
         self.question = question
     }
+
+    public var scope: CommandScope? {
+        .ui
+    }
 }
 
 public struct ChooseCommand: RemoteCommand {
@@ -440,6 +548,10 @@ public struct ChooseCommand: RemoteCommand {
     public init(question: Question, choices: [String]) {
         self.question = question
         self.choices = choices
+    }
+
+    public var scope: CommandScope? {
+        .ui
     }
 }
 
@@ -487,6 +599,21 @@ public struct RecordStartCommand: RemoteCommand {
     public init(target: Target) {
         self.target = target
     }
+
+    public var scope: CommandScope? {
+        .record
+    }
+
+    public var auditDetail: String? {
+        let area = switch target {
+        case .selectArea: "area"
+        case let .area(rect): "area \(rect)"
+        case .selectWindow: "window"
+        case let .window(id): "window \(id)"
+        case let .screen(id): id.map { "screen \($0)" } ?? "screen"
+        }
+        return ([area] + [output].compactMap(\.self)).joined(separator: " → ")
+    }
 }
 
 public struct RecordingResult: Codable, Sendable, Equatable {
@@ -511,6 +638,14 @@ public struct RecordControlCommand: RemoteCommand {
     public let action: Action
     public init(action: Action) {
         self.action = action
+    }
+
+    public var scope: CommandScope? {
+        .record
+    }
+
+    public var auditDetail: String? {
+        action.rawValue
     }
 }
 
@@ -540,5 +675,13 @@ public struct ExportCommand: RemoteCommand {
     public init(input: String, output: String) {
         self.input = input
         self.output = output
+    }
+
+    public var scope: CommandScope? {
+        .export
+    }
+
+    public var auditDetail: String? {
+        "\(input) → \(output)"
     }
 }

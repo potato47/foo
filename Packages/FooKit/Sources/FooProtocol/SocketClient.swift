@@ -3,16 +3,25 @@ import Foundation
 /// Sends one request and waits for its answer.
 public struct SocketClient: Sendable {
     private let url: URL
+    private let token: String?
+    private let caller: CallerInfo?
 
-    public init(url: URL) {
+    public init(url: URL, token: String? = nil, caller: CallerInfo? = nil) {
         self.url = url
+        self.token = token
+        self.caller = caller
     }
 
-    public func send<Command: RemoteCommand>(_ command: Command) throws -> Command.Response {
+    /// Waits as long as it takes when `timeout` is nil.
+    public func send<Command: RemoteCommand>(
+        _ command: Command, timeout: Duration? = nil,
+    ) throws -> Command.Response {
         let descriptor = try connect()
         defer { close(descriptor) }
+        if let timeout { UnixSocket.setTimeout(timeout, of: descriptor) }
         do {
-            try Frame.write(WireFormat.encoder().encode(RequestEnvelope(command)), to: descriptor)
+            let request = RequestEnvelope(command, token: token, caller: caller)
+            try Frame.write(WireFormat.encoder().encode(request), to: descriptor)
             let data = try Frame.read(from: descriptor)
             return try WireFormat.decoder().decode(ResponseEnvelope<Command.Response>.self, from: data).get()
         } catch let failure as Frame.Failure {
