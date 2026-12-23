@@ -1,6 +1,6 @@
 # Foo
 
-常驻 macOS 菜单栏的个人工具箱。目前包含截图、录屏和应用搜索，所有功能都能从命令行调用；以后的工具以模块形式加入。
+常驻 macOS 菜单栏的个人工具箱。目前包含截图、录屏和应用搜索，所有功能都能从命令行调用，其他程序还能通过它向你提问；以后的工具以模块形式加入。
 
 需要 macOS 27 和 Apple 芯片。界面支持简体中文与英文，外观可跟随系统或固定为浅色、深色。
 
@@ -44,7 +44,7 @@ Foo 每天检查一次更新，发现新版本时在面板和右键菜单中提�
 
 ## 命令行
 
-在“设置 › 命令行”中启用并安装。启用后，以你的身份运行的任何程序都能通过 Foo 截屏，所以默认关闭。
+在“设置 › 命令行”中启用并安装。启用后，以你的身份运行的任何程序都能通过 Foo 截屏和弹出提问，所以默认关闭。
 
 ```bash
 foo capture area --copy                                  # 框选并拷贝
@@ -64,11 +64,32 @@ foo config set appearance.mode dark
 | 退出码 | 含义 |
 |---|---|
 | 0 | 成功 |
-| 1 | 失败 |
+| 1 | 失败，或 `foo ui` 等待超时 |
 | 3 | 用户取消 |
 | 4 | 缺少权限 |
 | 5 | 无法连接 Foo |
 | 64 | 参数错误 |
+
+### 向用户提问
+
+`foo ui` 类似“快捷指令”中的“显示提醒”“要求输入”“从列表中选取”：在所有窗口上方弹出面板，等你回答后把结果交给调用它的程序。脚本可以直接运行，应用可以把它作为子进程启动。
+
+```bash
+foo ui alert "备份已完成"
+foo ui confirm "部署到生产环境？" --button 部署 --destructive && ./deploy.sh
+foo ui confirm "保存更改？" --button 保存 --button 不保存      # 多个按钮时输出所选标题
+name=$(foo ui input "分支名称" --placeholder feature/…)
+foo ui input "提交说明" --multiline
+foo ui input "密码" --secure
+foo ui choose "选择环境" staging production --selected staging
+git branch --format='%(refname:short)' | foo ui choose "要删除的分支" --multiple
+```
+
+- 列表可用文字、拼音或首字母筛选。多行输入和多选按 ⌘↩ 完成，Esc 取消。
+- 一次只显示一个，其余依次等待。`--timeout <秒>` 限定总的等待时间。
+- 调用它的程序退出后，面板随之关闭。
+- 面板出现后会忽略按键，直到键盘停顿半秒，避免把正在输入的内容当作回答。
+- 面板上的“来自 …”由调用方的进程名得出，只供辨认，不能证明来源。
 
 ## 开发
 
@@ -99,6 +120,7 @@ Packages/FooKit/
   ScreenshotTool        截图模块
   RecordingTool         录屏模块
   Launcher              应用与指令搜索
+  RemoteUI              foo ui：供其他程序调用的界面
   Updates               应用更新（Sparkle）
 ```
 

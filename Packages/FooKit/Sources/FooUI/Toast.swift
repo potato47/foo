@@ -44,11 +44,7 @@ public enum Toast {
         panel.setFrameOrigin(CGPoint(x: screen.frame.midX - size.width / 2, y: screen.visibleFrame.minY + 60))
         panel.fadeIn()
         self.panel = panel
-        NSAccessibility.post(
-            element: NSApp as Any,
-            notification: .announcementRequested,
-            userInfo: [.announcement: view.message, .priority: NSAccessibilityPriorityLevel.high.rawValue],
-        )
+        NSAccessibility.announce(view.message)
         dismissal = Task {
             try? await Task.sleep(for: duration)
             if !Task.isCancelled { dismiss() }
@@ -81,6 +77,16 @@ private struct ToastView: View {
         .frame(maxWidth: 480)
         .fixedSize()
         .panelGlass(in: .capsule)
+    }
+}
+
+public extension NSAccessibility {
+    /// Lets VoiceOver say something that does not have the keyboard.
+    static func announce(_ message: String) {
+        post(element: NSApp as Any, notification: .announcementRequested, userInfo: [
+            .announcement: message,
+            .priority: NSAccessibilityPriorityLevel.high.rawValue,
+        ])
     }
 }
 

@@ -21,7 +21,9 @@ struct LauncherView: View {
                     .font(.system(size: 19, weight: .medium))
                     .foregroundStyle(.secondary)
                     .accessibilityHidden(true)
-                SearchField(text: $model.query, placeholder: tr("Open an app or run a command"), onKey: handle)
+                PanelTextField(
+                    text: $model.query, placeholder: tr("Open an app or run a command"), fontSize: 22, onKey: handle,
+                )
             }
             .padding(.horizontal, 20)
             .frame(height: 58)
@@ -56,11 +58,11 @@ struct LauncherView: View {
         .onChange(of: model.selected?.id) { announceSelection() }
     }
 
-    private func handle(_ key: SearchField.Key) {
+    private func handle(_ key: PanelTextField.Key) {
         switch key {
         case .up: model.move(by: -1)
         case .down: model.move(by: 1)
-        case .open: if let item = model.selected { open(item) }
+        case .submit: if let item = model.selected { open(item) }
         case .close: close()
         }
     }
@@ -68,10 +70,7 @@ struct LauncherView: View {
     /// The keyboard stays in the text field, so VoiceOver has to be told.
     private func announceSelection() {
         guard NSWorkspace.shared.isVoiceOverEnabled, let item = model.selected else { return }
-        NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested, userInfo: [
-            .announcement: "\(item.title), \(item.detail)",
-            .priority: NSAccessibilityPriorityLevel.high.rawValue,
-        ])
+        NSAccessibility.announce("\(item.title), \(item.detail)")
     }
 }
 

@@ -1,9 +1,9 @@
 import Foundation
 
 /// Decides how well a query fits a name.
-nonisolated enum Matcher {
+public nonisolated enum Matcher {
     /// Nil when the name does not match. Higher is better.
-    static func score(_ query: [Character], in text: SearchText) -> Double? {
+    public static func score(_ query: [Character], in text: SearchText) -> Double? {
         let best = text.forms.compactMap { score(query, in: $0) }.max()
         if let best { return best }
         // Letters in order, for "chrm". Pinyin has so many of the same letters

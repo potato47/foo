@@ -19,7 +19,7 @@ public struct FooCLI: AsyncParsableCommand {
         version: AppLocator.version,
         subcommands: [
             Capture.self, Record.self, Export.self, OCR.self, Pin.self, PickColor.self,
-            Search.self, List.self, History.self, Config.self, Panel.self, Settings.self, Status.self,
+            Search.self, UI.self, List.self, History.self, Config.self, Panel.self, Settings.self, Status.self,
         ],
     )
 

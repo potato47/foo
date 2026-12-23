@@ -52,6 +52,16 @@ open class FloatingPanel: NSPanel {
         setContentSize(host.fittingSize)
     }
 
+    /// Moves the keyboard to the first text field, if there is one.
+    public func focusTextField() {
+        func field(in view: NSView) -> NSView? {
+            if let field = view as? NSTextField, field.isEditable { return field }
+            if let text = view as? NSTextView, text.isEditable { return text }
+            return view.subviews.lazy.compactMap { field(in: $0) }.first
+        }
+        if let field = contentView.flatMap(field) { makeFirstResponder(field) }
+    }
+
     /// Fades the panel in, or shows it at once when motion is reduced.
     public func fadeIn(duration: TimeInterval = 0.18) {
         alphaValue = 0

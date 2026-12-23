@@ -30,7 +30,7 @@ final class LauncherPanel: FloatingPanel {
         area = screen.visibleFrame
         layOut()
         makeKeyAndOrderFront(nil)
-        focusField()
+        focusTextField()
         let clicks: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown, .otherMouseDown]
         monitor = NSEvent.addGlobalMonitorForEvents(matching: clicks) { [weak self] _ in self?.dismiss() }
     }
@@ -49,15 +49,6 @@ final class LauncherPanel: FloatingPanel {
             x: (area.midX - size.width / 2).rounded(), y: (top - size.height).rounded(),
             width: size.width, height: size.height,
         ), display: true)
-    }
-
-    private func focusField() {
-        func field(in view: NSView?) -> NSTextField? {
-            guard let view else { return nil }
-            if let field = view as? NSTextField, field.isEditable { return field }
-            return view.subviews.lazy.compactMap { field(in: $0) }.first
-        }
-        makeFirstResponder(field(in: contentView))
     }
 
     override func close() {

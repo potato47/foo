@@ -1,7 +1,7 @@
 import Foundation
 
 /// A name in the forms people type: as written, and as pinyin.
-nonisolated struct SearchText: Equatable {
+public nonisolated struct SearchText: Equatable, Sendable {
     /// Letters and digits only, with the positions where a word begins.
     struct Form: Equatable {
         var characters: [Character] = []
@@ -20,7 +20,7 @@ nonisolated struct SearchText: Equatable {
 
     let forms: [Form]
 
-    init(_ name: String) {
+    public init(_ name: String) {
         let written = Self.written(name)
         guard name.contains(where: Pinyin.isHan) else {
             forms = [written]
@@ -39,7 +39,7 @@ nonisolated struct SearchText: Equatable {
     }
 
     /// The characters of a query. Spaces make no difference.
-    static func query(_ text: String) -> [Character] {
+    public static func query(_ text: String) -> [Character] {
         fold(text).filter { $0.isLetter || $0.isNumber }
     }
 

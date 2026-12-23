@@ -11,7 +11,7 @@ struct CommandLinePane: View {
             Section {
                 Toggle(isOn: settings.binding(.allowsCommandLine)) {
                     Text(tr("Allow control from the command line"))
-                    Text(tr("Any program you run can then take screenshots and recordings through Foo."))
+                    Text(tr("Any program you run can then capture the screen and ask you questions through Foo."))
                 }
             }
             Section {
@@ -61,6 +61,7 @@ struct CommandLinePane: View {
             (tr("Read text on the screen"), "ocr"),
             (tr("Record for ten seconds"), "record start screen --duration 10"),
             (tr("Convert a recording to GIF"), "export in.mp4 out.gif"),
+            (tr("Ask a question from a script"), "ui confirm \"Continue?\""),
             (tr("Show all commands"), "--help"),
         ]
     }

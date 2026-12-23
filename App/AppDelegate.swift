@@ -5,6 +5,7 @@ import FooProtocol
 import FooUI
 import Launcher
 import RecordingTool
+import RemoteUI
 import ScreenshotTool
 import Updates
 
@@ -44,7 +45,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             return actions
         }
-        registry = CommandRegistry(modules: [screenshots, recordings, library, launcher, shell])
+        let remoteUI = RemoteUIModule(
+            isBlocked: { SelectionOverlay.isActive },
+            willShow: { [unowned self] in statusItem.close() },
+        )
+        registry = CommandRegistry(modules: [screenshots, recordings, library, launcher, remoteUI, shell])
         launcher.registry = registry
         statusItem = StatusItemController(registry: registry)
         registry.willRun = { [statusItem] id, keepsPanel in

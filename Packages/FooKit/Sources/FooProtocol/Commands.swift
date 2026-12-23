@@ -355,6 +355,94 @@ public struct PickColorCommand: RemoteCommand {
     public init() {}
 }
 
+// MARK: - User interface for other programs
+
+/// What every question shows, whatever its answer looks like.
+public struct Question: Codable, Sendable, Equatable {
+    public var message: String
+    public var detail: String?
+    /// The program that asks, as far as the command line tool can tell.
+    public var source: String?
+    /// Gives up after this many seconds. Waiting for other questions counts.
+    public var timeout: Double?
+
+    public init(_ message: String, detail: String? = nil, source: String? = nil, timeout: Double? = nil) {
+        self.message = message
+        self.detail = detail
+        self.source = source
+        self.timeout = timeout
+    }
+}
+
+public struct ConfirmCommand: RemoteCommand {
+    public static let name = "ui.confirm"
+
+    public struct Response: Codable, Sendable, Equatable {
+        /// The title of the button.
+        public let button: String
+        public init(button: String) {
+            self.button = button
+        }
+    }
+
+    public var question: Question
+    /// The main button first. A single OK button when empty.
+    public var buttons: [String] = []
+    public var cancelButton: String?
+    /// Without a way to cancel, this is a message that the user closes.
+    public var canCancel = true
+    /// The main button does something that cannot be undone.
+    public var isDestructive = false
+
+    public init(question: Question) {
+        self.question = question
+    }
+}
+
+public struct InputCommand: RemoteCommand {
+    public static let name = "ui.input"
+
+    public enum Style: String, Codable, Sendable { case line, multiline, secure }
+
+    public struct Response: Codable, Sendable, Equatable {
+        public let text: String
+        public init(text: String) {
+            self.text = text
+        }
+    }
+
+    public var question: Question
+    public var style = Style.line
+    public var text = ""
+    public var placeholder = ""
+
+    public init(question: Question) {
+        self.question = question
+    }
+}
+
+public struct ChooseCommand: RemoteCommand {
+    public static let name = "ui.choose"
+
+    public struct Response: Codable, Sendable, Equatable {
+        /// In the order of the choices.
+        public let values: [String]
+        public init(values: [String]) {
+            self.values = values
+        }
+    }
+
+    public var question: Question
+    public var choices: [String]
+    public var selected: [String] = []
+    public var allowsMultiple = false
+
+    public init(question: Question, choices: [String]) {
+        self.question = question
+        self.choices = choices
+    }
+}
+
 // MARK: - Recordings
 
 public enum RecordingState: String, Codable, Sendable {

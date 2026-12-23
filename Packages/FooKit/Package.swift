@@ -20,6 +20,7 @@ let package = Package(
         .library(name: "ScreenshotTool", targets: ["ScreenshotTool"]),
         .library(name: "RecordingTool", targets: ["RecordingTool"]),
         .library(name: "Launcher", targets: ["Launcher"]),
+        .library(name: "RemoteUI", targets: ["RemoteUI"]),
         .library(name: "Updates", targets: ["Updates"]),
     ],
     dependencies: [
@@ -73,6 +74,7 @@ let package = Package(
             swiftSettings: mainActor,
         ),
         .target(name: "Launcher", dependencies: ["FooCore", "FooUI"], resources: strings, swiftSettings: mainActor),
+        .target(name: "RemoteUI", dependencies: ["FooCore", "FooUI"], resources: strings, swiftSettings: mainActor),
 
         .testTarget(name: "FooProtocolTests", dependencies: ["FooProtocol", "FooCLIKit"]),
         .testTarget(name: "ImageStitchingTests", dependencies: ["ImageStitching"]),
@@ -87,6 +89,7 @@ let package = Package(
                 "ScreenshotTool",
                 "RecordingTool",
                 "Launcher",
+                "RemoteUI",
             ],
             swiftSettings: mainActor,
         ),

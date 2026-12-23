@@ -1,6 +1,7 @@
 import ArgumentParser
 @testable import FooCLIKit
 import FooProtocol
+import Foundation
 import Testing
 
 struct CommandLineTests {
@@ -16,6 +17,12 @@ struct CommandLineTests {
         ["pin", "a.png"], ["color", "--json"], ["list", "windows"], ["history", "--limit", "3"], ["config", "get"],
         ["config", "set", "general.language", "en"], ["config", "reset", "general.language"], ["settings", "about"],
         ["panel"], ["status"], ["search"], ["search", "wx", "--limit", "3"], ["search", "计算器", "--open", "--json"],
+        ["ui", "alert", "Done", "--button", "Fine", "--timeout", "2.5"], ["ui", "confirm", "Sure?"],
+        ["ui", "confirm", "Sure?", "--button", "a", "--button", "b", "--cancel-button", "c", "--destructive"],
+        ["ui", "input", "Name", "--default", "x", "--placeholder", "y", "--detail", "z", "--multiline"],
+        ["ui", "input", "Password", "--secure", "--json"], ["ui", "choose", "Which?"],
+        ["ui", "choose", "Which?", "a", "b", "--selected", "b"],
+        ["ui", "choose", "Which?", "a", "b", "--selected", "b", "--selected", "a", "--multiple"],
     ])
     func accepts(_ arguments: [String]) throws {
         _ = try FooCLI.parseAsRoot(arguments)
@@ -31,6 +38,13 @@ struct CommandLineTests {
         ["capture", "screen", "-o", "-", "--json"], ["capture", "screen", "--delay", "-1"],
         ["record", "start", "screen", "-o", "a.gif"], ["record", "start", "--duration", "0"], ["config", "set", "x"],
         ["search", "--open"], ["search", " "], ["search", "a", "--limit", "0"],
+        ["ui", "confirm"], ["ui", "alert", " "], ["ui", "alert", "x", "--timeout", "0"],
+        ["ui", "alert", "x", "--button", ""], ["ui", "confirm", "x", "--button", "a", "--button", "a"],
+        ["ui", "confirm", "x", "--button", "a", "--cancel-button", "a"],
+        ["ui", "confirm", "x"] + ["a", "b", "c", "d", "e"].flatMap { ["--button", $0] },
+        ["ui", "input", "x", "--secure", "--multiline"], ["ui", "input", "x", "--secure", "--default", "y"],
+        ["ui", "choose", "x", "a", "--selected", "b"],
+        ["ui", "choose", "x", "a", "b", "--selected", "a", "--selected", "b"],
     ])
     func rejects(_ arguments: [String]) {
         #expect(throws: (any Error).self) { try FooCLI.parseAsRoot(arguments) }
@@ -52,5 +66,45 @@ struct CommandLineTests {
         #expect(Paths.absolute("/a/../b.png") == "/b.png")
         #expect(Paths.absolute("x.png").hasPrefix("/"))
         #expect(!Paths.absolute("~/x.png").contains("~"))
+    }
+
+    @Test func `reads choices from lines`() {
+        #expect(UI.Choose.lines(of: Data("one\r\n\n  two \n \n三".utf8)) == ["one", "  two ", "三"])
+        #expect(UI.Choose.lines(of: Data()) == [])
+    }
+}
+
+struct CallerTests {
+    @Test(arguments: [
+        ("/bin/zsh", ["-zsh"], nil), ("/bin/zsh", ["/bin/zsh", "-lc", "foo ui alert x"], nil),
+        ("/bin/bash", ["bash", "-e", "./scripts/deploy.sh", "now"], "deploy.sh"),
+        ("/bin/bash", ["bash", "./scripts/deploy.sh", "now"], "deploy.sh"),
+        ("/bin/zsh", ["/bin/zsh", "-u", "/tmp/a.zsh"], "a.zsh"), ("/usr/bin/login", ["login", "-fp", "me"], nil),
+        ("/usr/bin/python3", ["python3", "tool.py"], "tool.py"), (
+            "/usr/bin/python3",
+            ["python3", "-c", "1"],
+            "python3",
+        ),
+        ("/usr/bin/ruby", ["ruby", "-e", "1"], "ruby"),
+        ("/x/Python.app/Contents/MacOS/Python", ["/x/bin/python3.14", "a/b.py"], "b.py"),
+        (
+            "/Applications/No Such.app/Contents/Frameworks/No Such Helper.app/Contents/MacOS/No Such Helper",
+            [],
+            "No Such",
+        ),
+        ("/opt/homebrew/bin/tmux", ["tmux"], "tmux"), ("/x/versions/2.1.0", ["claude", "-p"], "claude"),
+    ] as [(String, [String], String?)])
+    func `names the program`(executable: String, arguments: [String], expected: String?) {
+        #expect(Caller.name(executable: executable, arguments: arguments) == expected)
+    }
+
+    @Test func `reads the arguments of A process`() throws {
+        var buffer = withUnsafeBytes(of: Int32(3).littleEndian) { Array($0) }
+        buffer += Array("/bin/sh\0\0\0\0sh\0\0a b\0HOME=/x\0".utf8)
+        let process = try #require(Caller.parse(buffer))
+        #expect(process.executable == "/bin/sh")
+        // An empty argument counts. The environment does not belong to them.
+        #expect(process.arguments == ["sh", "", "a b"])
+        #expect(Caller.parse([1, 0]) == nil)
     }
 }

@@ -77,6 +77,11 @@ public final class SelectionOverlay {
 
     private static var active: SelectionOverlay?
 
+    /// Whether the user is selecting something right now.
+    public static var isActive: Bool {
+        active != nil
+    }
+
     /// Without an accessory the selection ends when the mouse is released.
     /// Freezing shows the screen as it was, including open menus.
     public static func select(

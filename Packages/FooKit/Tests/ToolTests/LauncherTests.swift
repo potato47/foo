@@ -1,5 +1,6 @@
 import AppKit
-import FooCore
+@testable import FooCore
+@testable import FooUI
 import Foundation
 @testable import Launcher
 import SwiftUI
@@ -242,17 +243,17 @@ struct CommandTests {
 }
 
 struct LauncherKeyTests {
-    private func send(_ selector: Selector, to view: NSTextView = NSTextView()) -> (SearchField.Key?, Bool) {
-        var received: SearchField.Key?
-        let field = SearchField(text: .constant(""), placeholder: "") { received = $0 }
-        let isHandled = SearchField.Coordinator(field).control(NSTextField(), textView: view, doCommandBy: selector)
+    private func send(_ selector: Selector, to view: NSTextView = NSTextView()) -> (PanelTextField.Key?, Bool) {
+        var received: PanelTextField.Key?
+        let field = PanelTextField(text: .constant(""), placeholder: "", fontSize: 22) { received = $0 }
+        let isHandled = PanelTextField.Coordinator(field).control(NSTextField(), textView: view, doCommandBy: selector)
         return (received, isHandled)
     }
 
     @Test func `keys control the list`() {
         #expect(send(#selector(NSResponder.moveDown)) == (.down, true))
         #expect(send(#selector(NSResponder.moveUp)) == (.up, true))
-        #expect(send(#selector(NSResponder.insertNewline)) == (.open, true))
+        #expect(send(#selector(NSResponder.insertNewline)) == (.submit, true))
         #expect(send(#selector(NSResponder.cancelOperation)) == (.close, true))
         #expect(send(#selector(NSResponder.moveLeft)) == (nil, false))
     }

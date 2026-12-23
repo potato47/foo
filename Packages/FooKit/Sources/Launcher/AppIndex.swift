@@ -1,4 +1,5 @@
 import CoreServices
+import FooCore
 import Foundation
 
 /// An installed app.

@@ -55,8 +55,10 @@ inspect() {
 
 print "Preparing"
 swiftc -o $dir/target $root/scripts/e2e/target.swift & compiling=$!
+swiftc -o $dir/panels $root/scripts/e2e/panels.swift & compiling_panels=$!
 swiftc -o $dir/media $root/scripts/e2e/media.swift || exit 1
 wait $compiling || exit 1
+wait $compiling_panels || exit 1
 state=$($foo status --json) || { print -u2 "Foo does not answer. Start it and allow the command line tool."; exit 1 }
 [[ $(print -r -- $state | plutil -extract permissions.screenRecording raw -) == true ]] || {
     print -u2 "Foo has no Screen Recording permission."; exit 4
@@ -89,6 +91,43 @@ if ! pgrep -x Chess >/dev/null; then
     exits "opens an app" 0 pgrep -x Chess
     pkill -x Chess
 fi
+
+print "Questions"
+app_pid=$(print -r -- $state | plutil -extract processID raw -)
+# Waits until this many questions are on screen and prints how many there are.
+panels() {
+    local count
+    for _ in {1..30}; do
+        count=$($dir/panels $app_pid)
+        [[ $count == $1 ]] && break
+        sleep 0.1
+    done
+    print $count
+}
+# Runs in the background. Sets $asking.
+ask() {
+    $foo ui "$@" >/dev/null 2>&1 &
+    asking=$!
+    windows+=($asking)
+}
+exits "no choices" 64 $foo ui choose "e2e" < /dev/null
+exits "unknown selected choice" 64 $foo ui choose "e2e" a b --selected c
+exits "same button twice" 64 $foo ui confirm "e2e" --button a --button a
+exits "no answer in time" 1 $foo ui confirm "e2e" --timeout 1
+is "closes after the timeout" "$(panels 0)" 0
+ask alert "e2e first"; first=$asking
+is "appears" "$(panels 1)" 1
+exits "waiting for its turn counts" 1 $foo ui input "e2e second" --timeout 1
+is "the first one stays" "$(panels 1)" 1
+print "one\ntwo" | $foo ui choose "e2e third" >/dev/null 2>&1 & third=$!
+windows+=($third)
+sleep 0.5
+is "one at a time" "$(panels 1)" 1
+kill $first
+sleep 0.5
+is "the next one follows" "$(panels 1)" 1
+kill $third
+is "closes when the caller is gone" "$(panels 0)" 0
 
 print "Screenshots"
 open_window 60 120 500 400 30
