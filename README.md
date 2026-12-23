@@ -1,6 +1,6 @@
 # Foo
 
-常驻 macOS 菜单栏的个人工具箱。目前包含截图、录屏和应用搜索，所有功能都能从命令行调用，其他程序还能通过它向你提问；以后的工具以模块形式加入。
+常驻 macOS 菜单栏的个人工具箱。目前包含截图、录屏和应用搜索，所有功能都能从命令行调用，其他程序还能通过它向你提问；还可以用任何语言编写[插件](#插件)。
 
 需要 macOS 27 和 Apple 芯片。界面支持简体中文与英文，外观可跟随系统或固定为浅色、深色。
 
@@ -77,6 +77,7 @@ foo config set appearance.mode dark
 
 - **不带 token 的调用**：默认只允许 `ui`。平时在终端中手动使用 `foo`，可以在这里多开放几个命令；全部关闭后，每次调用都需要 token。
 - **token**：为某个脚本或 AI 代理单独选择允许的命令，随时可以修改、撤销，或重新查看 token。
+- **插件**：每个插件单独授权，新启用的插件不会自动授予已有的 token。安装和重新启动插件是另一项权限。
 
 ```bash
 export FOO_TOKEN=foo_…     # 只写在需要它的程序的环境变量中
@@ -88,7 +89,7 @@ foo status                 # 显示当前 token 和可用的命令
 - `foo search --open` 能运行 Foo 的任何指令，包括截图和录屏，因此与普通搜索分开授权。
 - 新版本增加的命令不会自动授予已有的 token。
 
-“查看调用记录”列出每次调用的时间、程序、token、命令和结果，包括被拒绝的。记录只保存在本机的 `~/Library/Application Support/dev.semicoder.foo/Audit/`，每天一个 JSON Lines 文件，保留 30 天；其中不含提问的内容与回答、搜索词、识别出的文字和设置的值。
+“查看调用记录”列出每次调用的时间、程序、token、命令和结果，包括被拒绝的。记录只保存在本机的 `~/Library/Application Support/dev.semicoder.foo/Audit/`，每天一个 JSON Lines 文件，保留 30 天；其中不含提问的内容与回答、搜索词、识别出的文字、设置的值，以及调用插件的参数和结果。
 
 这套权限用来约束脚本和 AI 代理，**不能阻止恶意软件**：以你的身份运行的程序可以读到其他程序的环境变量，也就能拿到 token。授权信息和 token 保存在钥匙串中，其他程序无法读取；若被改动，Foo 会拒绝所有调用，直到你在设置中重置。“快捷指令”中的 Foo 操作不受这里限制。
 
@@ -112,6 +113,69 @@ git branch --format='%(refname:short)' | foo ui choose "要删除的分支" --mu
 - 调用它的程序退出后，面板随之关闭。
 - 面板出现后会忽略按键，直到键盘停顿半秒，避免把正在输入的内容当作回答。
 - 面板上的“来自 …”由调用方的进程名得出，只供辨认，不能证明来源。
+
+## 插件
+
+插件是一个后台服务，可以用任何语言编写。它可以提供一个页面，由 Foo 在窗口中打开；也可以提供接口，供脚本和 AI 代理用 `foo plugin` 调用。
+
+用 `foo plugin install <文件夹>` 添加，或在“设置 › 插件”中点按“在访达中显示”，把插件的文件夹（或指向它的符号链接）放进去，再打开开关。启用后，插件随 Foo 启动和退出，意外退出时自动重启；页面可以从菜单栏面板、右键菜单、搜索或自定的快捷键打开。
+
+插件以你的身份运行，请只启用你信任的。启用只能在设置窗口中操作，没有对应的命令；插件的 `command` 或所在文件夹改变后，需要重新启用。它不会获得 Foo 的录屏、麦克风等系统权限，需要时由它自己向系统申请。
+
+### 调用插件
+
+```bash
+foo plugin list                           # 当前可以调用的插件和接口
+foo plugin call counter add '{"by": 2}'   # 参数为 JSON，- 表示标准输入
+foo plugin call counter get --timeout 10
+```
+
+每个插件需要在“设置 › 命令行”中单独授权。插件的回答写到标准输出；插件认为参数有误时退出码为 64，插件出错时为 1。
+
+### 编写插件
+
+可以让 AI 代理只用命令行编写插件：在“设置 › 命令行”中允许它“安装和重新启动插件”，再让它先阅读 `foo plugin guide`。
+
+```bash
+foo plugin guide              # 开发指引，包括完整的示例和测试方法，不需要权限
+foo plugin install ./counter  # 检查 plugin.json，并链接到这个文件夹；不会启用
+foo plugin status             # 所有插件的状态和问题
+foo plugin restart counter    # 重新读取 plugin.json 并重新启动
+foo plugin log counter        # 插件写到标准输出和标准错误的内容
+```
+
+完整的例子见 [examples/plugins/counter](examples/plugins/counter)，需要 Node。文件夹中要有 `plugin.json`：
+
+```json
+{
+  "id": "counter",
+  "name": "计数器",
+  "version": "1.0.0",
+  "symbol": "number",
+  "command": ["node", "server.js"],
+  "page": { "path": "/", "width": 420, "height": 320 },
+  "interfaces": [
+    { "name": "add", "path": "/api/add", "description": "增加计数，参数 {\"by\": 整数}" }
+  ]
+}
+```
+
+- `id`、`name`、`command` 必填。`id` 只能包含小写字母、数字、点和连字符。
+- `symbol` 是 SF Symbols 的名称。
+- `command` 在插件的文件夹中运行，不经过 shell；程序按终端中的 `PATH` 查找，`./` 开头时从文件夹中查找。
+
+服务启动后要在 30 秒内监听 `127.0.0.1` 上由 `PORT` 指定的端口，收到 `SIGTERM` 后在 5 秒内退出。Foo 只传入少量环境变量，其中包括：
+
+| 环境变量 | 用途 |
+|---|---|
+| `PORT` | 要监听的端口，通常每次相同 |
+| `FOO_PLUGIN_SECRET` | 每次启动时随机生成的密钥 |
+| `FOO_PLUGIN_DATA` | 保存数据的文件夹，更新插件时不受影响 |
+
+- **检查密钥**：本机的任何程序和网页都能向这个端口发送请求。Foo 的请求都带有 Cookie `foo_secret=<密钥>`，服务应拒绝没有它的请求。
+- **接口**：收到 `POST` 请求，正文是调用方传入的 JSON。返回 2xx 和文本表示成功，4xx 表示参数有误，其他表示出错，此时正文作为错误信息显示。要返回文件时，请写入文件并返回路径。
+- **页面**：指向其他网站的链接在默认浏览器中打开。页面不能使用麦克风和摄像头，也不能下载文件。在页面上点按右键可以打开网页检查器。
+- **调试**：标准输出和标准错误写入日志。查看日志和修改后的重新启动，也可以在“设置 › 插件”中操作。
 
 ## 开发
 
@@ -143,7 +207,9 @@ Packages/FooKit/
   RecordingTool         录屏模块
   Launcher              应用与指令搜索
   RemoteUI              foo ui：供其他程序调用的界面
+  Plugins               插件：后台服务、页面窗口、foo plugin
   Updates               应用更新（Sparkle）
+examples/plugins/       插件示例
 ```
 
 修改代码前请先看 [AGENTS.md](AGENTS.md) 中的约定，它同时供 AI 代理使用。
@@ -194,6 +260,7 @@ Refs #1
 | `recording` | RecordingTool |
 | `launcher` | Launcher |
 | `remote-ui` | RemoteUI，即 `foo ui` |
+| `plugins` | Plugins 和插件示例 |
 | `updates` | Updates |
 
 ### 发布新版本

@@ -1,0 +1,12 @@
+{
+  "id": "counter",
+  "name": "计数器",
+  "version": "1.0.0",
+  "symbol": "number",
+  "command": ["node", "server.js"],
+  "page": { "path": "/", "width": 420, "height": 320 },
+  "interfaces": [
+    { "name": "get", "path": "/api/get", "description": "读取计数" },
+    { "name": "add", "path": "/api/add", "description": "增加计数，参数 {\"by\": 整数}，默认为 1" }
+  ]
+}

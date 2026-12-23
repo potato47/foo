@@ -27,7 +27,7 @@ struct AccessControlTests {
 
     @Test func `without A token only questions are allowed`() {
         let access = AccessControl(storage: storage)
-        for scope in CommandScope.allCases {
+        for scope in CommandScope.builtIn {
             #expect(allows(access, scope) == (scope == .ui))
             // An empty variable is the same as none.
             #expect(allows(access, scope, "") == (scope == .ui))

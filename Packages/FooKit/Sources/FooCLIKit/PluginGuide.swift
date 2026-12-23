@@ -1,0 +1,250 @@
+/// Everything that somebody needs to write a plugin, for people and for AI agents.
+///
+/// Part of the tool, so that it always describes this version of Foo.
+enum PluginGuide {
+    static var text: String {
+        FooCLIKit.text(english, chinese)
+    }
+
+    static let manifest = #"""
+    {
+      "id": "hello",
+      "name": "Hello",
+      "version": "1.0.0",
+      "symbol": "hand.wave",
+      "command": ["node", "server.js"],
+      "page": { "path": "/", "width": 420, "height": 320 },
+      "interfaces": [
+        { "name": "greet", "path": "/api/greet", "description": "Greets somebody. Arguments: {\"name\": string}" }
+      ]
+    }
+    """#
+
+    static let server = #"""
+    const http = require("node:http");
+    const { PORT, FOO_PLUGIN_SECRET, FOO_PLUGIN_DATA } = process.env;
+
+    const page = `<!doctype html><meta charset="utf-8"><title>Hello</title>
+    <button onclick="greet()">Greet</button> <output id="answer"></output>
+    <script>
+      async function greet() {
+        const response = await fetch("/api/greet", { method: "POST", body: JSON.stringify({ name: "Foo" }) });
+        answer.textContent = (await response.json()).text;
+      }
+    </script>`;
+
+    http.createServer(async (request, response) => {
+      const send = (status, type, body) => {
+        response.writeHead(status, { "Content-Type": type + "; charset=utf-8" });
+        response.end(body);
+      };
+      const cookies = (request.headers.cookie ?? "").split("; ");
+      if (!FOO_PLUGIN_SECRET || !cookies.includes("foo_secret=" + FOO_PLUGIN_SECRET)) {
+        return send(403, "text/plain", "Open this page in Foo.");
+      }
+      if (request.method === "GET" && request.url === "/") return send(200, "text/html", page);
+      if (request.method === "POST" && request.url === "/api/greet") {
+        let body = "";
+        for await (const chunk of request) body += chunk;
+        let name;
+        try { ({ name } = JSON.parse(body)); } catch {}
+        if (typeof name !== "string") return send(400, "text/plain", "name must be a string");
+        return send(200, "application/json", JSON.stringify({ text: "Hello, " + name + "!" }));
+      }
+      send(404, "text/plain", "Not found");
+    }).listen(Number(PORT), "127.0.0.1", () => console.log("Listening on " + PORT));
+
+    process.on("SIGTERM", () => process.exit(0));
+    """#
+
+    static let test = #"""
+    # In the folder of the plugin, in the background
+    PORT=38080 FOO_PLUGIN_SECRET=test FOO_PLUGIN_DATA="$(mktemp -d)" node server.js &
+
+    curl -i http://127.0.0.1:38080/                                   # 403
+    curl -i -b foo_secret=test http://127.0.0.1:38080/                # 200
+    curl -i -b foo_secret=test -d '{"name":"Ann"}' http://127.0.0.1:38080/api/greet
+    curl -i -b foo_secret=test -d '{}' http://127.0.0.1:38080/api/greet   # 400
+    kill %1
+    """#
+
+    private static let english = #"""
+    # Writing a plugin for Foo
+
+    A plugin is a folder with a `plugin.json` and a program in any language. Foo runs the program in the
+    background and talks to it over HTTP. The plugin can show a page in a window of Foo, offer interfaces for
+    `foo plugin call`, or both.
+
+    ## Steps
+
+    1. Create a folder in the project of the user, not inside the folder of Foo. Write `plugin.json` and the program.
+    2. Test the program without Foo, see “Test” below.
+    3. `foo plugin install <folder>` checks `plugin.json` and links the folder to Foo.
+    4. Ask the user to turn the plugin on in Foo › Settings › Plugins. There is no command for this, and there is
+       no way around it. `foo settings plugins` opens the page, if you may use it.
+    5. `foo plugin status` shows whether it runs. `foo plugin log <id>` shows its output.
+    6. After a change, run `foo plugin restart <id>`. It fails if the program ends at once.
+    7. To use `foo plugin call <id> <interface> '<json>'`, the user has to allow this plugin for your token, or for
+       calls without a token, in Foo › Settings › Command Line.
+
+    Steps 3, 5 and 6 need the right “Install and restart plugins”. `foo status` shows what you may do. Exit status 6
+    means that the user has to allow it first. Ask for it instead of trying something else.
+
+    ## plugin.json
+
+    ```json
+    \#(manifest)
+    ```
+
+    - `id` (required): lowercase letters, digits, dots and hyphens, up to 64 characters. Do not change it later: the
+      data, the port and the rights belong to it.
+    - `name` (required): shown to the user.
+    - `command` (required): the program and its arguments. It runs in the folder of the plugin and without a shell.
+      The program is looked up in the PATH of the user's shell, or in the folder if it begins with `./`. When this
+      changes, the user has to turn the plugin on again.
+    - `version`, `symbol`: `symbol` is a name from SF Symbols.
+    - `page`: `path` is `/` by default, `width` and `height` are the first size of the window in points. Leave `page`
+      out if there is none.
+    - `interfaces`: `name` consists of lowercase letters, digits, dots, hyphens and underscores. `description` is all
+      that a caller sees in `foo plugin list`, so name the arguments there.
+    - Every `path` begins with a single `/`.
+
+    ## The program
+
+    Foo passes on only a few variables, such as HOME, PATH and LANG. It adds these:
+
+    | Variable | Meaning |
+    |---|---|
+    | `PORT` | Listen on 127.0.0.1 and this port, within 30 seconds. Never choose another port. |
+    | `FOO_PLUGIN_SECRET` | New at each start. |
+    | `FOO_PLUGIN_DATA` | Folder for the files of the plugin. Do not write into the plugin's own folder. |
+
+    - **Check the secret.** Any program and any website can send requests to a local port. Each request of Foo has the
+      cookie `foo_secret=<secret>`. Refuse all others with 403, also those for the page. Never print the secret.
+    - Listen only on 127.0.0.1, never on 0.0.0.0.
+    - Stay in the foreground, and end within 5 seconds after SIGTERM. Foo ends the whole process group.
+    - After a crash, Foo starts the program again up to 5 times.
+    - Standard output and standard error go to the log. Do not write private data there.
+    - The program does not have the permissions of Foo, such as Screen Recording. macOS asks for them separately.
+    - Prefer programs without dependencies. Foo installs nothing.
+
+    ## Interfaces
+
+    Foo sends a POST request with the JSON of the caller as its body, `{}` by default.
+
+    - 2xx: the body, as text, is the answer. Use JSON. At most 4 MB.
+    - 4xx: the caller is wrong. The body is shown as the message, exit status 64.
+    - Anything else: the plugin has failed. The body is shown as the message, exit status 1.
+    - Redirects are not followed. To return a file, write it and return its path.
+
+    ## Page
+
+    - It is a normal web page. Fetch the interfaces with relative addresses, the cookie is sent automatically.
+    - Use the font `system-ui` and support light and dark mode with `color-scheme: light dark`.
+    - `<title>` becomes the title of the window. `localStorage` and WebSockets work.
+    - Links to other sites open in the browser. Downloads, the camera and the microphone are not available.
+    - The user can reload with ⌘R and open the web inspector with a right click.
+
+    ## Test
+
+    ```bash
+    \#(test)
+    ```
+
+    ## Example
+
+    `server.js` for the `plugin.json` above, for Node and without dependencies:
+
+    ```js
+    \#(server)
+    ```
+    """#
+
+    private static let chinese = #"""
+    # 编写 Foo 插件
+
+    插件是一个文件夹，包含 `plugin.json` 和一个用任何语言编写的程序。Foo 在后台运行这个程序，并通过 HTTP 与它通信。
+    插件可以提供由 Foo 在窗口中打开的页面，也可以提供供 `foo plugin call` 调用的接口，或两者都有。
+
+    ## 步骤
+
+    1. 在用户的项目中新建文件夹，不要建在 Foo 的文件夹里。写好 `plugin.json` 和程序。
+    2. 先不经过 Foo 测试程序，见下文“测试”。
+    3. `foo plugin install <文件夹>` 检查 `plugin.json`，并把文件夹链接到 Foo。
+    4. 请用户在 Foo ›“设置”›“插件”中启用。没有对应的命令，也不要设法绕过。有权限时，可以用 `foo settings plugins`
+       打开这一页。
+    5. `foo plugin status` 显示是否在运行，`foo plugin log <id>` 显示它的输出。
+    6. 修改后运行 `foo plugin restart <id>`。程序一启动就退出时，这个命令会失败。
+    7. 要使用 `foo plugin call <id> <接口> '<json>'`，需要用户在 Foo ›“设置”›“命令行”中，为你的 token 或不带 token
+       的调用开放这个插件。
+
+    第 3、5、6 步需要“安装和重新启动插件”权限，`foo status` 显示你可以使用的命令。退出码 6 表示需要用户先授权，此时应
+    告诉用户，不要改用别的办法。
+
+    ## plugin.json
+
+    ```json
+    \#(manifest)
+    ```
+
+    - `id`（必填）：小写字母、数字、点和连字符，最多 64 个字符。以后不要更改，数据、端口和授权都与它对应。
+    - `name`（必填）：显示给用户的名称。
+    - `command`（必填）：程序及其参数，在插件的文件夹中运行，不经过 shell。程序按用户 shell 中的 PATH 查找，以 `./`
+      开头时从插件的文件夹中查找。更改后，用户需要重新启用插件。
+    - `version`、`symbol`：`symbol` 是 SF Symbols 的名称。
+    - `page`：`path` 默认为 `/`，`width` 和 `height` 是窗口最初的大小，单位为点。没有页面时省略 `page`。
+    - `interfaces`：`name` 由小写字母、数字、点、连字符和下划线组成。调用方在 `foo plugin list` 中只能看到
+      `description`，所以要在其中写明参数。
+    - 所有 `path` 都以单个 `/` 开头。
+
+    ## 程序
+
+    Foo 只传入 HOME、PATH、LANG 等少量环境变量，并加上：
+
+    | 环境变量 | 含义 |
+    |---|---|
+    | `PORT` | 在 30 秒内监听 127.0.0.1 的这个端口，不要改用其他端口 |
+    | `FOO_PLUGIN_SECRET` | 密钥，每次启动都不同 |
+    | `FOO_PLUGIN_DATA` | 保存插件数据的文件夹。不要把数据写入插件自己的文件夹 |
+
+    - **检查密钥**：任何程序和网站都能向本机端口发送请求。Foo 的每个请求都带有 Cookie `foo_secret=<密钥>`，其他请求
+      一律以 403 拒绝，包括对页面的请求。不要输出密钥。
+    - 只监听 127.0.0.1，不要监听 0.0.0.0。
+    - 在前台运行，收到 SIGTERM 后在 5 秒内退出。Foo 会结束整个进程组。
+    - 意外退出后，Foo 最多重新启动 5 次。
+    - 标准输出和标准错误写入日志，不要在其中写入隐私内容。
+    - 程序不具有 Foo 的录屏等系统权限，需要时由 macOS 另行询问用户。
+    - 尽量不使用依赖，Foo 不会安装任何东西。
+
+    ## 接口
+
+    Foo 发送 POST 请求，正文是调用方传入的 JSON，默认为 `{}`。
+
+    - 2xx：正文（文本）就是回答，建议使用 JSON，最大 4 MB。
+    - 4xx：调用方有误，正文作为错误信息显示，退出码为 64。
+    - 其他：插件出错，正文作为错误信息显示，退出码为 1。
+    - 不跟随重定向。要返回文件时，写入文件并返回路径。
+
+    ## 页面
+
+    - 就是普通的网页。用相对地址请求接口，Cookie 会自动带上。
+    - 使用 `system-ui` 字体，并用 `color-scheme: light dark` 支持浅色和深色模式。
+    - `<title>` 是窗口的标题。可以使用 `localStorage` 和 WebSocket。
+    - 指向其他网站的链接在浏览器中打开。不能下载文件，也不能使用摄像头和麦克风。
+    - 用户可以按 ⌘R 重新载入，点按右键打开网页检查器。
+
+    ## 测试
+
+    ```bash
+    \#(test)
+    ```
+
+    ## 示例
+
+    与上面的 `plugin.json` 配套的 `server.js`，使用 Node，没有依赖：
+
+    ```js
+    \#(server)
+    ```
+    """#
+}

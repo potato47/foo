@@ -34,7 +34,14 @@ make format   # SwiftFormat
 - 供其他程序调用的界面都放在 `foo ui <种类>` 下，由 `RemoteUI` 模块实现，不另开顶层命令。
 - 每个请求用 `scope` 声明所需的权限。是否允许只由 `RemoteRouter` 判断，`foo -h` 隐藏命令只是为了简洁。
 - 授权和 token 只能在设置窗口中修改。不要为此增加命令或 `foo config` 设置，否则调用方可以给自己提权。
-- `auditDetail` 会写入调用记录，不要包含用户的内容，例如提问、回答、搜索词、识别出的文字和设置的值。
+- `auditDetail` 会写入调用记录，不要包含用户的内容，例如提问、回答、搜索词、识别出的文字、设置的值，以及插件的参数和结果。
+
+## 插件
+
+- 插件的程序和用户的 shell 都通过 `SidecarProcess` 启动，不要改用 `Process`：普通子进程会获得 Foo 的录屏、麦克风等系统权限。
+- 启用插件只能在设置窗口中操作。不要为此增加命令或 `foo config` 设置，否则调用方可以让 Foo 运行任意程序。`foo plugin install` 只添加，不启用；用户同意的是特定的 `command` 和文件夹，其中之一改变后要重新询问。
+- 插件的约定（`plugin.json`、环境变量、接口、页面）改变时，同时更新 `foo plugin guide`（[PluginGuide.swift](Packages/FooKit/Sources/FooCLIKit/PluginGuide.swift)，中英文两份）、README 和示例。
+- 每个插件有自己的权限 `plugin:<id>`，不要合并成一个，否则新插件会自动授予已有的 token。
 
 ## 提交日志
 

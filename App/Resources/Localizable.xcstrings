@@ -851,6 +851,17 @@
         }
       }
     },
+    "Install and restart plugins" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "安装和重新启动插件"
+          }
+        }
+      }
+    },
     "Installed in %@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1023,6 +1034,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "新建 Token…"
+          }
+        }
+      }
+    },
+    "New plugins run only after you turn them on." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新插件在你启用后才会运行。"
           }
         }
       }
@@ -1265,6 +1287,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "播放声音"
+          }
+        }
+      }
+    },
+    "Plugins" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "插件"
           }
         }
       }

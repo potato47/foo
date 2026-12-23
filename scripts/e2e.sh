@@ -67,7 +67,7 @@ case $? in
     *) print -u2 "Foo does not answer. Start it and allow the command line tool."; exit 1 ;;
 esac
 # The cleanup needs it as well, so this comes before anything is changed.
-for scope in capture record ocr list ui search open history export config.get config.set; do
+for scope in capture record ocr list ui search open history export config.get config.set plugins; do
     [[ $(print -r -- $state | plutil -extract access json -o - -) == *\"$scope\"* ]] || {
         print -u2 "FOO_TOKEN must contain a token of this build that allows everything, but “$scope” is missing."
         print -u2 "Create one in Settings › Command Line."
@@ -112,6 +112,28 @@ is "completions are complete" "$($bare --generate-completion-script fish | grep 
 # An invalid token is not the same as none.
 exits "wrong token" 6 $wrong ui alert "e2e" --timeout 1
 exits "wrong token for status" 6 $wrong status
+
+print "Plugins"
+example=$root/examples/plugins/counter
+has "guide needs no token" "$($bare plugin guide)" FOO_PLUGIN_SECRET
+[[ $allowed != *" plugins "* ]] && exits "installing without a token" 6 $bare plugin install $example
+exits "folder without a plugin" 64 $foo plugin install $dir
+exits "restart of an unknown plugin" 64 $foo plugin restart no.such.plugin
+# Only the user can turn it on and allow it.
+if $foo plugin status | grep -q '^counter  *running' && $foo plugin list | grep -q '^counter '; then
+    exits "installing again" 0 $foo plugin install $example
+    count=$($foo plugin call counter get | plutil -extract count raw -)
+    is "calls a plugin" "$($foo plugin call counter add '{"by": 2}' | plutil -extract count raw -)" $((count + 2))
+    is "arguments from standard input" \
+        "$(print '{"by": -2}' | $foo plugin call counter add - | plutil -extract count raw -)" $count
+    exits "arguments that the plugin refuses" 64 $foo plugin call counter add '{"by": "a"}'
+    exits "unknown interface" 64 $foo plugin call counter nonsense
+    exits "restart" 0 $foo plugin restart counter
+    is "keeps its data" "$($foo plugin call counter get | plutil -extract count raw -)" $count
+    has "log" "$($foo plugin log counter --lines 1)" "Listening on"
+else
+    print "  skipped the example: install $example, turn it on and allow it for this token"
+fi
 
 print "Search"
 has "finds an app" "$($foo search textedit)" "/System/Applications/TextEdit.app"

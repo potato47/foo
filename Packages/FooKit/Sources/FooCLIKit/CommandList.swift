@@ -10,10 +10,24 @@ struct CommandList {
         let command: any ParsableCommand.Type
         /// One of these is enough to use some of the command. Always shown when empty.
         let scopes: [CommandScope]
+        /// Any plugin is enough. Which ones exist is not known here.
+        let needsPlugin: Bool
 
         init(_ command: any ParsableCommand.Type, _ scopes: CommandScope...) {
             self.command = command
             self.scopes = scopes
+            self.needsPlugin = false
+        }
+
+        init(forPlugins command: any ParsableCommand.Type) {
+            self.command = command
+            self.scopes = []
+            self.needsPlugin = true
+        }
+
+        func isVisible(to allowed: Set<CommandScope>) -> Bool {
+            if needsPlugin { return allowed.contains { $0.pluginID != nil } }
+            return scopes.isEmpty || !allowed.isDisjoint(with: scopes)
         }
     }
 
@@ -28,7 +42,7 @@ struct CommandList {
 
     var visible: [any ParsableCommand.Type] {
         guard let allowed = Self.allowed else { return entries.map(\.command) }
-        return entries.filter { $0.scopes.isEmpty || !allowed.isDisjoint(with: $0.scopes) }.map(\.command)
+        return entries.filter { $0.isVisible(to: allowed) }.map(\.command)
     }
 
     /// A line for the end of the help, so that nobody believes a command does not exist.

@@ -22,6 +22,7 @@ struct AccessEditor: View {
     @Environment(\.dismiss) private var dismiss
     @State private var name: String
     @State private var scopes: Set<CommandScope>
+    private let initialScopes: Set<CommandScope>
     @State private var isConfirmingRevocation = false
     @State private var problem: String?
     @State private var created: AccessPolicy.Token?
@@ -31,11 +32,12 @@ struct AccessEditor: View {
         switch subject {
         case .withoutToken, .new:
             _name = State(initialValue: "")
-            _scopes = State(initialValue: AccessControl.shared.policy.scopesWithoutToken)
+            initialScopes = AccessControl.shared.policy.scopesWithoutToken
         case let .token(token):
             _name = State(initialValue: token.name)
-            _scopes = State(initialValue: token.scopes)
+            initialScopes = token.scopes
         }
+        _scopes = State(initialValue: initialScopes)
     }
 
     var body: some View {
@@ -79,6 +81,16 @@ struct AccessEditor: View {
                         }
                     }
                 }
+                if !plugins.isEmpty {
+                    Section(tr("Plugins")) {
+                        ForEach(plugins, id: \.self) { scope in
+                            Toggle(isOn: isAllowed(scope)) {
+                                Text(scope.title)
+                                Text(verbatim: "foo \(scope.usage)").monospaced()
+                            }
+                        }
+                    }
+                }
             }
             .formStyle(.grouped)
             Divider()
@@ -118,10 +130,16 @@ struct AccessEditor: View {
         }
     }
 
-    /// Only what exists now. Commands of later versions have to be allowed again.
+    /// Only what exists now. Commands of later versions and new plugins have to
+    /// be allowed again.
     private var allowsEverything: Binding<Bool> {
-        let all = Set(CommandScope.allCases)
-        return Binding { scopes == all } set: { scopes = $0 ? all : [] }
+        let all = CommandScope.current
+        return Binding { scopes.isSuperset(of: all) } set: { scopes = $0 ? scopes.union(all) : [] }
+    }
+
+    /// Also the ones that are turned off but still allowed, so that nothing is hidden.
+    private var plugins: [CommandScope] {
+        CommandScope.current.union(initialScopes).filter { $0.pluginID != nil }.sorted()
     }
 
     private func isAllowed(_ scope: CommandScope) -> Binding<Bool> {
@@ -230,22 +248,30 @@ private struct CopyButton: View {
 
 // MARK: - Scopes in words
 
+extension CommandScope {
+    /// Everything that somebody could be allowed to do now.
+    static var current: Set<CommandScope> {
+        Set(builtIn + AppDelegate.shared.plugins.callable.map { .plugin($0.id) })
+    }
+}
+
 private extension CommandScope {
     static var groups: [(title: String, scopes: [CommandScope])] {
         [
-            (tr("Screen Contents"), allCases.filter { $0.group == .screen }),
-            (tr("Showing Something"), allCases.filter { $0.group == .interface }),
-            (tr("Data and Control"), allCases.filter { $0.group == .data }),
+            (tr("Screen Contents"), builtIn.filter { $0.group == .screen }),
+            (tr("Showing Something"), builtIn.filter { $0.group == .interface }),
+            (tr("Data and Control"), builtIn.filter { $0.group == .data }),
         ]
     }
 
-    enum Group { case screen, interface, data }
+    enum Group { case screen, interface, data, plugin }
 
     var group: Group {
         switch self {
         case .capture, .record, .ocr, .color, .list: .screen
         case .ui, .pin, .panel, .settings: .interface
-        case .search, .open, .history, .export, .readConfig, .writeConfig: .data
+        case .search, .open, .history, .export, .readConfig, .writeConfig, .plugins: .data
+        case .plugin: .plugin
         }
     }
 
@@ -266,6 +292,8 @@ private extension CommandScope {
         case .export: tr("Convert videos")
         case .readConfig: tr("Read settings")
         case .writeConfig: tr("Change settings")
+        case .plugins: tr("Install and restart plugins")
+        case let .plugin(id): AppDelegate.shared.plugins.callable.first { $0.id == id }?.name ?? id
         }
     }
 
@@ -275,6 +303,8 @@ private extension CommandScope {
         case .open: "search --open"
         case .readConfig: "config get"
         case .writeConfig: "config set"
+        case .plugins: "plugin install"
+        case let .plugin(id): "plugin call \(id)"
         default: rawValue
         }
     }
@@ -283,6 +313,7 @@ private extension CommandScope {
         switch self {
         case .capture, .record: tr("Also without asking you first.")
         case .open: tr("Any command of Foo, also screenshots and recordings.")
+        case .plugins: tr("New plugins run only after you turn them on.")
         default: nil
         }
     }

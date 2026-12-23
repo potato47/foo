@@ -130,6 +130,36 @@ struct CommandRegistryTests {
         try await registry.perform("test.ok", fromHotKey: true)
         #expect(kept == [true, false, false])
     }
+
+    private final class ChangingModule: FooModule {
+        let id = "changing"
+        var commands: [FooCommand] = []
+    }
+
+    @Test func `follows a module whose commands change`() async throws {
+        let module = ChangingModule()
+        let store = try SettingsStore(defaults: #require(UserDefaults(suiteName: "foo-tests-\(UUID().uuidString)")))
+        let registry = CommandRegistry(modules: [module], settings: store)
+        #expect(registry.commands.isEmpty)
+        var runs = 0
+        let command = FooCommand(id: "changing.a", title: "A", symbol: "circle") { runs += 1 }
+        module.commands = [command]
+        registry.commandsDidChange()
+        try await registry.perform("changing.a")
+        #expect(runs == 1)
+        #expect(store.registeredNames == ["hotkey.changing.a"])
+
+        // The shortcut is still there when the command comes back.
+        let hotKey = try #require(HotKey(settingText: "ctrl+opt+shift+cmd+f19"))
+        registry.setHotKey(hotKey, for: command)
+        module.commands = []
+        registry.commandsDidChange()
+        #expect(registry.command("changing.a") == nil)
+        module.commands = [command]
+        registry.commandsDidChange()
+        #expect(registry.hotKey(for: command) == hotKey)
+        registry.suspendHotKeys()
+    }
 }
 
 struct ColorFormatTests {

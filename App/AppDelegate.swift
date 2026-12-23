@@ -4,6 +4,7 @@ import FooCore
 import FooProtocol
 import FooUI
 import Launcher
+import Plugins
 import RecordingTool
 import RemoteUI
 import ScreenshotTool
@@ -19,6 +20,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private(set) var registry: CommandRegistry!
     let screenshots = ScreenshotModule()
     private(set) var recordings: RecordingModule!
+    private(set) var plugins: PluginsModule!
 
     private let router = RemoteRouter()
     private var statusItem: StatusItemController!
@@ -45,12 +47,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             return actions
         }
+        plugins = PluginsModule()
         let remoteUI = RemoteUIModule(
             isBlocked: { SelectionOverlay.isActive },
             willShow: { [unowned self] in statusItem.close() },
         )
-        registry = CommandRegistry(modules: [screenshots, recordings, library, launcher, remoteUI, shell])
+        registry = CommandRegistry(modules: [screenshots, recordings, plugins, library, launcher, remoteUI, shell])
         launcher.registry = registry
+        plugins.commandsDidChange = { [registry] in registry!.commandsDidChange() }
         statusItem = StatusItemController(registry: registry)
         registry.willRun = { [statusItem] id, keepsPanel in
             if id != LauncherModule.showCommand { launcher.close() }
@@ -76,7 +80,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminate(_: NSApplication) -> NSApplication.TerminateReply {
         router.setListening(false)
         Task {
-            // A running recording is finished before the app quits.
+            // A running recording is finished before the app quits, and plugins end.
             for module in registry.modules {
                 await module.stop()
             }
@@ -115,7 +119,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 ) }),
                 recording: recordings.status,
                 token: access.tokenName,
-                access: CommandScope.allCases.filter(access.scopes.contains),
+                access: access.scopes.sorted(),
             )
         }
         router.handle(OpenSettingsCommand.self) { [unowned self] command in

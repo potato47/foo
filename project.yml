@@ -74,6 +74,9 @@ targets:
         SUVerifyUpdateBeforeExtraction: true
         SURequireSignedFeed: true
         LSApplicationCategoryType: public.app-category.utilities
+        # The pages of plugins come from this Mac over HTTP.
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
         NSHumanReadableCopyright: © 2026 semicoder.dev
         NSMicrophoneUsageDescription: Foo records your microphone only while a recording with microphone audio is in progress.
         NSAudioCaptureUsageDescription: Foo records system audio only while a recording with system audio is in progress.
@@ -83,7 +86,7 @@ targets:
         com.apple.security.device.audio-input: true
     dependencies:
       - package: FooKit
-        products: [FooProtocol, FooCore, FooUI, CaptureEngine, CaptureUI, Annotation, ScreenshotTool, RecordingTool, Launcher, RemoteUI, Updates]
+        products: [FooProtocol, FooCore, FooUI, CaptureEngine, CaptureUI, Annotation, ScreenshotTool, RecordingTool, Launcher, RemoteUI, Plugins, Updates]
       - target: FooCLI
         embed: true
         codeSign: true

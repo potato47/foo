@@ -12,7 +12,6 @@ public final class CommandRegistry {
     }
 
     public let modules: [any FooModule]
-    public let commands: [FooCommand]
     public private(set) var hotKeyProblems: [String: HotKeyProblem] = [:]
 
     /// Closes the panel and similar surfaces before a command starts. The panel
@@ -24,13 +23,29 @@ public final class CommandRegistry {
     @ObservationIgnored private let settings: SettingsStore
     @ObservationIgnored private let center = HotKeyCenter()
     @ObservationIgnored private var registrations: [String: UInt32] = [:]
+    /// The commands whose shortcut is already a setting.
+    @ObservationIgnored private var known: Set<String> = []
     @ObservationIgnored private let logger = Logger(category: "commands")
 
     public init(modules: [any FooModule], settings: SettingsStore = .shared) {
         self.modules = modules
         self.settings = settings
-        self.commands = modules.flatMap(\.commands)
-        for command in commands {
+        registerSettings()
+    }
+
+    /// Read from the modules each time, because plugins come and go.
+    public var commands: [FooCommand] {
+        modules.flatMap(\.commands)
+    }
+
+    /// A module calls this after its list of commands has changed.
+    public func commandsDidChange() {
+        registerSettings()
+        updateHotKeys()
+    }
+
+    private func registerSettings() {
+        for command in commands where known.insert(command.id).inserted {
             settings.register(command.hotKeySetting)
             settings.observe(command.hotKeySetting) { [unowned self] _ in updateHotKeys() }
         }

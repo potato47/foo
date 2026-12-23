@@ -57,8 +57,8 @@ struct AccessSection: View {
 
     private static func summary(of scopes: Set<CommandScope>) -> String {
         if scopes.isEmpty { return tr("Nothing allowed") }
-        if scopes.count == CommandScope.allCases.count { return tr("Everything allowed") }
-        return CommandScope.allCases.filter(scopes.contains).map(\.rawValue).joined(separator: ", ")
+        if scopes.isSuperset(of: CommandScope.current) { return tr("Everything allowed") }
+        return scopes.sorted().map(\.rawValue).joined(separator: ", ")
     }
 
     private func lastUse(of token: AccessPolicy.Token) -> String {

@@ -555,6 +555,180 @@ public struct ChooseCommand: RemoteCommand {
     }
 }
 
+// MARK: - Plugins
+
+/// A plugin whose interfaces the caller may use.
+public struct PluginInfo: Codable, Sendable, Equatable {
+    public struct Interface: Codable, Sendable, Equatable {
+        public let name: String
+        public let description: String?
+
+        public init(name: String, description: String?) {
+            self.name = name
+            self.description = description
+        }
+    }
+
+    public let id: String
+    public let name: String
+    public let version: String?
+    public let interfaces: [Interface]
+
+    public init(id: String, name: String, version: String?, interfaces: [Interface]) {
+        self.id = id
+        self.name = name
+        self.version = version
+        self.interfaces = interfaces
+    }
+}
+
+public struct PluginListCommand: RemoteCommand {
+    public typealias Response = [PluginInfo]
+    public static let name = "plugin.list"
+    public init() {}
+
+    /// The answer contains only what the caller may use anyway.
+    public var scope: CommandScope? {
+        nil
+    }
+}
+
+public struct PluginCallCommand: RemoteCommand {
+    public static let name = "plugin.call"
+
+    public struct Response: Codable, Sendable, Equatable {
+        /// What the plugin has answered, usually JSON.
+        public let text: String
+        public init(text: String) {
+            self.text = text
+        }
+    }
+
+    public let plugin: String
+    public let interface: String
+    /// JSON that the plugin receives unchanged.
+    public let arguments: String
+    /// Gives up after this many seconds. Waiting until the plugin runs counts.
+    public let timeout: Double?
+
+    public init(plugin: String, interface: String, arguments: String, timeout: Double?) {
+        self.plugin = plugin
+        self.interface = interface
+        self.arguments = arguments
+        self.timeout = timeout
+    }
+
+    public var scope: CommandScope? {
+        .plugin(plugin)
+    }
+
+    public var auditDetail: String? {
+        "\(plugin) \(interface)"
+    }
+}
+
+/// A plugin in the folder of Foo, for those who write it.
+public struct PluginStatus: Codable, Sendable, Equatable {
+    public enum State: String, Codable, Sendable {
+        case off, starting, running, failed
+        /// The program or its folder is not the one that the user has agreed to.
+        case changed
+        /// `plugin.json` has a mistake.
+        case invalid
+    }
+
+    /// The name of the folder while `plugin.json` has a mistake.
+    public let id: String
+    public let name: String?
+    public let version: String?
+    public let state: State
+    /// Why it does not run.
+    public let problem: String?
+    public let folder: String
+
+    public init(id: String, name: String?, version: String?, state: State, problem: String?, folder: String) {
+        self.id = id
+        self.name = name
+        self.version = version
+        self.state = state
+        self.problem = problem
+        self.folder = folder
+    }
+}
+
+public struct PluginStatusCommand: RemoteCommand {
+    public typealias Response = [PluginStatus]
+    public static let name = "plugin.status"
+    public init() {}
+
+    public var scope: CommandScope? {
+        .plugins
+    }
+}
+
+/// Adds a folder to the plugins. It does not run before the user turns it on.
+public struct PluginInstallCommand: RemoteCommand {
+    public typealias Response = PluginStatus
+    public static let name = "plugin.install"
+    public let path: String
+    public init(path: String) {
+        self.path = path
+    }
+
+    public var scope: CommandScope? {
+        .plugins
+    }
+
+    public var auditDetail: String? {
+        path
+    }
+}
+
+/// Starts a plugin again that the user has turned on.
+public struct PluginRestartCommand: RemoteCommand {
+    public typealias Response = PluginStatus
+    public static let name = "plugin.restart"
+    public let plugin: String
+    public init(plugin: String) {
+        self.plugin = plugin
+    }
+
+    public var scope: CommandScope? {
+        .plugins
+    }
+
+    public var auditDetail: String? {
+        plugin
+    }
+}
+
+public struct PluginLogCommand: RemoteCommand {
+    public static let name = "plugin.log"
+
+    public struct Response: Codable, Sendable, Equatable {
+        public let text: String
+        public init(text: String) {
+            self.text = text
+        }
+    }
+
+    public let plugin: String
+    /// How many lines from the end.
+    public let lines: Int
+    public init(plugin: String, lines: Int) {
+        self.plugin = plugin
+        self.lines = lines
+    }
+
+    public var scope: CommandScope? {
+        .plugins
+    }
+
+    public var auditDetail: String? {
+        plugin
+    }
+}
+
 // MARK: - Recordings
 
 public enum RecordingState: String, Codable, Sendable {
