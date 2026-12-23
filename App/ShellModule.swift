@@ -7,7 +7,7 @@ final class ShellModule: FooModule {
     let id = "app"
     let commands: [FooCommand]
 
-    init(togglePanel: @escaping () -> Void) {
+    init(togglePanel: @escaping @MainActor () -> Void) {
         commands = [
             FooCommand(
                 id: Self.panelCommand, title: tr("Show Panel"), symbol: "menubar.arrow.down.rectangle",

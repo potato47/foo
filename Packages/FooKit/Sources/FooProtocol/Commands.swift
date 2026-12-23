@@ -305,6 +305,38 @@ public struct PinCommand: RemoteCommand {
     }
 }
 
+/// An app or a command that matches a search.
+public struct SearchMatch: Codable, Sendable, Equatable {
+    public enum Kind: String, Codable, Sendable { case app, command }
+
+    /// The path of an app, or the identifier of a command.
+    public let id: String
+    public let kind: Kind
+    public let title: String
+
+    public init(id: String, kind: Kind, title: String) {
+        self.id = id
+        self.kind = kind
+        self.title = title
+    }
+}
+
+public struct SearchCommand: RemoteCommand {
+    public typealias Response = [SearchMatch]
+    public static let name = "search"
+    /// Shows the search field when nil.
+    public let query: String?
+    public let limit: Int
+    /// Opens the best match.
+    public let opens: Bool
+
+    public init(query: String?, limit: Int, opens: Bool) {
+        self.query = query
+        self.limit = limit
+        self.opens = opens
+    }
+}
+
 public struct PickColorCommand: RemoteCommand {
     public static let name = "color"
 

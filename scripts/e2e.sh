@@ -78,6 +78,18 @@ $foo config set gif.fps 12
 is "setting is stored" "$($foo config get gif.fps)" 12
 $foo config set gif.fps $saved[gif.fps]
 
+print "Search"
+has "finds an app" "$($foo search textedit)" "/System/Applications/TextEdit.app"
+has "finds a command" "$($foo search capture.area)" "capture.area"
+is "limit" "$($foo search a --limit 2 | wc -l | tr -d ' ')" 2
+exits "nothing found" 1 $foo search zzqxzzqx
+if ! pgrep -x Chess >/dev/null; then
+    $foo search chess --open >/dev/null
+    for _ in {1..50}; do pgrep -x Chess >/dev/null && break; sleep 0.1; done
+    exits "opens an app" 0 pgrep -x Chess
+    pkill -x Chess
+fi
+
 print "Screenshots"
 open_window 60 120 500 400 30
 has "window is listed" "$($foo list windows)" $window

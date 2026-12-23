@@ -3,6 +3,7 @@ import CaptureUI
 import FooCore
 import FooProtocol
 import FooUI
+import Launcher
 import RecordingTool
 import ScreenshotTool
 import Updates
@@ -32,9 +33,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
         let shell = ShellModule { [unowned self] in statusItem.toggle() }
-        registry = CommandRegistry(modules: [screenshots, recordings, library, shell])
+        let launcher = LauncherModule {
+            var actions = [LauncherModule.Action(id: "app.settings", title: tr("Settings…"), symbol: "gearshape") {
+                SettingsWindow.show()
+            }]
+            if Updater.isEnabled {
+                actions.append(.init(id: "app.update", title: tr("Check for Updates…"), symbol: "arrow.down.circle") {
+                    Updater.shared.checkForUpdates()
+                })
+            }
+            return actions
+        }
+        registry = CommandRegistry(modules: [screenshots, recordings, library, launcher, shell])
+        launcher.registry = registry
         statusItem = StatusItemController(registry: registry)
         registry.willRun = { [statusItem] id in
+            if id != LauncherModule.showCommand { launcher.close() }
             if id != ShellModule.panelCommand { statusItem!.close() }
         }
         registry.didFail = { Self.present($0) }

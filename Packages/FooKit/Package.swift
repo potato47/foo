@@ -19,6 +19,7 @@ let package = Package(
         .library(name: "Annotation", targets: ["Annotation"]),
         .library(name: "ScreenshotTool", targets: ["ScreenshotTool"]),
         .library(name: "RecordingTool", targets: ["RecordingTool"]),
+        .library(name: "Launcher", targets: ["Launcher"]),
         .library(name: "Updates", targets: ["Updates"]),
     ],
     dependencies: [
@@ -71,13 +72,22 @@ let package = Package(
             resources: strings,
             swiftSettings: mainActor,
         ),
+        .target(name: "Launcher", dependencies: ["FooCore", "FooUI"], resources: strings, swiftSettings: mainActor),
 
         .testTarget(name: "FooProtocolTests", dependencies: ["FooProtocol", "FooCLIKit"]),
         .testTarget(name: "ImageStitchingTests", dependencies: ["ImageStitching"]),
         .testTarget(name: "CaptureEngineTests", dependencies: ["CaptureEngine"]),
         .testTarget(
             name: "ToolTests",
-            dependencies: ["FooCore", "FooUI", "CaptureUI", "Annotation", "ScreenshotTool", "RecordingTool"],
+            dependencies: [
+                "FooCore",
+                "FooUI",
+                "CaptureUI",
+                "Annotation",
+                "ScreenshotTool",
+                "RecordingTool",
+                "Launcher",
+            ],
             swiftSettings: mainActor,
         ),
     ],

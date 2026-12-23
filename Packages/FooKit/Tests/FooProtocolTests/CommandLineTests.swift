@@ -15,7 +15,7 @@ struct CommandLineTests {
         ["record", "pause"], ["export", "a.mp4", "b.gif", "--from", "1", "--fps", "15"], ["ocr"], ["ocr", "-"],
         ["pin", "a.png"], ["color", "--json"], ["list", "windows"], ["history", "--limit", "3"], ["config", "get"],
         ["config", "set", "general.language", "en"], ["config", "reset", "general.language"], ["settings", "about"],
-        ["panel"], ["status"],
+        ["panel"], ["status"], ["search"], ["search", "wx", "--limit", "3"], ["search", "计算器", "--open", "--json"],
     ])
     func accepts(_ arguments: [String]) throws {
         _ = try FooCLI.parseAsRoot(arguments)
@@ -30,6 +30,7 @@ struct CommandLineTests {
         ],
         ["capture", "screen", "-o", "-", "--json"], ["capture", "screen", "--delay", "-1"],
         ["record", "start", "screen", "-o", "a.gif"], ["record", "start", "--duration", "0"], ["config", "set", "x"],
+        ["search", "--open"], ["search", " "], ["search", "a", "--limit", "0"],
     ])
     func rejects(_ arguments: [String]) {
         #expect(throws: (any Error).self) { try FooCLI.parseAsRoot(arguments) }

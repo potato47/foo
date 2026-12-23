@@ -9,22 +9,11 @@ struct ShortcutsPane: View {
         Form {
             ForEach(registry.modules.indices, id: \.self) { index in
                 let module = registry.modules[index]
-                if !module.commands.isEmpty {
-                    Section(module.settingsPane?.title ?? tr("General")) {
-                        ForEach(module.commands) { command in
-                            LabeledContent {
-                                HotKeyRecorder(command)
-                            } label: {
-                                Label {
-                                    Text(command.title)
-                                } icon: {
-                                    Image(systemName: command.symbol).frame(width: 22)
-                                }
-                            }
-                        }
-                    }
+                if let pane = module.settingsPane, !module.commands.isEmpty {
+                    section(pane.title, module.commands)
                 }
             }
+            section(tr("General"), registry.modules.filter { $0.settingsPane == nil }.flatMap(\.commands))
             Section {
                 Button(tr("Restore Defaults"), action: registry.resetHotKeys)
             } footer: {
@@ -33,5 +22,21 @@ struct ShortcutsPane: View {
             }
         }
         .formStyle(.grouped)
+    }
+
+    private func section(_ title: String, _ commands: [FooCommand]) -> some View {
+        Section(title) {
+            ForEach(commands) { command in
+                LabeledContent {
+                    HotKeyRecorder(command)
+                } label: {
+                    Label {
+                        Text(command.title)
+                    } icon: {
+                        Image(systemName: command.symbol).frame(width: 22)
+                    }
+                }
+            }
+        }
     }
 }

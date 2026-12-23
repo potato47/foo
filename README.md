@@ -1,6 +1,6 @@
 # Foo
 
-常驻 macOS 菜单栏的个人工具箱。目前包含截图和录屏，所有功能都能从命令行调用；以后的工具（例如文件搜索）以模块形式加入。
+常驻 macOS 菜单栏的个人工具箱。目前包含截图、录屏和应用搜索，所有功能都能从命令行调用；以后的工具以模块形式加入。
 
 需要 macOS 27 和 Apple 芯片。界面支持简体中文与英文，外观可跟随系统或固定为浅色、深色。
 
@@ -25,6 +25,7 @@ Foo 每天检查一次更新，发现新版本时在面板和右键菜单中提�
 
 | 默认快捷键 | 功能 |
 |---|---|
+| ⌥Space | 搜索应用和指令 |
 | ⌥⌘2 | 显示面板 |
 | ⌥⌘3 | 截取屏幕 |
 | ⌥⌘4 | 截取区域 |
@@ -33,8 +34,13 @@ Foo 每天检查一次更新，发现新版本时在面板和右键菜单中提�
 
 - **截图**：标注、贴图、文字识别、长截图、取色与放大镜。
 - **录屏**：屏幕、窗口或区域；系统声音与麦克风；暂停；显示点击和按键；裁剪并导出 MP4、MOV、GIF。
+- **搜索**：打开应用，或运行 Foo 的指令。支持中英文名、拼音和首字母，例如 `wx`、`weixin`、`wechat` 都能找到微信；常用的会排到前面。
 
 选区时：拖动框选，点按选中窗口；方向键移动 1 点，加 ⇧ 移动 10 点；C 拷贝指针处的颜色；回车完成，Esc 取消。
+
+搜索时：↑↓ 选择，回车打开，⌘1–⌘8 直接打开对应的一项，⌘回车在访达中显示应用，Esc 关闭。使用记录只保存在本机。
+
+⌥Space 也是 ChatGPT、Gemini 等应用常用的快捷键。有冲突时，在“设置 › 键盘快捷键”中换一个。
 
 ## 命令行
 
@@ -47,6 +53,8 @@ foo capture window --window 1234 --format jpeg -o - > w.jpg
 foo capture scroll -o page.png                           # 长截图
 foo ocr receipt.png
 foo record start screen --system-audio --duration 10 -o demo.mov
+foo search wx                                            # 列出匹配的应用和指令
+foo search wx --open                                     # 打开第一项
 foo export demo.mov demo.gif --from 1 --to 4 --width 640
 foo config set appearance.mode dark
 ```
@@ -90,6 +98,7 @@ Packages/FooKit/
   ImageStitching        长截图拼接
   ScreenshotTool        截图模块
   RecordingTool         录屏模块
+  Launcher              应用与指令搜索
   Updates               应用更新（Sparkle）
 ```
 
@@ -97,7 +106,7 @@ Packages/FooKit/
 
 实现 `FooModule`，并在 [AppDelegate](App/AppDelegate.swift) 中加入模块列表。模块提供的内容会自动出现在各处：
 
-- `commands`：面板、右键菜单与快捷键设置
+- `commands`：右键菜单、快捷键设置与搜索结果
 - `panelSection`：面板中的分区
 - `settingsPane`：设置窗口中的页面
 - `register(with:settings:)`：命令行请求，以及 `foo config` 可读写的设置

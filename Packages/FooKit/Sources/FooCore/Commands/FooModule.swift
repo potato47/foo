@@ -10,25 +10,42 @@ public struct FooCommand: Identifiable {
     public let symbol: String
     public let defaultHotKey: HotKey?
     private let makeTitle: () -> String
-    let action: () async throws -> Void
+    private let makeFullTitle: (() -> String)?
+    private let checkAvailability: () -> Bool
+    /// Without `@MainActor`, an action without `await` would run on another thread.
+    let action: @MainActor () async throws -> Void
 
     public init(
         id: String,
         title: @autoclosure @escaping () -> String,
+        fullTitle: (() -> String)? = nil,
         symbol: String,
         hotKey: HotKey? = nil,
-        action: @escaping () async throws -> Void,
+        isAvailable: @escaping () -> Bool = { true },
+        action: @escaping @MainActor () async throws -> Void,
     ) {
         self.id = id
         self.symbol = symbol
         self.defaultHotKey = hotKey
         self.makeTitle = title
+        self.makeFullTitle = fullTitle
+        self.checkAvailability = isAvailable
         self.action = action
     }
 
     /// The title in the current language and state.
     public var title: String {
         makeTitle()
+    }
+
+    /// The title where nothing around it tells which tool the command belongs to.
+    public var fullTitle: String {
+        makeFullTitle?() ?? title
+    }
+
+    /// Whether the command does something in the current state.
+    public var isAvailable: Bool {
+        checkAvailability()
     }
 
     var hotKeySetting: SettingKey<HotKeySetting> {

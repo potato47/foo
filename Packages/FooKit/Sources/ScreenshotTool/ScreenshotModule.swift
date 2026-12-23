@@ -28,25 +28,28 @@ public final class ScreenshotModule: FooModule {
 
     public private(set) lazy var commands: [FooCommand] = [
         FooCommand(
-            id: "capture.area", title: tr("Area"), symbol: "rectangle.dashed",
+            id: "capture.area", title: tr("Area"), fullTitle: { tr("Capture Area") }, symbol: "rectangle.dashed",
             hotKey: HotKey(settingText: "opt+cmd+4"),
         ) { [self] in try await captureArea() },
         FooCommand(
-            id: "capture.window", title: tr("Window"), symbol: "macwindow",
+            id: "capture.window", title: tr("Window"), fullTitle: { tr("Capture Window") }, symbol: "macwindow",
             hotKey: HotKey(settingText: "opt+cmd+5"),
         ) { [self] in try await captureWindow() },
         FooCommand(
-            id: "capture.screen", title: tr("Screen"), symbol: "menubar.dock.rectangle",
+            id: "capture.screen", title: tr("Screen"), fullTitle: { tr("Capture Screen") },
+            symbol: "menubar.dock.rectangle",
             hotKey: HotKey(settingText: "opt+cmd+3"),
         ) { [self] in try await captureScreen() },
         FooCommand(
-            id: "capture.scroll", title: tr("Scrolling"), symbol: "arrow.up.and.down.text.horizontal",
+            id: "capture.scroll", title: tr("Scrolling"), fullTitle: { tr("Capture Scrolling Page") },
+            symbol: "arrow.up.and.down.text.horizontal",
         ) { [self] in try await captureScrolling() },
         FooCommand(
-            id: "capture.text", title: tr("Text"), symbol: "text.viewfinder",
+            id: "capture.text", title: tr("Text"), fullTitle: { tr("Copy Text from Screen") },
+            symbol: "text.viewfinder",
         ) { [self] in try await captureText() },
         FooCommand(
-            id: "capture.color", title: tr("Color"), symbol: "eyedropper",
+            id: "capture.color", title: tr("Color"), fullTitle: { tr("Pick Color") }, symbol: "eyedropper",
         ) { [self] in _ = try await pickColor() },
     ]
 

@@ -37,6 +37,7 @@ public final class RecordingModule: FooModule {
             id: "record.pause",
             title: self.controller.state == .paused ? tr("Resume Recording") : tr("Pause Recording"),
             symbol: "pause.circle",
+            isAvailable: { [self] in controller.state == .recording || controller.state == .paused },
         ) { [self] in try await togglePause() },
     ]
 
