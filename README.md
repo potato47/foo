@@ -146,6 +146,8 @@ Packages/FooKit/
   Updates               应用更新（Sparkle）
 ```
 
+修改代码前请先看 [AGENTS.md](AGENTS.md) 中的约定，它同时供 AI 代理使用。
+
 ### 添加工具
 
 实现 `FooModule`，并在 [AppDelegate](App/AppDelegate.swift) 中加入模块列表。模块提供的内容会自动出现在各处：
@@ -159,11 +161,46 @@ Packages/FooKit/
 
 界面文字以英文为键，用 `tr("…")` 书写；`scripts/strings.py` 检查是否缺少中文翻译。
 
+### 提交日志
+
+采用 [Conventional Commits](https://www.conventionalcommits.org/zh-hans/v1.0.0/)，用英文书写：
+
+```
+<类型>(<范围>): <标题>
+
+<正文：为什么改，以及从代码中看不出的取舍>
+
+Refs #1
+```
+
+例如 `feat(launcher): search apps by pinyin`、`fix(screenshot): hide the panel before capturing`。
+
+- **类型**：`feat` 新功能，`fix` 修复，`perf` 性能，`refactor` 不改变行为的重构，`style` 格式，`test` 测试，`docs` 文档，`build` 构建与发布脚本，`chore` 其他。
+- **标题**：祈使句，小写开头，不加句号，整行不超过 72 个字符。
+- **不兼容变更**：在冒号前加 `!`，例如 `feat(cli)!: …`，并在末尾用 `BREAKING CHANGE: …` 说明影响，写更新说明时据此查找。
+- **发布**：`chore(release): 0.3.0`。
+- 一次提交只做一件事。涉及多个模块时，写最能说明目的的那个；没有合适的就省略范围。
+
+| 范围 | 对应 |
+|---|---|
+| `app` | App：菜单栏、面板、设置、引导、快捷指令 |
+| `cli` | CLI、FooCLIKit、FooProtocol，以及命令行的授权和调用记录 |
+| `core` | FooCore |
+| `ui` | FooUI |
+| `capture` | CaptureEngine、CaptureUI |
+| `annotation` | Annotation |
+| `stitching` | ImageStitching |
+| `screenshot` | ScreenshotTool |
+| `recording` | RecordingTool |
+| `launcher` | Launcher |
+| `remote-ui` | RemoteUI，即 `foo ui` |
+| `updates` | Updates |
+
 ### 发布新版本
 
 1. 在 [project.yml](project.yml) 中提高 `MARKETING_VERSION` 和 `CURRENT_PROJECT_VERSION`。更新时比较的是后者，每次发布都必须增加。
 2. 在 `releases/<版本>.md` 中写更新说明，它会显示在更新窗口和 GitHub 上。
-3. 运行 `make e2e`，然后提交并推送 `main`。
+3. 运行 `make e2e`，然后以 `chore(release): <版本>` 提交并推送 `main`。
 4. `make dist` 运行单元测试，构建、签名并公证安装包，结果在 `build/release/<版本>/`，此时尚未公开。
 5. `make publish` 推送标签并公开 Release，用户随后就能下载和更新。中断后可以重新运行。
 

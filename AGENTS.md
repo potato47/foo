@@ -1,0 +1,49 @@
+# AGENTS.md
+
+Foo 是 macOS 27 的菜单栏工具箱，附带命令行工具 `foo`。功能、模块结构、添加工具的方法和发布步骤见 [README](README.md)，这里只写修改代码时要遵守的约定。
+
+## 兼容性
+
+**1.0 之前允许破坏性变更。** 直接选择更好的设计，不为旧的命令、协议、设置或数据格式保留兼容层和迁移代码，也不必为此单独征求同意。
+
+破坏性变更要在提交日志中标明（见下文），并写进 `releases/<版本>.md`，让用户升级后知道该改什么。
+
+## 构建与检查
+
+```bash
+make build    # 构建开发版
+make run      # 构建并重新打开开发版
+make test     # 检查翻译并运行单元测试
+make e2e      # 通过命令行驱动正在运行的开发版，前提见 README
+make format   # SwiftFormat
+```
+
+- 提交前运行 `make format` 和 `make test`；改动命令行、截图或录屏时再运行 `make e2e`。
+- 只用开发版（Foo Dev，`dev.semicoder.foo.debug`）测试。`make install` 会替换正在使用的正式版，`make publish` 会公开发布，只在用户要求时运行。
+- `Foo.xcodeproj`、`App/Info.plist` 和 `App/Foo.entitlements` 由 [project.yml](project.yml) 生成，不要直接修改。
+
+## 代码
+
+- `FooProtocol` 由应用和命令行共用，不依赖 AppKit。`CaptureEngine` 和 `ImageStitching` 不含界面。
+- 有界面的模块默认在主 actor 上运行（见 [Package.swift](Packages/FooKit/Package.swift)），需要在别处运行的类型标 `nonisolated`。
+- 代码、注释和提交日志用英文，README、更新说明和本文件用中文。注释说明原因，不复述代码。
+- 界面文字写成 `tr("English")`，并补上简体中文翻译；`foo` 命令的文字用 `text("English", "中文")`。
+
+## 命令行
+
+- 供其他程序调用的界面都放在 `foo ui <种类>` 下，由 `RemoteUI` 模块实现，不另开顶层命令。
+- 每个请求用 `scope` 声明所需的权限。是否允许只由 `RemoteRouter` 判断，`foo -h` 隐藏命令只是为了简洁。
+- 授权和 token 只能在设置窗口中修改。不要为此增加命令或 `foo config` 设置，否则调用方可以给自己提权。
+- `auditDetail` 会写入调用记录，不要包含用户的内容，例如提问、回答、搜索词、识别出的文字和设置的值。
+
+## 提交日志
+
+标题写成 `<类型>(<范围>): <标题>`，不要只写一句话。类型和范围见 [README](README.md#提交日志)；新增模块时，同时在那张表中加上范围。
+
+破坏性变更在冒号前加 `!`，并在末尾用 `BREAKING CHANGE: …` 说明影响：
+
+```
+feat(cli)!: limit commands by caller
+
+BREAKING CHANGE: without a token, only `foo ui` and `foo status` are allowed.
+```
