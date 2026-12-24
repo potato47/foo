@@ -7,7 +7,8 @@ import Foundation
 /// Always shown, because everybody may read how to write one.
 struct Plugin: AsyncParsableCommand {
     static let commands = CommandList(
-        .init(List.self), .init(forPlugins: Call.self), .init(Guide.self), .init(Install.self, .plugins),
+        .init(List.self), .init(forPlugins: Call.self), .init(forPlugins: Open.self), .init(Guide.self),
+        .init(Install.self, .plugins),
         .init(Status.self, .plugins), .init(Restart.self, .plugins), .init(Log.self, .plugins),
     )
 
@@ -21,6 +22,7 @@ struct Plugin: AsyncParsableCommand {
 
                   foo plugin list
                   foo plugin call counter add '{"by": 2}'
+                  foo plugin open counter
                   foo plugin install ./counter
                 """,
                 """
@@ -29,6 +31,7 @@ struct Plugin: AsyncParsableCommand {
 
                   foo plugin list
                   foo plugin call counter add '{"by": 2}'
+                  foo plugin open counter
                   foo plugin install ./counter
                 """,
             ) + commands.note,
@@ -38,18 +41,21 @@ struct Plugin: AsyncParsableCommand {
 
     struct List: FooSubcommand {
         static let configuration = CommandConfiguration(abstract: text(
-            "List the plugins that you may call, with their interfaces.",
-            "列出当前可以调用的插件和接口。",
+            "List the plugins that you may use, with their interfaces.",
+            "列出当前可以使用的插件和接口。",
         ))
         @OptionGroup var options: GlobalOptions
         func run() async throws {
             try await send(PluginListCommand()) { plugins in
                 let rows = plugins.flatMap { plugin in
                     plugin.interfaces.map { [plugin.id, $0.name, $0.description ?? ""] }
+                        + (plugin.hasPage ? [[plugin.id, "-", text(
+                            "Has a page, see `foo plugin open`", "有页面，见 `foo plugin open`",
+                        )]] : [])
                 }
                 if rows.isEmpty { Console.note(text(
-                    "There is no plugin that you may call. See Foo › Settings › Command Line.",
-                    "没有可以调用的插件，见 Foo ›“设置”›“命令行”。",
+                    "There is no plugin that you may use. See Foo › Settings › Command Line.",
+                    "没有可以使用的插件，见 Foo ›“设置”›“命令行”。",
                 )) }
                 return rows.isEmpty ? nil : Console.table(rows)
             }
@@ -113,6 +119,21 @@ struct Plugin: AsyncParsableCommand {
             guard !options.json, !answer.isEmpty else { return }
             // Exactly what the plugin says, but never without a line break at the end.
             FileHandle.standardOutput.write(Data((answer.hasSuffix("\n") ? answer : answer + "\n").utf8))
+        }
+    }
+
+    struct Open: FooSubcommand {
+        static let configuration = CommandConfiguration(
+            abstract: text("Open the window of a plugin.", "打开插件的窗口。"),
+            discussion: text(
+                "Brings the window to the front if it is open already.", "窗口已经打开时，把它带到最前面。",
+            ),
+        )
+        @Argument(help: ArgumentHelp(text("Plugin from `foo plugin list`.", "插件，见 `foo plugin list`。")))
+        var plugin: String
+        @OptionGroup var options: GlobalOptions
+        func run() async throws {
+            try await send(PluginOpenCommand(plugin: plugin)) { _ in nil }
         }
     }
 

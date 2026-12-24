@@ -251,7 +251,7 @@ private struct CopyButton: View {
 extension CommandScope {
     /// Everything that somebody could be allowed to do now.
     static var current: Set<CommandScope> {
-        Set(builtIn + AppDelegate.shared.plugins.callable.map { .plugin($0.id) })
+        Set(builtIn + AppDelegate.shared.plugins.available.map { .plugin($0.id) })
     }
 }
 
@@ -293,7 +293,7 @@ private extension CommandScope {
         case .readConfig: tr("Read settings")
         case .writeConfig: tr("Change settings")
         case .plugins: tr("Install and restart plugins")
-        case let .plugin(id): AppDelegate.shared.plugins.callable.first { $0.id == id }?.name ?? id
+        case let .plugin(id): AppDelegate.shared.plugins.available.first { $0.id == id }?.name ?? id
         }
     }
 
@@ -304,7 +304,7 @@ private extension CommandScope {
         case .readConfig: "config get"
         case .writeConfig: "config set"
         case .plugins: "plugin install"
-        case let .plugin(id): "plugin call \(id)"
+        case let .plugin(id): "plugin call|open \(id)"
         default: rawValue
         }
     }

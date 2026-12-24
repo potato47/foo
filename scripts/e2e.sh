@@ -128,6 +128,7 @@ if $foo plugin status | grep -q '^counter  *running' && $foo plugin list | grep 
         "$(print '{"by": -2}' | $foo plugin call counter add - | plutil -extract count raw -)" $count
     exits "arguments that the plugin refuses" 64 $foo plugin call counter add '{"by": "a"}'
     exits "unknown interface" 64 $foo plugin call counter nonsense
+    exits "window of an unknown plugin" 6 $bare plugin open no.such.plugin
     exits "restart" 0 $foo plugin restart counter
     is "keeps its data" "$($foo plugin call counter get | plutil -extract count raw -)" $count
     has "log" "$($foo plugin log counter --lines 1)" "Listening on"
@@ -231,6 +232,13 @@ near "GIF duration" $seconds 1 0.15
 $foo export $dir/video.mov $dir/clip.mp4 --from 1 --to 2.5 >/dev/null
 inspect $dir/clip.mp4
 near "trimmed duration" $seconds 1.5 0.15
+
+# Last, because the window stays open and would cover the others.
+if $foo plugin list | grep -q '^counter  *-  '; then
+    print "Plugin window"
+    exits "opens" 0 $foo plugin open counter
+    exits "opens again" 0 $foo plugin open counter
+fi
 
 print
 print "$passed passed, $failed failed"

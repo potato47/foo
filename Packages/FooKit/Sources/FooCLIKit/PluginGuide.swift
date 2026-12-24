@@ -84,8 +84,9 @@ enum PluginGuide {
        no way around it. `foo settings plugins` opens the page, if you may use it.
     5. `foo plugin status` shows whether it runs. `foo plugin log <id>` shows its output.
     6. After a change, run `foo plugin restart <id>`. It fails if the program ends at once.
-    7. To use `foo plugin call <id> <interface> '<json>'`, the user has to allow this plugin for your token, or for
-       calls without a token, in Foo › Settings › Command Line.
+    7. `foo plugin call <id> <interface> '<json>'` calls an interface, and `foo plugin open <id>` opens the window.
+       For both, the user has to allow this plugin for your token, or for calls without a token, in Foo › Settings ›
+       Command Line.
 
     Steps 3, 5 and 6 need the right “Install and restart plugins”. `foo status` shows what you may do. Exit status 6
     means that the user has to allow it first. Ask for it instead of trying something else.
@@ -136,12 +137,23 @@ enum PluginGuide {
     - 4xx: the caller is wrong. The body is shown as the message, exit status 64.
     - Anything else: the plugin has failed. The body is shown as the message, exit status 1.
     - Redirects are not followed. To return a file, write it and return its path.
+    - Foo has no time limit of its own. The caller can set one with `--timeout <seconds>`, and the request ends when
+      the caller does. AI agents often stop a command after a few minutes, so for longer work start a job, return its
+      id at once and offer a second interface for its state.
 
     ## Page
 
     - It is a normal web page. Fetch the interfaces with relative addresses, the cookie is sent automatically.
     - Use the font `system-ui` and support light and dark mode with `color-scheme: light dark`.
-    - `<title>` becomes the title of the window. `localStorage` and WebSockets work.
+    - `<title>` becomes the title of the window. `localStorage` works.
+    - The address of the page is `http://localhost:<port>`, and the cookie belongs to `localhost`. A request to
+      `127.0.0.1` does not contain it.
+    - WebSockets: connect to `ws://${location.host}/ws`. The program has to check the cookie in the `upgrade` request
+      as well, because the check for other requests often does not run there.
+    - **The page almost stops while its window is not visible**, for example when it is minimized.
+      `requestAnimationFrame` stops, timers run about once a second, and messages of a WebSocket can wait for many
+      seconds. Keep the state in the program, so that interfaces do not need the page. If one does need it, let it
+      give up after a few seconds with a status 5xx that names `foo plugin open <id>`. Callers run this first.
     - Links to other sites open in the browser. Downloads, the camera and the microphone are not available.
     - The user can reload with ⌘R and open the web inspector with a right click.
 
@@ -175,8 +187,8 @@ enum PluginGuide {
        打开这一页。
     5. `foo plugin status` 显示是否在运行，`foo plugin log <id>` 显示它的输出。
     6. 修改后运行 `foo plugin restart <id>`。程序一启动就退出时，这个命令会失败。
-    7. 要使用 `foo plugin call <id> <接口> '<json>'`，需要用户在 Foo ›“设置”›“命令行”中，为你的 token 或不带 token
-       的调用开放这个插件。
+    7. `foo plugin call <id> <接口> '<json>'` 调用接口，`foo plugin open <id>` 打开窗口。两者都需要用户在
+       Foo ›“设置”›“命令行”中，为你的 token 或不带 token 的调用开放这个插件。
 
     第 3、5、6 步需要“安装和重新启动插件”权限，`foo status` 显示你可以使用的命令。退出码 6 表示需要用户先授权，此时应
     告诉用户，不要改用别的办法。
@@ -224,12 +236,20 @@ enum PluginGuide {
     - 4xx：调用方有误，正文作为错误信息显示，退出码为 64。
     - 其他：插件出错，正文作为错误信息显示，退出码为 1。
     - 不跟随重定向。要返回文件时，写入文件并返回路径。
+    - Foo 本身不限时。调用方可以用 `--timeout <秒>` 限时，调用方退出时请求随之结束。AI 代理运行命令通常只等几分钟，
+      更久的操作请作为任务启动，立即返回任务 id，再提供一个查询状态的接口。
 
     ## 页面
 
     - 就是普通的网页。用相对地址请求接口，Cookie 会自动带上。
     - 使用 `system-ui` 字体，并用 `color-scheme: light dark` 支持浅色和深色模式。
-    - `<title>` 是窗口的标题。可以使用 `localStorage` 和 WebSocket。
+    - `<title>` 是窗口的标题。可以使用 `localStorage`。
+    - 页面的地址是 `http://localhost:<端口>`，Cookie 只属于 `localhost`，发往 `127.0.0.1` 的请求不会带上它。
+    - WebSocket：连接 `ws://${location.host}/ws`。程序在处理 `upgrade` 请求时也要检查 Cookie，对普通请求的检查通常
+      管不到它。
+    - **窗口不可见时（例如最小化），页面几乎停止运行**：`requestAnimationFrame` 停止，定时器约每秒一次，WebSocket
+      消息可能延迟十几秒。请把状态保存在程序中，使接口不依赖页面。确实需要页面的接口，应在几秒后放弃，返回 5xx，
+      并提示先运行 `foo plugin open <id>`。调用方也应先运行这个命令。
     - 指向其他网站的链接在浏览器中打开。不能下载文件，也不能使用摄像头和麦克风。
     - 用户可以按 ⌘R 重新载入，点按右键打开网页检查器。
 

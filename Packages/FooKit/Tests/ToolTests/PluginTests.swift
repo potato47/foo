@@ -544,6 +544,11 @@ struct PluginsModuleTests {
     private let audit: AuditLog
     private let router: RemoteRouter
     private let module: PluginsModule
+    private let opened = Opened()
+
+    private final class Opened {
+        var plugins: [String] = []
+    }
 
     init() throws {
         support = try TemporaryFolder()
@@ -557,7 +562,7 @@ struct PluginsModuleTests {
         store = PluginStore(support: support.url, timing: .init(poll: .milliseconds(10))) { "/usr/bin:/bin" }
         audit = AuditLog(folder: support.url.appending(path: "Audit"))
         router = RemoteRouter(access: access, audit: audit)
-        module = PluginsModule(store: store)
+        module = PluginsModule(store: store) { [opened] manifest, _ in opened.plugins.append(manifest.id) }
         module.register(with: router, settings: .shared)
         store.installed.forEach { store.setEnabled(true, $0) }
     }
@@ -638,9 +643,29 @@ struct PluginsModuleTests {
         await module.stop()
     }
 
+    @Test func `opens only the page of A plugin that is allowed`() async throws {
+        let token = try access.addToken(name: "open", scopes: [.plugin("a"), .plugin("quiet")]).text
+        func fails(_ plugin: String, _ token: String?, _ code: RemoteError.Code) async {
+            await #expect { try await send(PluginOpenCommand(plugin: plugin), token: token) }
+                throws: { ($0 as? RemoteError)?.code == code }
+        }
+        await fails("quiet", nil, .notAllowed)
+        await fails("b", token, .notAllowed)
+        await fails("a", token, .invalidRequest)
+        #expect(opened.plugins.isEmpty)
+        _ = try await send(PluginOpenCommand(plugin: "quiet"), token: token)
+        #expect(opened.plugins == ["quiet"])
+
+        try store.setEnabled(false, #require(store.installed.first { $0.id == "quiet" }))
+        await fails("quiet", token, .invalidRequest)
+        #expect(opened.plugins == ["quiet"])
+        await module.stop()
+    }
+
     @Test func `offers A command only for plugins with A page`() async throws {
         #expect(module.commands.map(\.id) == ["plugin.quiet"])
-        #expect(module.callable.map(\.id) == ["a", "b"])
+        #expect(module.available.map(\.id) == ["a", "b", "quiet"])
+        #expect(module.available.map(\.hasPage) == [false, false, true])
         let settings = try SettingsStore(defaults: #require(UserDefaults(suiteName: "foo-tests-\(UUID().uuidString)")))
         let registry = CommandRegistry(modules: [module], settings: settings)
         module.commandsDidChange = { registry.commandsDidChange() }

@@ -557,7 +557,7 @@ public struct ChooseCommand: RemoteCommand {
 
 // MARK: - Plugins
 
-/// A plugin whose interfaces the caller may use.
+/// A plugin that the caller may use.
 public struct PluginInfo: Codable, Sendable, Equatable {
     public struct Interface: Codable, Sendable, Equatable {
         public let name: String
@@ -572,12 +572,14 @@ public struct PluginInfo: Codable, Sendable, Equatable {
     public let id: String
     public let name: String
     public let version: String?
+    public let hasPage: Bool
     public let interfaces: [Interface]
 
-    public init(id: String, name: String, version: String?, interfaces: [Interface]) {
+    public init(id: String, name: String, version: String?, hasPage: Bool, interfaces: [Interface]) {
         self.id = id
         self.name = name
         self.version = version
+        self.hasPage = hasPage
         self.interfaces = interfaces
     }
 }
@@ -624,6 +626,24 @@ public struct PluginCallCommand: RemoteCommand {
 
     public var auditDetail: String? {
         "\(plugin) \(interface)"
+    }
+}
+
+/// Shows the window with the page of a plugin.
+public struct PluginOpenCommand: RemoteCommand {
+    public typealias Response = Acknowledgement
+    public static let name = "plugin.open"
+    public let plugin: String
+    public init(plugin: String) {
+        self.plugin = plugin
+    }
+
+    public var scope: CommandScope? {
+        .plugin(plugin)
+    }
+
+    public var auditDetail: String? {
+        plugin
     }
 }
 

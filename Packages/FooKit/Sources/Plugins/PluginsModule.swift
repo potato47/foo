@@ -11,13 +11,15 @@ import SwiftUI
 public final class PluginsModule: FooModule {
     public let id = "plugins"
     private let store: PluginStore
+    private let show: @MainActor (PluginManifest, PluginStore) -> Void
 
     public convenience init() {
         self.init(store: PluginStore())
     }
 
-    init(store: PluginStore) {
+    init(store: PluginStore, show: @escaping @MainActor (PluginManifest, PluginStore) -> Void = PluginWindow.show) {
         self.store = store
+        self.show = show
     }
 
     /// Runs after `commands` has changed.
@@ -29,8 +31,8 @@ public final class PluginsModule: FooModule {
     /// Opens the page of each plugin.
     public var commands: [FooCommand] {
         store.enabled.filter { $0.page != nil }.map { manifest in
-            FooCommand(id: "plugin.\(manifest.id)", title: manifest.name, symbol: manifest.symbol) { [store] in
-                PluginWindow.show(manifest, in: store)
+            FooCommand(id: "plugin.\(manifest.id)", title: manifest.name, symbol: manifest.symbol) { [store, show] in
+                show(manifest, store)
             }
         }
     }
@@ -51,11 +53,12 @@ public final class PluginsModule: FooModule {
 
     // MARK: Command line
 
-    /// The plugins that other programs can call, for the rights of tokens.
-    public var callable: [PluginInfo] {
-        store.enabled.filter { !$0.interfaces.isEmpty }.map { manifest in
+    /// The plugins that other programs can call or open, for the rights of tokens.
+    public var available: [PluginInfo] {
+        store.enabled.filter { !$0.interfaces.isEmpty || $0.page != nil }.map { manifest in
             PluginInfo(
                 id: manifest.id, name: manifest.name, version: manifest.version,
+                hasPage: manifest.page != nil,
                 interfaces: manifest.interfaces.map { .init(name: $0.name, description: $0.description) },
             )
         }
@@ -63,10 +66,18 @@ public final class PluginsModule: FooModule {
 
     public func register(with router: RemoteRouter, settings _: SettingsStore) {
         router.handle(PluginListCommand.self) { [unowned self] _, access in
-            callable.filter { access.scopes.contains(.plugin($0.id)) }
+            available.filter { access.scopes.contains(.plugin($0.id)) }
         }
         router.handle(PluginCallCommand.self) { [unowned self] command in
             try await PluginCallCommand.Response(text: call(command))
+        }
+        router.handle(PluginOpenCommand.self) { [unowned self] command in
+            guard let service = store.services[command.plugin] else { throw isOff(command.plugin) }
+            guard service.manifest.page != nil else {
+                throw FooError.invalid(tr("The plugin “\(command.plugin)” has no page."))
+            }
+            show(service.manifest, store)
+            return Acknowledgement()
         }
         // For those who write plugins. None of these turns a plugin on.
         router.handle(PluginStatusCommand.self) { [unowned self] _ in

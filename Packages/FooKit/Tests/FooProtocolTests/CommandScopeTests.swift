@@ -31,6 +31,7 @@ struct CommandScopeTests {
         #expect(ExportCommand(input: "a", output: "b").scope == .export)
         #expect(PluginListCommand().scope == nil)
         #expect(call.scope == .plugin("counter"))
+        #expect(PluginOpenCommand(plugin: "counter").scope == .plugin("counter"))
         #expect(PluginStatusCommand().scope == .plugins)
         #expect(PluginInstallCommand(path: "/a").scope == .plugins)
         #expect(PluginRestartCommand(plugin: "counter").scope == .plugins)
@@ -119,7 +120,7 @@ struct HelpTests {
     @Test func `always shows plugins, but only the commands that work`() {
         #expect(commands(in: help(["-h"], allowing: [])) == ["plugin", "status"])
         #expect(commands(in: help(["plugin", "-h"], allowing: [.ui])) == ["list", "guide"])
-        #expect(commands(in: help(["plugin", "-h"], allowing: [.plugin("a")])) == ["list", "call", "guide"])
+        #expect(commands(in: help(["plugin", "-h"], allowing: [.plugin("a")])) == ["list", "call", "open", "guide"])
         let author = commands(in: help(["plugin", "-h"], allowing: [.plugins]))
         #expect(author == ["list", "guide", "install", "status", "restart", "log"])
     }

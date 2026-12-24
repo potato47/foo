@@ -320,6 +320,17 @@
         }
       }
     },
+    "The plugin “%@” has no page." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "插件“%@”没有页面。"
+          }
+        }
+      }
+    },
     "The program does not listen on the port in PORT." : {
       "extractionState" : "manual",
       "localizations" : {

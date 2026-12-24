@@ -12,6 +12,8 @@ struct PluginGuideTests {
         #expect(manifest.interfaces.map(\.path).allSatisfy(PluginGuide.server.contains))
         #expect(manifest.command.allSatisfy(PluginGuide.test.contains))
         #expect(PluginGuide.server.contains(PluginEndpoint.cookieName))
+        // The guide says which host gets the cookie.
+        #expect(PluginEndpoint(port: 1, secret: "").url("/")?.host() == "localhost")
         for part in [PluginGuide.manifest, PluginGuide.server, PluginGuide.test] {
             #expect(PluginGuide.text.contains(part))
         }

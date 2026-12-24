@@ -11,7 +11,7 @@ public enum CommandScope: Sendable, Hashable {
     case readConfig, writeConfig
     /// Installs plugins and looks after them. Only the user can turn one on.
     case plugins
-    /// Calls the interfaces of the plugin with this identifier. Each plugin has
+    /// Calls the plugin with this identifier and opens its page. Each plugin has
     /// its own scope, so that a new one does not extend the tokens that exist.
     case plugin(String)
 
