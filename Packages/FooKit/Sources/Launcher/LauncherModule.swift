@@ -130,9 +130,12 @@ public final class LauncherModule: FooModule {
         guard let registry else { return [] }
         let commands = registry.modules.flatMap { module in
             module.commands.filter { $0.id != Self.showCommand && $0.isAvailable }.map { command in
-                LauncherItem(
-                    command: command.id, title: command.fullTitle, detail: module.settingsPane?.title ?? "Foo",
+                let isOpen = command.hasOpenWindow
+                return LauncherItem(
+                    command: command.id, title: command.fullTitle,
+                    detail: isOpen ? tr("Already open") : module.settingsPane?.title ?? "Foo",
                     symbol: command.symbol, shortcut: registry.hotKey(for: command)?.displayText,
+                    hasOpenWindow: isOpen,
                 ) { try await registry.perform(command.id) }
             }
         }

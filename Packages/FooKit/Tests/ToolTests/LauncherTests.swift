@@ -111,6 +111,17 @@ struct LauncherSearchTests {
         #expect(titles("!", items) == [])
     }
 
+    @Test func `open windows come first until something is typed`() {
+        let window = LauncherItem(
+            command: "plugin.counter", title: "Counter", detail: "", symbol: "", hasOpenWindow: true,
+        ) {}
+        let items = [app("Code", lastUsed: .now), app("Notes", lastUsed: .now), window]
+        let weights = [items[0].id: 100.0]
+        #expect(titles("", items, weights: weights) == ["Counter", "Code", "Notes"])
+        #expect(titles("co", items, weights: weights) == ["Code", "Counter"])
+        #expect(titles("notes", items) == ["Notes"])
+    }
+
     @Test func `keeps the selection when apps are added`() {
         let model = LauncherModel { _ in 0 }
         model.items = [app("Notes"), app("Notion")]

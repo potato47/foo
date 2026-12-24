@@ -14,6 +14,7 @@ public struct FooCommand: Identifiable {
     private let makeTitle: () -> String
     private let makeFullTitle: (() -> String)?
     private let checkAvailability: () -> Bool
+    private let checkWindow: () -> Bool
     /// Without `@MainActor`, an action without `await` would run on another thread.
     let action: @MainActor () async throws -> Void
 
@@ -25,6 +26,7 @@ public struct FooCommand: Identifiable {
         hotKey: HotKey? = nil,
         capturesPanel: Bool = false,
         isAvailable: @escaping () -> Bool = { true },
+        hasOpenWindow: @escaping () -> Bool = { false },
         action: @escaping @MainActor () async throws -> Void,
     ) {
         self.id = id
@@ -34,6 +36,7 @@ public struct FooCommand: Identifiable {
         self.makeTitle = title
         self.makeFullTitle = fullTitle
         self.checkAvailability = isAvailable
+        self.checkWindow = hasOpenWindow
         self.action = action
     }
 
@@ -50,6 +53,11 @@ public struct FooCommand: Identifiable {
     /// Whether the command does something in the current state.
     public var isAvailable: Bool {
         checkAvailability()
+    }
+
+    /// Whether the command goes back to a window that is already open.
+    public var hasOpenWindow: Bool {
+        checkWindow()
     }
 
     var hotKeySetting: SettingKey<HotKeySetting> {

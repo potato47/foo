@@ -20,6 +20,8 @@ struct LauncherItem: Identifiable {
     var shortcut: String?
     let texts: [SearchText]
     var lastUsed: Date?
+    /// It goes back to a window that is already open.
+    var hasOpenWindow = false
     let open: @MainActor () async throws -> Void
 
     var file: URL? {
@@ -39,7 +41,7 @@ struct LauncherItem: Identifiable {
 
     init(
         command id: String, title: String, detail: String, symbol: String, shortcut: String? = nil,
-        open: @escaping @MainActor () async throws -> Void,
+        hasOpenWindow: Bool = false, open: @escaping @MainActor () async throws -> Void,
     ) {
         self.id = id
         kind = .command
@@ -47,6 +49,7 @@ struct LauncherItem: Identifiable {
         self.detail = detail
         icon = .symbol(symbol)
         self.shortcut = shortcut
+        self.hasOpenWindow = hasOpenWindow
         // The identifier makes the English words work in every language.
         texts = [title, id].map(Self.searchText)
         self.open = open
@@ -65,7 +68,8 @@ struct LauncherItem: Identifiable {
 }
 
 enum LauncherSearch {
-    /// The best matches first. An empty query lists what was used last.
+    /// The best matches first. An empty query lists the open windows, and then
+    /// what was used last.
     static func results(
         for query: String, in items: [LauncherItem], limit: Int, weight: (_ id: String) -> Double,
     ) -> [LauncherItem] {
@@ -77,14 +81,18 @@ enum LauncherSearch {
             position: Int,
         )? in
             let usage = weight(item.id)
-            if isEmpty { return usage > 0 || item.lastUsed != nil ? (item, usage, position) : nil }
+            if isEmpty {
+                if item.hasOpenWindow { return (item, .infinity, position) }
+                return usage > 0 || item.lastUsed != nil ? (item, usage, position) : nil
+            }
             let scores = item.texts.enumerated().compactMap { index, text in
                 // The visible name counts a little more than other names.
                 Matcher.score(characters, in: text).map { index == 0 ? $0 : $0 - 5 }
             }
             guard let best = scores.max() else { return nil }
-            // Something opened often moves up by one kind of match, not more.
-            return (item, best + min(usage, 5) * 3, position)
+            // Something opened often moves up by one kind of match, not more. An
+            // open window counts the same, so that it does not hide better matches.
+            return (item, best + (item.hasOpenWindow ? 5 : min(usage, 5)) * 3, position)
         }
         return ranked.sorted { first, second in
             if first.score != second.score { return first.score > second.score }

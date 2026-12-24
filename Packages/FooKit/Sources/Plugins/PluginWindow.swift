@@ -6,8 +6,16 @@ import WebKit
 
 /// The window with the page of a plugin.
 enum PluginWindow {
+    static func isOpen(_ manifest: PluginManifest) -> Bool {
+        WindowCoordinator.shared.isOpen(id: windowID(manifest))
+    }
+
+    private static func windowID(_ manifest: PluginManifest) -> String {
+        "plugin.\(manifest.id)"
+    }
+
     static func show(_ manifest: PluginManifest, in store: PluginStore) {
-        WindowCoordinator.shared.show(id: "plugin.\(manifest.id)") {
+        WindowCoordinator.shared.show(id: windowID(manifest)) {
             let browser = PluginBrowser(manifest)
             // The page starts below the title bar, as it would in a browser.
             let window = NSWindow.hosting(

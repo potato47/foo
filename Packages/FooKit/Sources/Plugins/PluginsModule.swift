@@ -31,9 +31,10 @@ public final class PluginsModule: FooModule {
     /// Opens the page of each plugin.
     public var commands: [FooCommand] {
         store.enabled.filter { $0.page != nil }.map { manifest in
-            FooCommand(id: "plugin.\(manifest.id)", title: manifest.name, symbol: manifest.symbol) { [store, show] in
-                show(manifest, store)
-            }
+            FooCommand(
+                id: "plugin.\(manifest.id)", title: manifest.name, symbol: manifest.symbol,
+                hasOpenWindow: { PluginWindow.isOpen(manifest) },
+            ) { [store, show] in show(manifest, store) }
         }
     }
 

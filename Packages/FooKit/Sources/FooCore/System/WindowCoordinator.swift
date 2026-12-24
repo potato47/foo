@@ -19,6 +19,12 @@ public final class WindowCoordinator: NSObject, NSWindowDelegate {
         track(window) { [weak self] in self?.windows[id] = nil }
     }
 
+    /// Whether `show` would bring a window back instead of creating it. This
+    /// includes a window in the Dock.
+    public func isOpen(id: String) -> Bool {
+        windows[id] != nil
+    }
+
     /// Shows a window that may exist more than once, such as an editor.
     public func track(_ window: NSWindow, onClose: @escaping () -> Void = {}) {
         window.isReleasedWhenClosed = false
@@ -30,6 +36,7 @@ public final class WindowCoordinator: NSObject, NSWindowDelegate {
     private func present(_ window: NSWindow) {
         NSApp.setActivationPolicy(.regular)
         NSApp.activate()
+        if window.isMiniaturized { window.deminiaturize(nil) }
         window.makeKeyAndOrderFront(nil)
         // macOS may refuse to activate Foo when the command line tool asks for a
         // window. It would then stay behind the app that is in front.
