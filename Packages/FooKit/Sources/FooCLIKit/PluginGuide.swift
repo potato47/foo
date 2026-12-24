@@ -145,6 +145,8 @@ enum PluginGuide {
 
     - It is a normal web page. Fetch the interfaces with relative addresses, the cookie is sent automatically.
     - Use the font `system-ui` and support light and dark mode with `color-scheme: light dark`.
+      The user can switch between them in the title bar. The page sees this as `prefers-color-scheme`, so it does not
+      need a button of its own.
     - `<title>` becomes the title of the window. `localStorage` works.
     - The address of the page is `http://localhost:<port>`, and the cookie belongs to `localhost`. A request to
       `127.0.0.1` does not contain it.
@@ -242,7 +244,8 @@ enum PluginGuide {
     ## 页面
 
     - 就是普通的网页。用相对地址请求接口，Cookie 会自动带上。
-    - 使用 `system-ui` 字体，并用 `color-scheme: light dark` 支持浅色和深色模式。
+    - 使用 `system-ui` 字体，并用 `color-scheme: light dark` 支持浅色和深色模式。用户可以在标题栏中切换，页面通过
+      `prefers-color-scheme` 得知，不必自己提供切换按钮。
     - `<title>` 是窗口的标题。可以使用 `localStorage`。
     - 页面的地址是 `http://localhost:<端口>`，Cookie 只属于 `localhost`，发往 `127.0.0.1` 的请求不会带上它。
     - WebSocket：连接 `ws://${location.host}/ws`。程序在处理 `upgrade` 请求时也要检查 Cookie，对普通请求的检查通常

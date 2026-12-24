@@ -4,7 +4,8 @@ import SwiftUI
 public enum Appearance: String, CaseIterable, SettingValue {
     case system, light, dark
 
-    var nsAppearance: NSAppearance? {
+    /// Nothing for `system`, so that a window looks like the app.
+    public var nsAppearance: NSAppearance? {
         switch self {
         case .system: nil
         case .light: NSAppearance(named: .aqua)

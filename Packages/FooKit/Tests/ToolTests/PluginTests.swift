@@ -1,3 +1,4 @@
+import AppKit
 import Darwin
 @testable import FooCore
 import FooProtocol
@@ -673,6 +674,44 @@ struct PluginsModuleTests {
         store.installed.forEach { store.setEnabled(false, $0) }
         #expect(registry.commands.isEmpty)
         await module.stop()
+    }
+}
+
+struct PluginWindowOptionsTests {
+    @Test func `are kept for each plugin`() throws {
+        let name = "foo-tests-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        let settings = SettingsStore(defaults: defaults)
+        func window(_ id: String) -> (PluginWindowOptions, NSWindow) {
+            let options = PluginWindowOptions(id, settings: settings)
+            let window = NSWindow()
+            options.window = window
+            return (options, window)
+        }
+
+        let (options, first) = window("a")
+        #expect(first.level == .normal && first.appearance == nil)
+        options.isPinned = true
+        options.switchAppearance(isDark: false, isAppDark: false)
+        #expect(first.level == .floating && first.appearance?.name == .darkAqua)
+
+        let (again, second) = window("a")
+        #expect(second.level == .floating && second.appearance?.name == .darkAqua)
+        again.isPinned = false
+        again.switchAppearance(isDark: true, isAppDark: false)
+        #expect(second.level == .normal && second.appearance == nil)
+
+        #expect(window("b").1.level == .normal)
+        // A page has no influence on what `foo config` offers.
+        #expect(settings.registeredNames.isEmpty)
+    }
+
+    @Test(arguments: [
+        (true, true, Appearance.system), (false, false, .system), (true, false, .dark), (false, true, .light),
+    ])
+    func `follow the app when both look the same`(isDark: Bool, isAppDark: Bool, expected: Appearance) {
+        #expect(PluginWindowOptions.appearance(isDark: isDark, isAppDark: isAppDark) == expected)
     }
 }
 

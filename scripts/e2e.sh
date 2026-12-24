@@ -241,7 +241,7 @@ if $foo plugin list | grep -q '^counter  *-  '; then
     exits "opens" 0 $foo plugin open counter
     sleep 1
     # Its page stops while the window is covered by another app.
-    is "in front of other apps" "$($dir/front)" $app_pid
+    is "in front of other apps" "$($dir/front $app_pid)" $app_pid
     exits "opens again" 0 $foo plugin open counter
     # Foo leaves out its own windows, but not those of plugins.
     line=$($foo list windows | grep -m1 计数器)

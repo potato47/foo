@@ -16,10 +16,11 @@ enum PluginWindow {
 
     static func show(_ manifest: PluginManifest, in store: PluginStore) {
         WindowCoordinator.shared.show(id: windowID(manifest)) {
-            let browser = PluginBrowser(manifest)
+            let browser = PluginBrowser(manifest), options = PluginWindowOptions(manifest.id)
             // The page starts below the title bar, as it would in a browser.
             let window = NSWindow.hosting(
-                PluginWindowView(manifest: manifest, store: store, browser: browser), title: manifest.name,
+                PluginWindowView(manifest: manifest, store: store, browser: browser, options: options),
+                title: manifest.name,
                 size: manifest.page?.size ?? CGSize(width: 900, height: 640),
                 style: [.titled, .closable, .miniaturizable, .resizable],
             )
@@ -28,6 +29,7 @@ enum PluginWindow {
             window.setFrameAutosaveName("Plugin \(manifest.id)")
             window.appearsInCaptures = true
             browser.window = window
+            options.window = window
             return window
         }
     }
@@ -37,6 +39,8 @@ private struct PluginWindowView: View {
     let manifest: PluginManifest
     let store: PluginStore
     let browser: PluginBrowser
+    let options: PluginWindowOptions
+    @Environment(\.colorScheme) private var colorScheme
 
     /// Another one after the plugin has changed.
     private var service: PluginService? {
@@ -58,7 +62,21 @@ private struct PluginWindowView: View {
                     .help(tr("Reload"))
                     .keyboardShortcut("r")
                     .disabled(endpoint == nil)
+                appearanceButton
+                Toggle(tr("Keep on Top"), systemImage: options.isPinned ? "pin.fill" : "pin", isOn: isPinned)
+                    .help(tr("Keep on Top"))
             }
+    }
+
+    private var isPinned: Binding<Bool> {
+        Binding { options.isPinned } set: { options.isPinned = $0 }
+    }
+
+    private var appearanceButton: some View {
+        let isDark = colorScheme == .dark
+        let title = isDark ? tr("Switch to Light") : tr("Switch to Dark")
+        return Button(title, systemImage: isDark ? "sun.max" : "moon") { options.switchAppearance(isDark: isDark) }
+            .help(title)
     }
 
     @ViewBuilder private var content: some View {
