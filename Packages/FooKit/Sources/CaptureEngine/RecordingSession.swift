@@ -30,7 +30,7 @@ public struct RecordingConfiguration: Sendable, Equatable {
     /// Keeps the microphone and the system audio on separate tracks.
     public var separatesAudioTracks = false
     /// Windows of Foo that belong in the recording, such as the keystroke display.
-    public var includedOwnWindows: [CGWindowID] = []
+    public var includedOwnWindows: Set<CGWindowID> = []
 
     public init(target: Target) {
         self.target = target
@@ -50,7 +50,7 @@ public actor RecordingSession {
         case failed(String)
     }
 
-    private let configuration: RecordingConfiguration
+    private var configuration: RecordingConfiguration
     private let folder: URL
     private let onSystemStop: @Sendable (StopReason) -> Void
 
@@ -83,7 +83,7 @@ public actor RecordingSession {
     }
 
     public func start() async throws {
-        let (filter, streamConfiguration) = try await makeStreamSetup()
+        let (filter, streamConfiguration) = try await Self.makeStreamSetup(configuration)
         let observer = StreamObserver(onStop: onSystemStop)
         let stream = SCStream(filter: filter, configuration: streamConfiguration, delegate: observer)
         let segment = makeSegment()
@@ -98,6 +98,18 @@ public actor RecordingSession {
             try? await stream.stopCapture()
             throw error
         }
+    }
+
+    /// The stream only knows the windows from its start, so those of Foo that
+    /// open later have to be added.
+    public func include(_ ownWindows: Set<CGWindowID>) async throws {
+        guard let stream, case .display = configuration.target, ownWindows != configuration.includedOwnWindows
+        else { return }
+        var changed = configuration
+        changed.includedOwnWindows = ownWindows
+        let (filter, _) = try await Self.makeStreamSetup(changed)
+        try await stream.updateContentFilter(filter)
+        configuration = changed
     }
 
     public func pause() async throws {
@@ -151,7 +163,9 @@ public actor RecordingSession {
         )
     }
 
-    private func makeStreamSetup() async throws -> (SCContentFilter, SCStreamConfiguration) {
+    private static func makeStreamSetup(
+        _ configuration: RecordingConfiguration,
+    ) async throws -> (SCContentFilter, SCStreamConfiguration) {
         let content = try await ScreenContent.shareable()
         let filter: SCContentFilter
         let stream = SCStreamConfiguration()

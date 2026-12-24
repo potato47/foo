@@ -6,7 +6,7 @@ import SwiftUI
 
 /// Shows pressed shortcuts at the bottom of the recorded area.
 ///
-/// The panel is part of the recording. All other windows of Foo are not.
+/// The panel is part of the recording, unlike the other panels of Foo.
 final class KeystrokeDisplay {
     private let panel = FloatingPanel(level: .statusBar)
     private let model = KeystrokeModel()

@@ -32,7 +32,7 @@ public enum Screenshot {
     public static func display(
         _ id: CGDirectDisplayID,
         showsCursor: Bool,
-        including ownWindows: [CGWindowID] = [],
+        including ownWindows: Set<CGWindowID>,
     ) async throws -> CapturedImage {
         let content = try await ScreenContent.shareable()
         let display = try ScreenContent.display(id, in: content)
@@ -91,14 +91,15 @@ public struct AreaCapturer: @unchecked Sendable {
     private let filter: SCContentFilter
     private let sourceRect: CGRect
 
-    /// `rect` is in points of the global display space.
-    public init(rect: CGRect, display id: CGDirectDisplayID) async throws {
+    /// `rect` is in points of the global display space. The windows of Foo are
+    /// left out, except those listed.
+    public init(rect: CGRect, display id: CGDirectDisplayID, including ownWindows: Set<CGWindowID>) async throws {
         let content = try await ScreenContent.shareable()
         let display = try ScreenContent.display(id, in: content)
         filter = SCContentFilter(
             display: display,
             excludingApplications: ScreenContent.ownApplication(in: content),
-            exceptingWindows: [],
+            exceptingWindows: content.windows.filter { ownWindows.contains($0.windowID) },
         )
         sourceRect = rect.offsetBy(dx: -display.frame.minX, dy: -display.frame.minY)
     }

@@ -274,7 +274,7 @@ public final class ScreenshotModule: FooModule {
         router.handle(RecognizeTextCommand.self) { [self] in try await recognizeText(in: $0.path) }
         router.handle(ListWindowsCommand.self) { _ in
             try await PermissionCenter.shared.require(.screenRecording)
-            return ScreenContent.visibleWindows().map {
+            return ScreenContent.visibleWindows(including: NSWindow.windowsInCaptures).map {
                 WindowInfo(id: $0.id, app: $0.app, title: $0.title, frame: ScreenRect($0.frame))
             }
         }
@@ -367,7 +367,8 @@ public final class ScreenshotModule: FooModule {
             let image = try await Screenshot.window(window.id, includesShadow: includesShadow, showsCursor: showsCursor)
             return (image, window.app)
         case let .window(id):
-            guard let window = ScreenContent.visibleWindows().first(where: { $0.id == id }) else {
+            guard let window = ScreenContent.visibleWindows(including: NSWindow.windowsInCaptures)
+                .first(where: { $0.id == id }) else {
                 throw FooError.invalid(tr("There is no window with the number \(String(id))."))
             }
             let image = try await Screenshot.window(id, includesShadow: includesShadow, showsCursor: showsCursor)
@@ -376,7 +377,10 @@ public final class ScreenshotModule: FooModule {
             if let id, !NSScreen.screens.contains(where: { $0.displayID == id }) {
                 throw FooError.invalid(tr("There is no display with the number \(String(id))."))
             }
-            return try await (Screenshot.display(id ?? displayWithPointer, showsCursor: showsCursor), nil)
+            let image = try await Screenshot.display(
+                id ?? displayWithPointer, showsCursor: showsCursor, including: NSWindow.windowsInCaptures,
+            )
+            return (image, nil)
         case let .scroll(rect?):
             return try await (ScrollCapture.run(rect.cgRect, on: display(for: rect.cgRect).id), nil)
         case .scroll(nil):
@@ -400,7 +404,9 @@ public final class ScreenshotModule: FooModule {
 
     private func captureArea(_ rect: CGRect, showsCursor: Bool) async throws -> CapturedImage {
         let (id, frame) = try display(for: rect)
-        let screenshot = try await Screenshot.display(id, showsCursor: showsCursor)
+        let screenshot = try await Screenshot.display(
+            id, showsCursor: showsCursor, including: NSWindow.windowsInCaptures,
+        )
         guard let image = screenshot.cropped(
             to: DisplayGeometry.pixelRect(of: rect, in: frame, scale: screenshot.scale),
         ) else { throw captureFailure }

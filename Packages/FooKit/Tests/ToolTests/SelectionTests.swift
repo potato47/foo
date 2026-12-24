@@ -1,9 +1,28 @@
 import AppKit
 @testable import CaptureEngine
 @testable import CaptureUI
+import FooUI
 @testable import ScreenshotTool
 import SwiftUI
 import Testing
+
+struct CapturedWindowsTests {
+    @Test func `only marked windows that are visible appear`() {
+        let window = NSWindow()
+        #expect(!window.appearsInCaptures)
+        window.appearsInCaptures = true
+        #expect(window.appearsInCaptures)
+        #expect(NSWindow.windowsInCaptures.isEmpty)
+
+        window.alphaValue = 0
+        window.isReleasedWhenClosed = false
+        window.orderFrontRegardless()
+        defer { window.close() }
+        #expect(NSWindow.windowsInCaptures == [CGWindowID(window.windowNumber)])
+        window.appearsInCaptures = false
+        #expect(NSWindow.windowsInCaptures.isEmpty)
+    }
+}
 
 /// Sends mouse and keyboard events to the selection without showing it.
 struct SelectionTests {

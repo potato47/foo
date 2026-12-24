@@ -5,15 +5,17 @@ import SwiftUI
 /// A transparent panel above other apps that does not activate Foo.
 open class FloatingPanel: NSPanel {
     private let acceptsKeyboard: Bool
-    /// Other windows of Foo are left out of screenshots.
+    /// Screenshots with a shortcut show the panel. Recordings and `foo` leave it
+    /// out, unlike windows with `appearsInCaptures`.
     public var appearsInScreenshots = false
 
-    /// The panels on screen that belong in a screenshot.
-    public static var windowsInScreenshots: [CGWindowID] {
-        NSApp.windows.compactMap { window in
+    /// The windows of Foo that belong in a screenshot with a shortcut.
+    public static var windowsInScreenshots: Set<CGWindowID> {
+        let panels = NSApp.windows.compactMap { window -> CGWindowID? in
             guard let panel = window as? FloatingPanel, panel.appearsInScreenshots, panel.isVisible else { return nil }
             return CGWindowID(panel.windowNumber)
         }
+        return windowsInCaptures.union(panels)
     }
 
     public init(level: NSWindow.Level = .floating, acceptsKeyboard: Bool = false) {

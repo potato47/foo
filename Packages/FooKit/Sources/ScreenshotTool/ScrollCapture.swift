@@ -35,7 +35,7 @@ final class ScrollCapture {
     }
 
     private func run() async throws -> CapturedImage {
-        let capturer = try await AreaCapturer(rect: rect, display: displayID)
+        let capturer = try await AreaCapturer(rect: rect, display: displayID, including: NSWindow.windowsInCaptures)
         let worker = StitchWorker()
         let outline = makeOutline()
         let controls = makeControls()

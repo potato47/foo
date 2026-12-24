@@ -70,9 +70,9 @@ final class RecordingController {
         let area = DisplayGeometry.flip(target.rect, mainHeight: NSScreen.screens[0].frame.height)
         if showsKeystrokes {
             let display = KeystrokeDisplay(area: area, showsAllKeys: options.showsAllKeys)
-            configuration.includedOwnWindows = [display.windowID]
             keystrokes = display
         }
+        configuration.includedOwnWindows = ownWindows
         if case .display(_, .some) = configuration.target { outline = makeOutline(around: area) }
 
         let folder = Self.partsFolder.appending(path: UUID().uuidString, directoryHint: .isDirectory)
@@ -203,7 +203,8 @@ final class RecordingController {
             )
             return ResolvedTarget(target: .display(selection.displayID, area: selection.rect), rect: selection.rect)
         case let .window(id):
-            guard let window = ScreenContent.visibleWindows().first(where: { $0.id == id }) else {
+            guard let window = ScreenContent.visibleWindows(including: NSWindow.windowsInCaptures)
+                .first(where: { $0.id == id }) else {
                 throw FooError.invalid(tr("There is no such window."))
             }
             return ResolvedTarget(target: .window(id), rect: window.frame)
@@ -246,11 +247,19 @@ final class RecordingController {
         return panel
     }
 
+    /// The windows of Foo that belong in the recording.
+    private var ownWindows: Set<CGWindowID> {
+        ScreenContent.onScreen(NSWindow.windowsInCaptures).union(keystrokes.map { [$0.windowID] } ?? [])
+    }
+
     private func startClock() {
         clock = Task { [weak self] in
             while !Task.isCancelled {
                 guard let self else { return }
-                if state == .recording, let session { duration = await session.duration }
+                if state == .recording, let session {
+                    duration = await session.duration
+                    try? await session.include(ownWindows)
+                }
                 try? await Task.sleep(for: .milliseconds(500))
             }
         }

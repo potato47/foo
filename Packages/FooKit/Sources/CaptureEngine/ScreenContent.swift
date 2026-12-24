@@ -19,14 +19,16 @@ public enum ScreenContent {
         public let frame: CGRect
     }
 
-    /// The windows a user can see, front to back, without those of Foo.
-    public static func visibleWindows() -> [Window] {
+    /// The windows a user can see, front to back, without those of Foo that are
+    /// not listed.
+    public static func visibleWindows(including ownWindows: Set<CGWindowID>) -> [Window] {
         let options: CGWindowListOption = [.optionOnScreenOnly, .excludeDesktopElements]
         let list = CGWindowListCopyWindowInfo(options, kCGNullWindowID) as? [[CFString: Any]] ?? []
         let ownProcess = getpid(), dockLayer = Int(CGWindowLevelForKey(.dockWindow))
         return list.compactMap { entry in
             guard let id = entry[kCGWindowNumber] as? CGWindowID,
-                  let processID = entry[kCGWindowOwnerPID] as? pid_t, processID != ownProcess,
+                  let processID = entry[kCGWindowOwnerPID] as? pid_t,
+                  processID != ownProcess || ownWindows.contains(id),
                   let layer = entry[kCGWindowLayer] as? Int, layer >= 0, layer < dockLayer,
                   // Many tools put invisible helpers above regular windows. Real
                   // floating windows, such as picture in picture, have a title.
@@ -43,6 +45,13 @@ public enum ScreenContent {
                 frame: frame,
             )
         }
+    }
+
+    /// Leaves out windows that are in the Dock or on another desktop.
+    public static func onScreen(_ windows: Set<CGWindowID>) -> Set<CGWindowID> {
+        guard !windows.isEmpty else { return [] }
+        let list = CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as? [[CFString: Any]] ?? []
+        return windows.intersection(list.compactMap { $0[kCGWindowNumber] as? CGWindowID })
     }
 
     static func shareable() async throws -> SCShareableContent {

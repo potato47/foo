@@ -243,6 +243,17 @@ if $foo plugin list | grep -q '^counter  *-  '; then
     # Its page stops while the window is covered by another app.
     is "in front of other apps" "$($dir/front)" $app_pid
     exits "opens again" 0 $foo plugin open counter
+    # Foo leaves out its own windows, but not those of plugins.
+    line=$($foo list windows | grep -m1 计数器)
+    frame=$(print -r -- $line | grep -oE -m1 -- '-?[0-9]+,-?[0-9]+,[0-9]+,[0-9]+')
+    $foo capture window --window ${line%% *} -o $dir/plugin.png >/dev/null
+    has "screenshot of the window" "$($foo ocr $dir/plugin.png)" 计数器
+    $foo capture area --rect $frame -o $dir/plugin-area.png >/dev/null
+    has "screenshot of the area" "$($foo ocr $dir/plugin-area.png)" 计数器
+    $foo record start area --rect $frame --no-system-audio --duration 1 -o $dir/plugin.mp4 >/dev/null
+    $foo export $dir/plugin.mp4 $dir/plugin.gif --fps 5 >/dev/null
+    # The few colors of a GIF make the last character hard to read.
+    has "recording of the area" "$($foo ocr $dir/plugin.gif)" 计数
 fi
 
 print

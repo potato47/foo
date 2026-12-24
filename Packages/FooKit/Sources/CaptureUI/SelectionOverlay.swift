@@ -93,7 +93,8 @@ public final class SelectionOverlay {
     ) async throws -> Selection {
         guard active == nil else { throw FooError.cancelled }
         // List the windows before anything of ours is on screen.
-        let overlay = SelectionOverlay(mode: mode, accessory: accessory, windows: ScreenContent.visibleWindows())
+        let windows = ScreenContent.visibleWindows(including: NSWindow.windowsInCaptures)
+        let overlay = SelectionOverlay(mode: mode, accessory: accessory, windows: windows)
         active = overlay
         defer { active = nil }
 

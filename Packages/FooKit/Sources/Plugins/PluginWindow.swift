@@ -1,5 +1,6 @@
 import AppKit
 import FooCore
+import FooUI
 import SwiftUI
 import WebKit
 
@@ -17,6 +18,7 @@ enum PluginWindow {
             window.toolbarStyle = .unifiedCompact
             window.minSize = CGSize(width: 240, height: 160)
             window.setFrameAutosaveName("Plugin \(manifest.id)")
+            window.appearsInCaptures = true
             browser.window = window
             return window
         }
