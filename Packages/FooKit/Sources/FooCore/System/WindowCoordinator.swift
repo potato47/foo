@@ -31,6 +31,9 @@ public final class WindowCoordinator: NSObject, NSWindowDelegate {
         NSApp.setActivationPolicy(.regular)
         NSApp.activate()
         window.makeKeyAndOrderFront(nil)
+        // macOS may refuse to activate Foo when the command line tool asks for a
+        // window. It would then stay behind the app that is in front.
+        window.orderFrontRegardless()
     }
 
     public func windowWillClose(_ notification: Notification) {

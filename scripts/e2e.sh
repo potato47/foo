@@ -57,9 +57,11 @@ inspect() {
 print "Preparing"
 swiftc -o $dir/target $root/scripts/e2e/target.swift & compiling=$!
 swiftc -o $dir/panels $root/scripts/e2e/panels.swift & compiling_panels=$!
+swiftc -o $dir/front $root/scripts/e2e/front.swift & compiling_front=$!
 swiftc -o $dir/media $root/scripts/e2e/media.swift || exit 1
 wait $compiling || exit 1
 wait $compiling_panels || exit 1
+wait $compiling_front || exit 1
 state=$($foo status --json)
 case $? in
     0) ;;
@@ -237,6 +239,9 @@ near "trimmed duration" $seconds 1.5 0.15
 if $foo plugin list | grep -q '^counter  *-  '; then
     print "Plugin window"
     exits "opens" 0 $foo plugin open counter
+    sleep 1
+    # Its page stops while the window is covered by another app.
+    is "in front of other apps" "$($dir/front)" $app_pid
     exits "opens again" 0 $foo plugin open counter
 fi
 
