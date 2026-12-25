@@ -53,8 +53,6 @@ foo capture window --window 1234 --format jpeg -o - > w.jpg
 foo capture scroll -o page.png                           # 长截图
 foo ocr receipt.png
 foo record start screen --system-audio --duration 10 -o demo.mov
-foo search wx                                            # 列出匹配的应用和指令
-foo search wx --open                                     # 打开第一项
 foo export demo.mov demo.gif --from 1 --to 4 --width 640
 foo config set appearance.mode dark
 ```
@@ -87,7 +85,6 @@ foo status                 # 显示当前 token 和可用的命令
 
 - 各 token 互不影响。使用 token 时，只看这个 token 的权限；token 无效时直接拒绝，不会当作没有 token。
 - 权限不够时不弹窗询问，直接以退出码 6 结束。授权只能在设置窗口中修改，没有对应的命令。
-- `foo search --open` 能运行 Foo 的任何指令，包括截图和录屏，因此与普通搜索分开授权。
 - 新版本增加的命令不会自动授予已有的 token。
 
 “查看调用记录”列出每次调用的时间、程序、token、命令和结果，包括被拒绝的。记录只保存在本机的 `~/Library/Application Support/dev.semicoder.foo/Audit/`，每天一个 JSON Lines 文件，保留 30 天；其中不含提问的内容与回答、搜索词、识别出的文字、设置的值、与 AI 模型的对话，以及调用插件的参数和结果。

@@ -72,7 +72,7 @@ case $? in
     *) print -u2 "Foo does not answer. Start it and allow the command line tool."; exit 1 ;;
 esac
 # The cleanup needs it as well, so this comes before anything is changed.
-for scope in capture record ocr list ui search open history export config.get config.set plugins; do
+for scope in capture record ocr list ui history export config.get config.set plugins; do
     [[ $(print -r -- $state | plutil -extract access json -o - -) == *\"$scope\"* ]] || {
         print -u2 "FOO_TOKEN must contain a token of this build that allows everything, but “$scope” is missing."
         print -u2 "Create one in Settings › Command Line."
@@ -176,18 +176,6 @@ if $foo plugin status | grep -q '^counter  *running' && $foo plugin list | grep 
     has "log" "$($foo plugin log counter --lines 1)" "Listening on"
 else
     print "  skipped the example: install $example, turn it on and allow it for this token"
-fi
-
-print "Search"
-has "finds an app" "$($foo search textedit)" "/System/Applications/TextEdit.app"
-has "finds a command" "$($foo search capture.area)" "capture.area"
-is "limit" "$($foo search a --limit 2 | wc -l | tr -d ' ')" 2
-exits "nothing found" 1 $foo search zzqxzzqx
-if ! pgrep -x Chess >/dev/null; then
-    $foo search chess --open >/dev/null
-    for _ in {1..50}; do pgrep -x Chess >/dev/null && break; sleep 0.1; done
-    exits "opens an app" 0 pgrep -x Chess
-    pkill -x Chess
 fi
 
 print "Questions"

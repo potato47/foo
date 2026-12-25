@@ -5,9 +5,7 @@
 public enum CommandScope: Sendable, Hashable {
     case capture, record, ocr, color, list
     case ui, pin, panel, settings
-    case search, history, export
-    /// Opens an app or runs a command from the results of a search.
-    case open
+    case history, export
     case readConfig, writeConfig
     /// Sends requests to AI models with the accounts of the user.
     case ai
@@ -19,7 +17,7 @@ public enum CommandScope: Sendable, Hashable {
 
     /// Everything that does not depend on the plugins of the user.
     public static let builtIn: [CommandScope] = [
-        .capture, .record, .ocr, .color, .list, .ui, .pin, .panel, .settings, .search, .history, .export, .open,
+        .capture, .record, .ocr, .color, .list, .ui, .pin, .panel, .settings, .history, .export,
         .readConfig, .writeConfig, .ai, .plugins,
     ]
 
@@ -53,10 +51,8 @@ extension CommandScope: RawRepresentable, Codable {
         case .pin: "pin"
         case .panel: "panel"
         case .settings: "settings"
-        case .search: "search"
         case .history: "history"
         case .export: "export"
-        case .open: "open"
         case .readConfig: "config.get"
         case .writeConfig: "config.set"
         case .ai: "ai"

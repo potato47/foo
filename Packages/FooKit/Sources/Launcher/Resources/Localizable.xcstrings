@@ -34,17 +34,6 @@
         }
       }
     },
-    "Nothing matches “%@”." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "没有与“%@”匹配的结果。"
-          }
-        }
-      }
-    },
     "Open an app or run a command" : {
       "extractionState" : "manual",
       "localizations" : {

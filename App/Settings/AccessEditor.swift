@@ -270,7 +270,7 @@ private extension CommandScope {
         switch self {
         case .capture, .record, .ocr, .color, .list: .screen
         case .ui, .pin, .panel, .settings: .interface
-        case .search, .open, .history, .export, .readConfig, .writeConfig, .ai, .plugins: .data
+        case .history, .export, .readConfig, .writeConfig, .ai, .plugins: .data
         case .plugin: .plugin
         }
     }
@@ -286,8 +286,6 @@ private extension CommandScope {
         case .pin: tr("Pin images to the screen")
         case .panel: tr("Open the panel")
         case .settings: tr("Open the settings window")
-        case .search: tr("Search apps and commands")
-        case .open: tr("Open apps and run commands")
         case .history: tr("See recent screenshots and recordings")
         case .export: tr("Convert videos")
         case .readConfig: tr("Read settings")
@@ -301,7 +299,6 @@ private extension CommandScope {
     /// What follows `foo` on the command line.
     var usage: String {
         switch self {
-        case .open: "search --open"
         case .readConfig: "config get"
         case .writeConfig: "config set"
         case .plugins: "plugin install"
@@ -313,7 +310,6 @@ private extension CommandScope {
     var warning: String? {
         switch self {
         case .capture, .record: tr("Also without asking you first.")
-        case .open: tr("Any command of Foo, also screenshots and recordings.")
         case .ai: tr("With your accounts, which may cost money.")
         case .plugins: tr("New plugins run only after you turn them on.")
         default: nil

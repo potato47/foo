@@ -6,7 +6,7 @@ public struct FooCLI: AsyncParsableCommand {
     static let commands = CommandList(
         .init(Capture.self, .capture), .init(Record.self, .record), .init(Export.self, .export),
         .init(OCR.self, .ocr), .init(Pin.self, .pin), .init(PickColor.self, .color),
-        .init(Search.self, .search, .open), .init(UI.self, .ui), .init(AI.self, .ai),
+        .init(UI.self, .ui), .init(AI.self, .ai),
         .init(Plugin.self),
         .init(List.self, .list),
         .init(History.self, .history), .init(Config.self, .readConfig, .writeConfig),
@@ -513,53 +513,6 @@ struct List: AsyncParsableCommand {
             try await send(ListMicrophonesCommand()) { microphones in
                 Console.table(microphones.map { [$0.id, $0.name + ($0.isDefault ? " *" : "")] })
             }
-        }
-    }
-}
-
-struct Search: FooSubcommand {
-    static let configuration = CommandConfiguration(
-        abstract: text("Find and open apps and commands.", "查找并打开应用和指令。"),
-        discussion: text(
-            """
-            Without a query, the search field opens.
-
-              foo search safari
-              foo search calc --open
-            """,
-            """
-            不带关键词时打开搜索框。
-
-              foo search weixin
-              foo search jsq --open
-            """,
-        ),
-    )
-
-    @Argument(help: ArgumentHelp(text("Part of a name, pinyin or initials.", "名称的一部分、拼音或首字母。")))
-    var query: String?
-
-    @Flag(help: ArgumentHelp(text("Open the best match.", "打开最匹配的一项。")))
-    var open = false
-
-    @Option(help: ArgumentHelp(text("How many to show.", "显示的数量。")))
-    var limit = 8
-
-    @OptionGroup var options: GlobalOptions
-
-    func validate() throws {
-        if let query, !query.contains(where: { $0.isLetter || $0.isNumber }) {
-            throw ValidationError(text("The query needs a letter or digit.", "关键词需要包含文字或数字。"))
-        }
-        if open, query == nil {
-            throw ValidationError(text("--open needs a query.", "--open 需要关键词。"))
-        }
-        if limit < 1 { throw ValidationError(text("--limit must be at least 1.", "--limit 至少为 1。")) }
-    }
-
-    func run() async throws {
-        try await send(SearchCommand(query: query, limit: limit, opens: open)) { matches in
-            matches.isEmpty ? nil : Console.table(matches.map { [$0.title, $0.id] })
         }
     }
 }

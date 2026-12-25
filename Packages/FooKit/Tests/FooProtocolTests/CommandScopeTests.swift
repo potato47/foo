@@ -43,20 +43,14 @@ struct CommandScopeTests {
     /// Tokens store these texts.
     @Test func `keeps the names of scopes`() {
         let names = [
-            "capture", "record", "ocr", "color", "list", "ui", "pin", "panel", "settings", "search", "history",
-            "export", "open", "config.get", "config.set", "ai", "plugins",
+            "capture", "record", "ocr", "color", "list", "ui", "pin", "panel", "settings", "history",
+            "export", "config.get", "config.set", "ai", "plugins",
         ]
         #expect(CommandScope.builtIn.map(\.rawValue) == names)
         #expect(names.map(CommandScope.init) == CommandScope.builtIn)
         #expect(CommandScope(rawValue: "plugin:counter") == .plugin("counter"))
         #expect(CommandScope.plugin("counter").rawValue == "plugin:counter")
         #expect(CommandScope(rawValue: "plugin") == nil)
-    }
-
-    /// It can start any command of Foo, also a screenshot.
-    @Test func `opening a result needs more than searching`() {
-        #expect(SearchCommand(query: "a", limit: 1, opens: false).scope == .search)
-        #expect(SearchCommand(query: "a", limit: 1, opens: true).scope == .open)
     }
 
     @Test func `describes calls without private text`() {
@@ -68,7 +62,6 @@ struct CommandScopeTests {
         #expect(capture.auditDetail == "area 0,0,800,600")
         #expect(RecordStartCommand(target: .screen(7)).auditDetail == "screen 7")
         #expect(ConfigSetCommand(key: "a.b", value: "secret").auditDetail == "a.b")
-        #expect(SearchCommand(query: "secret", limit: 1, opens: true).auditDetail == nil)
         #expect(call.auditDetail == "counter add")
         for command in [InputCommand(question: question), ConfirmCommand(question: question)] as [any RemoteCommand] {
             #expect(command.auditDetail == nil)
@@ -122,9 +115,9 @@ struct HelpTests {
     }
 
     @Test(arguments: [["--help"], ["-h"], ["help"]]) func `lists what the caller may do`(arguments: [String]) {
-        let text = help(arguments, allowing: [.ui, .open])
-        #expect(commands(in: text) == ["search", "ui", "plugin", "status"])
-        #expect(text.contains("12"))
+        let text = help(arguments, allowing: [.ui, .pin])
+        #expect(commands(in: text) == ["pin", "ui", "plugin", "status"])
+        #expect(text.contains("11"))
     }
 
     /// Without it, nobody would find the guide.

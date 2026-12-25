@@ -224,17 +224,6 @@
         }
       }
     },
-    "Any command of Foo, also screenshots and recordings." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "可运行 Foo 的任何指令，包括截图和录屏。"
-          }
-        }
-      }
-    },
     "Appearance" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1137,17 +1126,6 @@
         }
       }
     },
-    "Open apps and run commands" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "打开应用和运行指令"
-          }
-        }
-      }
-    },
     "Open at login" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1672,17 +1650,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "搜索"
-          }
-        }
-      }
-    },
-    "Search apps and commands" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "搜索应用和指令"
           }
         }
       }

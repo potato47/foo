@@ -1,5 +1,4 @@
 import FooCore
-import FooProtocol
 import Foundation
 import Observation
 
@@ -12,7 +11,6 @@ struct LauncherItem: Identifiable {
     }
 
     let id: String
-    let kind: SearchMatch.Kind
     let title: String
     /// Shown at the end of the row, such as the tool of a command.
     let detail: String
@@ -30,7 +28,6 @@ struct LauncherItem: Identifiable {
 
     init(_ app: InstalledApp, detail: String, open: @escaping @MainActor () async throws -> Void) {
         id = app.url.path
-        kind = .app
         title = app.name
         self.detail = detail
         icon = .file(app.url)
@@ -44,7 +41,6 @@ struct LauncherItem: Identifiable {
         hasOpenWindow: Bool = false, open: @escaping @MainActor () async throws -> Void,
     ) {
         self.id = id
-        kind = .command
         self.title = title
         self.detail = detail
         icon = .symbol(symbol)

@@ -1,6 +1,5 @@
 import AppKit
 import FooCore
-import FooProtocol
 import FooUI
 
 /// The search field for apps and for the commands of every tool.
@@ -147,24 +146,6 @@ public final class LauncherModule: FooModule {
                 symbol: action.symbol,
                 open: action.run,
             )
-        }
-    }
-
-    // MARK: Command line
-
-    public func register(with router: RemoteRouter, settings _: SettingsStore) {
-        router.handle(SearchCommand.self) { [unowned self] command in
-            guard let query = command.query else {
-                show()
-                return []
-            }
-            await index.refresh()
-            let results = LauncherSearch.results(for: query, in: items(), limit: command.opens ? 1 : command.limit) {
-                [usage] in usage.weight(of: $0)
-            }
-            guard let first = results.first else { throw FooError.failed(tr("Nothing matches “\(query)”.")) }
-            if command.opens { try await open(first) }
-            return results.map { SearchMatch(id: $0.id, kind: $0.kind, title: $0.title) }
         }
     }
 }
