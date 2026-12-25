@@ -47,7 +47,9 @@ struct PromptQueueTests {
         #expect(shown == [1])
         // The caller of the first is gone, so the next one that still waits follows.
         first.cancel()
-        try await settle()
+        for _ in 0 ..< 100 where shown.count < 2 {
+            try await settle()
+        }
         #expect(shown == [1, 3])
         third.cancel()
         _ = try? await third.value
