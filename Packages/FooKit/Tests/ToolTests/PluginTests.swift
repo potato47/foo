@@ -179,6 +179,29 @@ struct SidecarProcessTests {
         await process.stop()
     }
 
+    @Test func `talks over its standard input and output`() async throws {
+        let process = try SidecarProcess(.init(
+            executable: "/bin/sh", arguments: ["-c", "echo log >&2; read line; echo \"got $line\"; cat >/dev/null"],
+            folder: folder.url, output: folder.url.appending(path: "log"), hasChannel: true,
+        ))
+        let channel = try #require(process.channel)
+        try channel.input.write(contentsOf: Data("hello\n".utf8))
+        #expect(channel.output.availableData == Data("got hello\n".utf8))
+        // The program notices when Foo is gone.
+        try channel.input.close()
+        #expect(await process.waitForExit() == .status(0))
+        #expect(folder.text("log") == "log\n")
+    }
+
+    @Test func `writing to A program that has ended only fails`() async throws {
+        let process = try SidecarProcess(.init(
+            executable: "/usr/bin/true", folder: folder.url, output: folder.url.appending(path: "log"),
+            hasChannel: true,
+        ))
+        _ = await process.waitForExit()
+        #expect(throws: (any Error).self) { try process.channel?.input.write(contentsOf: Data("a".utf8)) }
+    }
+
     @Test func `ends together with what it has started`() async throws {
         let process = try shell("sleep 60 & echo $!; echo $$; wait")
         let pids = try await numbers(2)
@@ -549,7 +572,7 @@ struct PluginRequestTests {
 }
 
 struct PluginsModuleTests {
-    private final class MemoryStorage: AccessStorage {
+    private final class MemoryStorage: SecretStorage {
         var data: Data?
         func load() throws -> Data? {
             data

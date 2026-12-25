@@ -3,7 +3,7 @@ import FooProtocol
 import Foundation
 import Testing
 
-private final class MemoryStorage: AccessStorage {
+private final class MemoryStorage: SecretStorage {
     var data: Data?
     var failure: FooError?
 

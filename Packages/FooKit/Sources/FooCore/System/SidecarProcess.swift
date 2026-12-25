@@ -1,15 +1,14 @@
 import Darwin
-import FooCore
 import Foundation
 import Synchronization
 
 /// Tells a process apart from a later one with the same number.
-nonisolated struct ProcessIdentity: Codable, Equatable {
-    let pid: Int32
+public nonisolated struct ProcessIdentity: Codable, Equatable, Sendable {
+    public let pid: Int32
     /// In microseconds since 1970.
-    let start: UInt64
+    public let start: UInt64
 
-    init?(pid: Int32) {
+    public init?(pid: Int32) {
         var info = proc_bsdinfo()
         let size = Int32(MemoryLayout<proc_bsdinfo>.size)
         guard proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, size) == size else { return nil }
@@ -22,30 +21,56 @@ nonisolated struct ProcessIdentity: Codable, Equatable {
 ///
 /// It has a process group of its own, so that it ends together with everything
 /// it has started. `Process` offers neither this nor `disclaim`.
-final nonisolated class SidecarProcess: Sendable {
-    struct Command {
+public final nonisolated class SidecarProcess: Sendable {
+    public struct Command: Sendable {
         /// An absolute path.
-        var executable: String
-        var arguments: [String] = []
-        var environment: [String: String] = [:]
-        var folder: URL
+        public var executable: String
+        public var arguments: [String]
+        public var environment: [String: String]
+        public var folder: URL
         /// Receives everything that the program prints.
-        var output: URL
+        public var output: URL
+        /// Foo talks to the program over its standard input and output. Only what
+        /// it prints to standard error goes to `output`.
+        public var hasChannel: Bool
+
+        public init(
+            executable: String, arguments: [String] = [], environment: [String: String] = [:], folder: URL,
+            output: URL, hasChannel: Bool = false,
+        ) {
+            self.executable = executable
+            self.arguments = arguments
+            self.environment = environment
+            self.folder = folder
+            self.output = output
+            self.hasChannel = hasChannel
+        }
     }
 
-    enum Exit: Equatable {
+    /// The ends of the pipes that belong to Foo. Closing `input` tells the
+    /// program that Foo is gone, which also happens when Foo crashes.
+    public struct Channel: Sendable {
+        /// What the program reads.
+        public let input: FileHandle
+        /// What the program prints.
+        public let output: FileHandle
+    }
+
+    public enum Exit: Equatable, Sendable {
         case status(Int32)
         case signal(Int32)
     }
 
-    enum Failure: Error, Equatable {
+    public enum Failure: Error, Equatable {
         /// macOS no longer lets the program ask for permissions of its own.
         case cannotDisclaim
         case system(Int32)
     }
 
     /// Nil when the process ended at once.
-    let identity: ProcessIdentity?
+    public let identity: ProcessIdentity?
+    /// Nil unless the command asks for one.
+    public let channel: Channel?
     private let pid: pid_t
     /// Once the process is reaped, its number may belong to another one.
     private let isReaped: Mutex<Bool>
@@ -53,8 +78,8 @@ final nonisolated class SidecarProcess: Sendable {
     private let ending: Task<Exit, Never>
 
     /// After `grace`, whatever ignores the request to stop is killed.
-    init(_ command: Command, grace: Duration = .seconds(5)) throws(Failure) {
-        pid = try Self.spawn(command)
+    public init(_ command: Command, grace: Duration = .seconds(5)) throws(Failure) {
+        (pid, channel) = try Self.start(command)
         identity = ProcessIdentity(pid: pid)
         isReaped = Mutex(false)
         self.grace = grace
@@ -72,12 +97,12 @@ final nonisolated class SidecarProcess: Sendable {
     }
 
     /// Returns after the program and everything it has started are gone.
-    func waitForExit() async -> Exit {
+    public func waitForExit() async -> Exit {
         await ending.value
     }
 
     /// Asks the whole group to stop, and kills it if that takes too long.
-    func stop() async {
+    public func stop() async {
         signal(SIGTERM)
         let timer = Task.detached { [self] in
             try await Task.sleep(for: grace)
@@ -118,7 +143,9 @@ final nonisolated class SidecarProcess: Sendable {
 
     /// Ends a program that an earlier run of Foo could not stop, for example
     /// because it crashed.
-    @concurrent static func endLeftover(_ identity: ProcessIdentity, grace: Duration = .seconds(5)) async {
+    @concurrent public static func endLeftover(
+        _ identity: ProcessIdentity, grace: Duration = .seconds(5),
+    ) async {
         endGroup(grace: grace) { number in
             ProcessIdentity(pid: identity.pid) == identity && kill(-identity.pid, number) == 0
         }
@@ -137,7 +164,32 @@ final nonisolated class SidecarProcess: Sendable {
             .map { unsafeBitCast($0, to: Disclaim.self) }
     }()
 
-    private static func spawn(_ command: Command) throws(Failure) -> pid_t {
+    private static func start(_ command: Command) throws(Failure) -> (pid_t, Channel?) {
+        guard command.hasChannel else { return try (spawn(command, pipes: nil), nil) }
+        let input = try makePipe(), output = try makePipe()
+        // Otherwise writing to a program that has ended would end Foo as well.
+        _ = fcntl(input.write.fileDescriptor, F_SETNOSIGPIPE, 1)
+        // The ends of the program are closed here when they go out of scope.
+        let pid = try spawn(command, pipes: (input.read, output.write))
+        return (pid, Channel(input: input.write, output: output.read))
+    }
+
+    private static func makePipe() throws(Failure) -> (read: FileHandle, write: FileHandle) {
+        var ends: [Int32] = [-1, -1]
+        guard pipe(&ends) == 0 else { throw .system(errno) }
+        // Programs that Foo starts in another way must not keep them open.
+        for end in ends {
+            _ = fcntl(end, F_SETFD, FD_CLOEXEC)
+        }
+        return (
+            FileHandle(fileDescriptor: ends[0], closeOnDealloc: true),
+            FileHandle(fileDescriptor: ends[1], closeOnDealloc: true),
+        )
+    }
+
+    private static func spawn(
+        _ command: Command, pipes: (input: FileHandle, output: FileHandle)?,
+    ) throws(Failure) -> pid_t {
         func check(_ code: Int32) throws(Failure) {
             guard code == 0 else { throw .system(code) }
         }
@@ -159,16 +211,26 @@ final nonisolated class SidecarProcess: Sendable {
         try check(posix_spawn_file_actions_init(&actions))
         defer { posix_spawn_file_actions_destroy(&actions) }
         let output = command.output.path(percentEncoded: false)
-        try check(posix_spawn_file_actions_addopen(&actions, 0, "/dev/null", O_RDONLY, 0))
-        try check(posix_spawn_file_actions_addopen(&actions, 1, output, O_WRONLY | O_APPEND | O_CREAT, 0o600))
-        try check(posix_spawn_file_actions_adddup2(&actions, 1, 2))
+        let log = O_WRONLY | O_APPEND | O_CREAT
+        if let pipes {
+            try check(posix_spawn_file_actions_adddup2(&actions, pipes.input.fileDescriptor, 0))
+            try check(posix_spawn_file_actions_adddup2(&actions, pipes.output.fileDescriptor, 1))
+            try check(posix_spawn_file_actions_addopen(&actions, 2, output, log, 0o600))
+        } else {
+            try check(posix_spawn_file_actions_addopen(&actions, 0, "/dev/null", O_RDONLY, 0))
+            try check(posix_spawn_file_actions_addopen(&actions, 1, output, log, 0o600))
+            try check(posix_spawn_file_actions_adddup2(&actions, 1, 2))
+        }
         try check(posix_spawn_file_actions_addchdir(&actions, command.folder.path(percentEncoded: false)))
 
         var arguments = ([command.executable] + command.arguments).map { strdup($0) } + [nil]
         var environment = command.environment.map { strdup("\($0)=\($1)") } + [nil]
         defer { (arguments + environment).forEach { free($0) } }
         var pid: pid_t = 0
-        try check(posix_spawn(&pid, command.executable, &actions, &attributes, &arguments, &environment))
+        let status = withExtendedLifetime(pipes) {
+            posix_spawn(&pid, command.executable, &actions, &attributes, &arguments, &environment)
+        }
+        try check(status)
         return pid
     }
 }

@@ -17,16 +17,18 @@ public final class AccessControl {
         case invalid
     }
 
-    public static let shared = AccessControl(storage: KeychainAccessStorage())
+    public static let shared = AccessControl(storage: KeychainItem(
+        service: "\(AppIdentity.current.bundleID).access", account: "command-line", label: "Foo Command Line Access",
+    ))
 
     public private(set) var policy = AccessPolicy()
     /// Why the policy cannot be read. Until then, nobody may do anything.
     public private(set) var problem: String?
 
-    @ObservationIgnored private let storage: any AccessStorage
+    @ObservationIgnored private let storage: any SecretStorage
     @ObservationIgnored private let logger = Logger(category: "access")
 
-    public init(storage: any AccessStorage) {
+    public init(storage: any SecretStorage) {
         self.storage = storage
         load()
     }
