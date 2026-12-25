@@ -95,8 +95,8 @@ struct UI: AsyncParsableCommand {
         static let configuration = CommandConfiguration(
             abstract: text("Ask for a confirmation.", "请用户确认。"),
             discussion: text(
-                "With several buttons, the title of the chosen one is printed.",
-                "有多个按钮时，输出所选按钮的标题。",
+                "Prints the title of the button that was pressed. Cancel prints nothing, and the exit status is 3.",
+                "输出所按按钮的标题。取消时没有输出，退出码为 3。",
             ),
         )
 
@@ -137,7 +137,7 @@ struct UI: AsyncParsableCommand {
             command.buttons = buttons
             command.cancelButton = cancelButton
             command.isDestructive = destructive
-            try await send(command) { buttons.count > 1 ? $0.button : nil }
+            try await send(command) { $0.button }
         }
     }
 

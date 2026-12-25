@@ -100,7 +100,7 @@ foo status                 # 显示当前 token 和可用的命令
 ```bash
 foo ui alert "备份已完成"
 foo ui confirm "部署到生产环境？" --button 部署 --destructive && ./deploy.sh
-foo ui confirm "保存更改？" --button 保存 --button 不保存      # 多个按钮时输出所选标题
+foo ui confirm "保存更改？" --button 保存 --button 不保存      # 输出所按按钮的标题
 name=$(foo ui input "分支名称" --placeholder feature/…)
 foo ui input "提交说明" --multiline
 foo ui input "密码" --secure
@@ -108,6 +108,7 @@ foo ui choose "选择环境" staging production --selected staging
 git branch --format='%(refname:short)' | foo ui choose "要删除的分支" --multiple
 ```
 
+- 回答写到标准输出，退出码为 0。取消时没有输出，退出码为 3；超时为 1。
 - 列表可用文字、拼音或首字母筛选。多行输入和多选按 ⌘↩ 完成，Esc 取消。
 - 一次只显示一个，其余依次等待。`--timeout <秒>` 限定总的等待时间。
 - 调用它的程序退出后，面板随之关闭。
@@ -198,7 +199,7 @@ make format
 make install  # 构建 Release 版并复制到 /Applications
 ```
 
-开发版（Foo Dev，`dev.semicoder.foo.debug`）与正式版的权限、设置和命令行互不影响，因此需要单独授权。开发版不检查更新。`make e2e` 要求开发版正在运行、已有录屏权限并已启用命令行，且 `FOO_TOKEN` 中有一个允许全部命令的开发版 token。
+开发版（Foo Dev，`dev.semicoder.foo.debug`）与正式版的权限、设置和命令行互不影响，因此需要单独授权。开发版不检查更新。`make e2e` 要求开发版正在运行、已有录屏权限并已启用命令行，且 `FOO_TOKEN` 中有一个允许全部命令的开发版 token。终端有辅助功能权限时，还会测试面板上的按钮。
 
 ```
 App/                    应用外壳：菜单栏、面板、设置、引导、快捷指令

@@ -3,6 +3,7 @@
 # Usage: scripts/e2e.sh [path/to/Foo.app]
 #
 # Needs the Screen Recording permission, "cli.enabled" and a token in FOO_TOKEN that allows everything.
+# With the Accessibility permission, it presses the buttons of questions as well.
 # Only a test window of its own is captured.
 
 set -u
@@ -57,10 +58,12 @@ inspect() {
 print "Preparing"
 swiftc -o $dir/target $root/scripts/e2e/target.swift & compiling=$!
 swiftc -o $dir/panels $root/scripts/e2e/panels.swift & compiling_panels=$!
+swiftc -o $dir/press $root/scripts/e2e/press.swift & compiling_press=$!
 swiftc -o $dir/front $root/scripts/e2e/front.swift & compiling_front=$!
 swiftc -o $dir/media $root/scripts/e2e/media.swift || exit 1
 wait $compiling || exit 1
 wait $compiling_panels || exit 1
+wait $compiling_press || exit 1
 wait $compiling_front || exit 1
 state=$($foo status --json)
 case $? in
@@ -188,6 +191,22 @@ sleep 0.5
 is "the next one follows" "$(panels 1)" 1
 kill $third
 is "closes when the caller is gone" "$(panels 0)" 0
+# Asks for a confirmation, presses a button and prints the answer with the exit status.
+confirm() {
+    local button=$1 asking code; shift
+    $foo ui confirm "e2e" --cancel-button e2e-no --timeout 10 "$@" >$dir/answer 2>/dev/null & asking=$!
+    $dir/press $app_pid $button
+    wait $asking; code=$?
+    print "$(<$dir/answer) $code"
+}
+$dir/press
+if (( $? != 2 )); then
+    is "prints the only button" "$(confirm e2e-yes --button e2e-yes)" "e2e-yes 0"
+    is "prints one of several buttons" "$(confirm e2e-b --button e2e-a --button e2e-b)" "e2e-b 0"
+    is "prints nothing when cancelled" "$(confirm e2e-no)" " 3"
+else
+    print "  skipped the buttons: allow the terminal in System Settings › Privacy & Security › Accessibility"
+fi
 
 print "Screenshots"
 open_window 60 120 500 400 30
