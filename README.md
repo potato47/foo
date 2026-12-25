@@ -1,6 +1,6 @@
 # Foo
 
-常驻 macOS 菜单栏的个人工具箱。目前包含截图、录屏和应用搜索，所有功能都能从命令行调用，其他程序还能通过它向你提问；还可以用任何语言编写[插件](#插件)。
+常驻 macOS 菜单栏的个人工具箱。目前包含截图、录屏和应用搜索，所有功能都能从命令行调用，其他程序还能通过它向你提问，或使用你的 [AI 账户](#ai-模型)；还可以用任何语言编写[插件](#插件)。
 
 需要 macOS 27 和 Apple 芯片。界面支持简体中文与英文，外观可跟随系统或固定为浅色、深色。
 
@@ -78,6 +78,7 @@ foo config set appearance.mode dark
 - **不带 token 的调用**：默认只允许 `ui`。平时在终端中手动使用 `foo`，可以在这里多开放几个命令；全部关闭后，每次调用都需要 token。
 - **token**：为某个脚本或 AI 代理单独选择允许的命令，随时可以修改、撤销，或重新查看 token。
 - **插件**：每个插件单独授权，新启用的插件不会自动授予已有的 token。安装和重新启动插件是另一项权限。
+- **AI 模型**：允许后，调用方可以用你的账户发送请求，可能产生费用。
 
 ```bash
 export FOO_TOKEN=foo_…     # 只写在需要它的程序的环境变量中
@@ -89,7 +90,7 @@ foo status                 # 显示当前 token 和可用的命令
 - `foo search --open` 能运行 Foo 的任何指令，包括截图和录屏，因此与普通搜索分开授权。
 - 新版本增加的命令不会自动授予已有的 token。
 
-“查看调用记录”列出每次调用的时间、程序、token、命令和结果，包括被拒绝的。记录只保存在本机的 `~/Library/Application Support/dev.semicoder.foo/Audit/`，每天一个 JSON Lines 文件，保留 30 天；其中不含提问的内容与回答、搜索词、识别出的文字、设置的值，以及调用插件的参数和结果。
+“查看调用记录”列出每次调用的时间、程序、token、命令和结果，包括被拒绝的。记录只保存在本机的 `~/Library/Application Support/dev.semicoder.foo/Audit/`，每天一个 JSON Lines 文件，保留 30 天；其中不含提问的内容与回答、搜索词、识别出的文字、设置的值、与 AI 模型的对话，以及调用插件的参数和结果。
 
 这套权限用来约束脚本和 AI 代理，**不能阻止恶意软件**：以你的身份运行的程序可以读到其他程序的环境变量，也就能拿到 token。授权信息和 token 保存在钥匙串中，其他程序无法读取；若被改动，Foo 会拒绝所有调用，直到你在设置中重置。“快捷指令”中的 Foo 操作不受这里限制。
 
@@ -115,13 +116,57 @@ git branch --format='%(refname:short)' | foo ui choose "要删除的分支" --mu
 - 面板出现后会忽略按键，直到键盘停顿半秒，避免把正在输入的内容当作回答。
 - 面板上的“来自 …”由调用方的进程名得出，只供辨认，不能证明来源。
 
+## AI 模型
+
+在“设置 › AI”中启用并添加账户后，脚本、AI 代理和插件就能通过 `foo ai` 使用同一组账户，不必各自管理 API key。调用方需要“使用 AI 模型”[权限](#权限)，请求可能产生费用。
+
+```bash
+foo ai ask "用一句话解释 QUIC"
+git diff | foo ai ask "写一条提交日志" --file -
+foo ai ask "图中有什么？" --file photo.png --model anthropic/claude-opus-5-6
+foo ai ask - --system "只回答是或否" --reasoning high < question.txt
+foo ai models                                # 可以使用的模型，* 为默认模型
+```
+
+- **账户**：支持 Anthropic、OpenAI、Google、DeepSeek、OpenRouter、Kimi、智谱等服务商的 API key，以及 Ollama、LM Studio、vLLM 等提供 OpenAI 兼容接口的服务器。API key 和服务器地址保存在钥匙串中，只能在设置窗口中修改；不会读取环境变量中的 API key。
+- **默认模型**：在设置中选择，或用 `foo config set ai.model <服务商>/<模型>`。
+- `ask` 边生成边输出，`--json` 在结束后输出完整的消息，包括用量和费用。`--file` 可以重复使用，图片支持 PNG、JPEG、GIF 和 WebP，其他文件按 UTF-8 文本发送。全部内容不能超过约 12 MB。
+- 按 Ctrl-C 或调用方退出时，请求随之中止。`--timeout <秒>` 限定总的时间。
+
+启用时会从 GitHub 下载约 68 MB 的 [Bun](https://bun.sh)，用来运行 [pi-ai](https://docs.earendil.com/pi/latest/ai)。它与你自己安装的 Bun 无关，只在有请求时运行，空闲 5 分钟后退出。请求会使用“系统设置”中的 HTTP 和 HTTPS 代理，不支持 SOCKS 代理和自动代理配置。
+
+### 对话与工具
+
+`foo ai stream` 从标准输入读取完整的对话，每行输出一个 JSON 事件，适合聊天和工具调用：
+
+```bash
+foo ai stream <<'JSON'
+{
+  "context": {
+    "systemPrompt": "你是天气助手",
+    "messages": [{ "role": "user", "content": "北京冷吗？" }],
+    "tools": [{
+      "name": "weather", "description": "查询天气",
+      "parameters": { "type": "object", "properties": { "city": { "type": "string" } }, "required": ["city"] }
+    }]
+  },
+  "options": { "reasoning": "low" }
+}
+JSON
+```
+
+- `model`、`systemPrompt`、`tools` 和 `options` 可以省略。`options` 可用 `reasoning`、`maxTokens`、`temperature`、`sessionId`、`toolChoice` 和 `cacheRetention`。
+- 文字在 `text_delta` 事件的 `delta` 中。最后一个事件是 `done`，`message` 为完整的消息；出错时是 `error`，退出码为 1。
+- `done` 的 `reason` 为 `toolUse` 时，由调用方执行工具，再把这条消息和每个调用的 `{"role": "toolResult", "toolCallId": "…", "toolName": "…", "content": "…"}` 加入 `messages`，重新发送。
+- 事件和消息的格式与 pi-ai 相同，只是事件不含 `partial`，`toolcall_start` 另有 `id` 和 `name`。
+
 ## 插件
 
 插件是一个后台服务，可以用任何语言编写。它可以提供一个页面，由 Foo 在窗口中打开；也可以提供接口，供脚本和 AI 代理用 `foo plugin` 调用。
 
 用 `foo plugin install <文件夹>` 添加，或在“设置 › 插件”中点按“在访达中显示”，把插件的文件夹（或指向它的符号链接）放进去，再打开开关。启用后，插件随 Foo 启动和退出，意外退出时自动重启；页面可以从菜单栏面板、右键菜单、搜索或自定的快捷键打开。窗口右上角的按钮可以重新载入页面、切换浅色和深色、让窗口保持在其他应用前面，后两项会按插件记住。插件的窗口可以像其他应用的窗口一样截图和录屏，Foo 自己的其他窗口不会出现在其中。
 
-插件以你的身份运行，请只启用你信任的。启用只能在设置窗口中操作，没有对应的命令；插件的 `command` 或所在文件夹改变后，需要重新启用。它不会获得 Foo 的录屏、麦克风等系统权限，需要时由它自己向系统申请。
+插件以你的身份运行，请只启用你信任的。启用只能在设置窗口中操作，没有对应的命令；插件的 `command`、`permissions` 或所在文件夹改变后，需要重新启用。它不会获得 Foo 的录屏、麦克风等系统权限，需要时由它自己向系统申请。
 
 ### 调用插件
 
@@ -146,7 +191,7 @@ foo plugin restart counter    # 重新读取 plugin.json 并重新启动
 foo plugin log counter        # 插件写到标准输出和标准错误的内容
 ```
 
-完整的例子见 [examples/plugins/counter](examples/plugins/counter)，需要 Node。文件夹中要有 `plugin.json`：
+完整的例子见 [counter](examples/plugins/counter) 和使用 AI 模型的 [ask](examples/plugins/ask)，需要 Node。文件夹中要有 `plugin.json`：
 
 ```json
 {
@@ -172,6 +217,7 @@ foo plugin log counter        # 插件写到标准输出和标准错误的内容
 - `id`、`name`、`command` 必填。`id` 只能包含小写字母、数字、点和连字符。
 - `symbol` 是 SF Symbols 的名称。
 - `command` 在插件的文件夹中运行，不经过 shell；程序按终端中的 `PATH` 查找，`./` 开头时从文件夹中查找。
+- `permissions` 列出插件可以通过 `foo` 使用的功能，目前只有 `ai`，见下文“使用 AI 模型”。
 - `arguments` 列出接口的参数，显示在 `foo plugin list` 中。`name` 和 `type` 必填，`type` 为 `string`、`integer`、`number`、`boolean`、`array`、`object` 或 `any`（可以是多种类型）；`required`、`description`、`values`（允许的值）和 `default` 可以省略。
 
 服务启动后要在 30 秒内监听 `127.0.0.1` 上由 `PORT` 指定的端口，收到 `SIGTERM` 后在 5 秒内退出。Foo 只传入少量环境变量，其中包括：
@@ -181,19 +227,21 @@ foo plugin log counter        # 插件写到标准输出和标准错误的内容
 | `PORT` | 要监听的端口，通常每次相同 |
 | `FOO_PLUGIN_SECRET` | 每次启动时随机生成的密钥 |
 | `FOO_PLUGIN_DATA` | 保存数据的文件夹，更新插件时不受影响 |
+| `FOO_CLI`、`FOO_TOKEN` | `foo` 的路径和它使用的 token，只在声明了 `permissions` 时提供 |
 
 - **检查密钥**：本机的任何程序和网页都能向这个端口发送请求。Foo 的请求都带有 Cookie `foo_secret=<密钥>`，服务应拒绝没有它的请求。
 - **接口**：收到 `POST` 请求，正文是调用方传入的 JSON。Foo 不会按 `arguments` 检查它，由服务自己检查。返回 2xx 和文本表示成功，4xx 表示参数有误，其他表示出错，此时正文作为错误信息显示。要返回文件时，请写入文件并返回路径。
 - **页面**：地址是 `http://localhost:<端口>`，Cookie 不会发往 `127.0.0.1`。窗口不可见时，页面几乎停止运行，请把状态保存在服务中。用户可以在窗口右上角切换浅色和深色，页面用 `color-scheme: light dark` 和 `prefers-color-scheme` 即可跟随。指向其他网站的链接在默认浏览器中打开。页面不能使用麦克风和摄像头，也不能下载文件。在页面上点按右键可以打开网页检查器。
+- **使用 AI 模型**：在 `plugin.json` 中写上 `"permissions": ["ai"]`，用户启用插件时会看到说明，不必另外授权。然后运行 `$FOO_CLI ai ask` 或 `$FOO_CLI ai stream`，它会自己读取 `FOO_TOKEN`。token 每次启动都不同，插件停止后失效。需要“设置 › 命令行”处于打开状态。
 - **调试**：标准输出和标准错误写入日志。查看日志和修改后的重新启动，也可以在“设置 › 插件”中操作。
 
 ## 开发
 
-需要 Xcode 27、[XcodeGen](https://github.com/yonaskolb/XcodeGen) 和 [SwiftFormat](https://github.com/nicklockwood/SwiftFormat)。
+需要 Xcode 27、[XcodeGen](https://github.com/yonaskolb/XcodeGen)、[SwiftFormat](https://github.com/nicklockwood/SwiftFormat) 和 [Bun](https://bun.sh)。
 
 ```bash
 make run      # 构建并打开开发版
-make test     # 检查翻译并运行单元测试
+make test     # 检查翻译和辅助程序，并运行单元测试
 make e2e      # 通过命令行驱动开发版，检查生成的文件
 make format
 make install  # 构建 Release 版并复制到 /Applications
@@ -218,7 +266,9 @@ Packages/FooKit/
   Launcher              应用与指令搜索
   RemoteUI              foo ui：供其他程序调用的界面
   Plugins               插件：后台服务、页面窗口、foo plugin
+  AITool                AI 模型：账户、Bun 的下载、foo ai
   Updates               应用更新（Sparkle）
+sidecar/                AI 模型的辅助程序（TypeScript，pi-ai），由 AITool 启动
 examples/plugins/       插件示例
 ```
 
@@ -236,6 +286,11 @@ examples/plugins/       插件示例
 每个命令行请求都要用 `scope` 声明所需的权限；新的权限加在 [CommandScope](Packages/FooKit/Sources/FooProtocol/CommandScope.swift) 中。`auditDetail` 会写入调用记录，不要包含用户的内容。
 
 界面文字以英文为键，用 `tr("…")` 书写；`scripts/strings.py` 检查是否缺少中文翻译。
+
+### 更新 Bun 和 pi-ai
+
+- **pi-ai**：修改 [sidecar/package.json](sidecar/package.json) 中的版本，在 `sidecar` 中运行 `bun install`，再运行 `make test`。
+- **Bun**：修改 [sidecar/runtime.json](sidecar/runtime.json) 中的 `version`、`url`、`sha256` 和 `size`，SHA-256 见 Bun 发布页的 `SHASUMS256.txt`。用户更新 Foo 后，下次使用时会重新下载。
 
 ### 提交日志
 
@@ -271,6 +326,7 @@ Refs #1
 | `launcher` | Launcher |
 | `remote-ui` | RemoteUI，即 `foo ui` |
 | `plugins` | Plugins 和插件示例 |
+| `ai` | AITool 和 sidecar，即 `foo ai` |
 | `updates` | Updates |
 
 ### 发布新版本
