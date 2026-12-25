@@ -1,26 +1,56 @@
 // An example of a plugin that uses the AI models of Foo. It needs Bun, but no other dependencies.
 
-// "permissions" in plugin.json adds FOO_CLI, the path of `foo`, and FOO_TOKEN, which `foo` reads itself.
-const { PORT, FOO_PLUGIN_SECRET: secret, FOO_CLI: foo } = process.env;
-if (!PORT || !secret || !foo) {
+// "permissions" in plugin.json adds FOO_URL and FOO_TOKEN.
+const { PORT, FOO_PLUGIN_SECRET: secret, FOO_URL, FOO_TOKEN } = process.env;
+if (!PORT || !secret || !FOO_URL || !FOO_TOKEN) {
   console.error("Start this from Foo.");
   process.exit(1);
 }
 
-/** Runs `foo ai ask`. The question goes to standard input, because every program can see the arguments. */
-const ask = (question: string, signal: AbortSignal) =>
-  Bun.spawn([foo, "ai", "ask", "-"], {
-    stdin: new Blob([question]),
-    stdout: "pipe",
-    stderr: "pipe",
-    // Ends the request to the model when the caller leaves.
+/** Without a model, Foo uses the one that the user has chosen. */
+interface Question {
+  question: string;
+  model?: string;
+}
+
+/** `foo plugin guide` describes all addresses. Aborting the request also ends the one to the model. */
+async function foo(path: string, { question, model }: Question, signal: AbortSignal) {
+  const response = await fetch(FOO_URL + path, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${FOO_TOKEN}` },
+    body: JSON.stringify({ model, context: { messages: [{ role: "user", content: question }] } }),
     signal,
   });
+  if (response.ok) return response;
+  const { error } = (await response.json()) as { error: { message: string } };
+  throw new Error(error.message);
+}
+
+async function complete(question: Question, signal: AbortSignal) {
+  const { content } = (await (await foo("/ai/complete", question, signal)).json()) as {
+    content: { type: string; text?: string }[];
+  };
+  return content.map((part) => (part.type === "text" ? part.text : "")).join("");
+}
 
 /** The page shows the text while it arrives, and then what went wrong. */
-async function* answer(child: ReturnType<typeof ask>) {
-  yield* child.stdout;
-  if ((await child.exited) !== 0) yield await child.stderr.bytes();
+async function* stream(question: Question, signal: AbortSignal) {
+  try {
+    const response = await foo("/ai/stream", question, signal);
+    let rest = "";
+    for await (const part of response.body!.pipeThrough(new TextDecoderStream())) {
+      const lines = (rest + part).split("\n");
+      rest = lines.pop()!;
+      for (const line of lines) {
+        const event = JSON.parse(line) as { type?: string; delta?: string; error?: { message?: string } };
+        if (event.type === "text_delta") yield event.delta!;
+        // Foo ends with this line when the request has failed.
+        if (!event.type && event.error) throw new Error(event.error.message);
+      }
+    }
+  } catch (error) {
+    yield `\n${(error as Error).message}`;
+  }
 }
 
 const server = Bun.serve({
@@ -38,17 +68,21 @@ const server = Bun.serve({
       return new Response("Not found", { status: 404 });
     }
 
-    const body = (await request.json().catch(() => null)) as { question?: unknown } | null;
-    const question = body?.question;
+    const { question, model } = ((await request.json().catch(() => null)) ?? {}) as Record<string, unknown>;
     if (typeof question !== "string" || !question.trim()) {
       return new Response("question must be a string", { status: 400 });
     }
-    const child = ask(question, request.signal);
+    if (model !== undefined && typeof model !== "string") return new Response("model must be a string", { status: 400 });
     if (pathname === "/api/stream") {
-      return new Response(answer(child), { headers: { "Content-Type": "text/plain; charset=utf-8" } });
+      return new Response(stream({ question, model }, request.signal), {
+        headers: { "Content-Type": "text/plain; charset=utf-8" },
+      });
     }
-    const [text, problem, status] = await Promise.all([child.stdout.text(), child.stderr.text(), child.exited]);
-    return status === 0 ? Response.json({ answer: text.trimEnd() }) : new Response(problem, { status: 500 });
+    try {
+      return Response.json({ answer: await complete({ question, model }, request.signal) });
+    } catch (error) {
+      return new Response((error as Error).message, { status: 500 });
+    }
   },
 });
 

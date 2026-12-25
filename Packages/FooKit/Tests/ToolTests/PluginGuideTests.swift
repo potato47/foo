@@ -1,7 +1,13 @@
+@testable import AITool
+import CaptureUI
 @testable import FooCLIKit
+@testable import FooCore
 import FooProtocol
 import Foundation
 @testable import Plugins
+import RecordingTool
+import RemoteUI
+import ScreenshotTool
 import Testing
 
 struct PluginGuideTests {
@@ -18,8 +24,45 @@ struct PluginGuideTests {
         #expect(PluginGuide.server.contains(PluginEndpoint.cookieName))
         // The guide says which host gets the cookie.
         #expect(PluginEndpoint(port: 1, secret: "").url("/")?.host() == "localhost")
-        for part in [PluginGuide.manifest, PluginGuide.server, PluginGuide.test] {
+        for part in [PluginGuide.manifest, PluginGuide.server, PluginGuide.test, PluginGuide.api] {
             #expect(PluginGuide.text.contains(part))
+        }
+    }
+
+    /// The types are checked together with the sidecar.
+    @Test func `describes every address`() throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "foo-guide-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let settings = try SettingsStore(defaults: #require(UserDefaults(suiteName: folder.lastPathComponent)))
+        let router = RemoteRouter(access: .init(storage: MemoryStorage()), audit: .init(folder: folder))
+        let plugins = PluginStore(support: folder, approvals: MemoryStorage(), api: PluginAPI(router: router)) { "" }
+        let ai = AIModule(
+            settings: settings,
+            runtime: .init(release: .init(version: "", url: folder, sha256: "", size: 0, team: nil), folder: folder),
+            service: AIService(
+                accounts: .init(storage: MemoryStorage()),
+                program: .init(executable: { "" }, arguments: [], log: folder), version: "",
+            ),
+        )
+        let modules: [any FooModule] = [
+            ScreenshotModule(), RecordingModule(), LibraryModule { _ in }, PluginsModule(store: plugins), ai,
+            RemoteUIModule(isBlocked: { false }, willShow: {}),
+        ]
+        for module in modules {
+            module.register(with: router, settings: settings)
+        }
+        // These are part of the app and not of a package.
+        let app = [
+            StatusCommand.name, OpenSettingsCommand.name, ShowPanelCommand.name, ConfigGetCommand.name,
+            ConfigSetCommand.name,
+        ]
+        let described = PluginGuide.api.matches(of: /(?m)^ *"\/([a-z\/]+)": \[/)
+            .map { String($0.output.1).replacing("/", with: ".") }
+        #expect(Set(described) == router.names.union(app))
+        #expect(described.count == Set(described).count)
+        for module in APIModule.allCases {
+            #expect(PluginGuide.api.contains("// \"\(module.rawValue)\""))
+            #expect(PluginGuide.text.contains("| `\(module.rawValue)` |"))
         }
     }
 }

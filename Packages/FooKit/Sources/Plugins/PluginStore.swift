@@ -21,27 +21,10 @@ struct InstalledPlugin: Identifiable {
 final class PluginStore {
     /// What Foo remembers about a plugin.
     private struct Record: Codable {
-        /// Set while the plugin is turned on.
-        var approval: Approval?
         /// Kept, because the page loses its data when the address changes.
         var port: UInt16?
         /// Set while the program runs, in case Foo crashes.
         var process: ProcessIdentity?
-    }
-
-    /// What the user has agreed to run. Anything else needs a new question, also
-    /// when it uses the same id.
-    private struct Approval: Codable, Equatable {
-        let command: [String]
-        let folder: String
-        /// Nil when there are none.
-        let permissions: [String]?
-
-        init(_ manifest: PluginManifest, _ folder: URL) {
-            command = manifest.command
-            permissions = manifest.permissions.isEmpty ? nil : manifest.permissions.map(\.rawValue).sorted()
-            self.folder = PluginStore.realPath(folder)
-        }
     }
 
     let folder: URL
@@ -58,6 +41,8 @@ final class PluginStore {
 
     @ObservationIgnored private let support: URL
     @ObservationIgnored private let timing: PluginService.Timing
+    @ObservationIgnored private let approvals: PluginApprovals
+    @ObservationIgnored private let api: PluginAPI
     @ObservationIgnored private let findPath: () async -> String
     @ObservationIgnored private var path: Task<String, Never>?
     @ObservationIgnored private var records: [String: Record] = [:]
@@ -69,10 +54,13 @@ final class PluginStore {
 
     init(
         support: URL = AppIdentity.current.supportDirectory, timing: PluginService.Timing = .init(),
+        approvals: any SecretStorage, api: PluginAPI,
         path: @escaping () async -> String = { await PluginEnvironment.shellPath() },
     ) {
         self.support = support
         self.timing = timing
+        self.approvals = PluginApprovals(storage: approvals)
+        self.api = api
         self.findPath = path
         folder = support.appending(path: "Plugins", directoryHint: .isDirectory)
         if let data = try? Data(contentsOf: file) {
@@ -101,6 +89,7 @@ final class PluginStore {
     /// Reads the folder again. Services whose files have changed start again.
     func reload() {
         installed = scan()
+        approvals.load()
         let known = installed.compactMap { plugin in plugin.manifest.map { ($0, plugin.folder) } }
         let ids = Set(known.map(\.0.id))
         for id in services.keys where !ids.contains(id) {
@@ -109,14 +98,18 @@ final class PluginStore {
         // A plugin that comes back later is off. A manifest that cannot be read is
         // only being edited.
         if !installed.contains(where: { $0.manifest == nil }) {
-            for id in records.keys where !ids.contains(id) && records[id]?.approval != nil {
-                change(id) { $0.approval = nil }
+            for id in approvals.ids where !ids.contains(id) {
+                do {
+                    try approvals.set(nil, for: id)
+                } catch {
+                    logger.error("Cannot save the approvals: \(error.localizedDescription, privacy: .public)")
+                }
             }
         }
         changed = []
         for (manifest, folder) in known {
-            guard let approval = records[manifest.id]?.approval else { continue }
-            guard approval == Approval(manifest, folder) else {
+            guard let approval = approvals[manifest.id] else { continue }
+            guard approval == .init(manifest, folder: Self.realPath(folder)) else {
                 changed.insert(manifest.id)
                 remove(manifest.id)
                 continue
@@ -131,9 +124,10 @@ final class PluginStore {
         didChange()
     }
 
-    func setEnabled(_ isEnabled: Bool, _ plugin: InstalledPlugin) {
+    func setEnabled(_ isEnabled: Bool, _ plugin: InstalledPlugin) throws {
         guard let manifest = plugin.manifest, isEnabled != (services[manifest.id] != nil) else { return }
-        change(manifest.id) { $0.approval = isEnabled ? Approval(manifest, plugin.folder) : nil }
+        let approval = PluginApprovals.Approval(manifest, folder: Self.realPath(plugin.folder))
+        try approvals.set(isEnabled ? approval : nil, for: manifest.id)
         changed.remove(manifest.id)
         if isEnabled { add(manifest, plugin.folder) } else { remove(manifest.id) }
         didChange()
@@ -182,6 +176,11 @@ final class PluginStore {
             log: support.appending(path: "PluginLogs").appending(path: "\(id).log"),
             path: { [unowned self] in await shellPath() },
             choosePort: { [unowned self] in await choosePort(for: id) },
+            grant: { [api] in
+                guard !manifest.permissions.isEmpty else { return nil }
+                return try await api.grant(manifest.permissions, toPlugin: id, name: manifest.name)
+            },
+            withdraw: { [api] in api.withdraw($0.token) },
             didLaunch: { [unowned self] process in change(id) { $0.process = process } },
         ), timing: timing)
         services[id] = service

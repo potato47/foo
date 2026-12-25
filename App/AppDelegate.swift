@@ -48,7 +48,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             return actions
         }
-        plugins = PluginsModule()
+        plugins = PluginsModule(api: PluginAPI(router: router))
         let remoteUI = RemoteUIModule(
             isBlocked: { SelectionOverlay.isActive },
             willShow: { [unowned self] in statusItem.close() },

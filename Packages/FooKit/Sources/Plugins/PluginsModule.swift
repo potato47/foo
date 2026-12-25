@@ -13,8 +13,11 @@ public final class PluginsModule: FooModule {
     private let store: PluginStore
     private let show: @MainActor (PluginManifest, PluginStore) -> Void
 
-    public convenience init() {
-        self.init(store: PluginStore())
+    public convenience init(api: PluginAPI) {
+        let approvals = KeychainItem(
+            service: "\(AppIdentity.current.bundleID).plugins", account: "approvals", label: "Foo Plugins",
+        )
+        self.init(store: PluginStore(approvals: approvals, api: api))
     }
 
     init(store: PluginStore, show: @escaping @MainActor (PluginManifest, PluginStore) -> Void = PluginWindow.show) {

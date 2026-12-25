@@ -1,5 +1,7 @@
 import AppKit
 import FooCore
+import FooProtocol
+import FooUI
 import SwiftUI
 
 struct PluginsSettings: View {
@@ -8,10 +10,6 @@ struct PluginsSettings: View {
     /// The plugin that the user is about to turn on. Kept until the next one,
     /// because the question shows its name while it fades out.
     @State private var candidate: InstalledPlugin?
-
-    private static var aiNote: String {
-        tr("It can also send requests to AI models with your accounts, which may cost money.")
-    }
 
     var body: some View {
         Form {
@@ -43,15 +41,22 @@ struct PluginsSettings: View {
         .confirmationDialog(
             tr("Turn on “\(candidate?.manifest?.name ?? "")”?"), isPresented: $isConfirming, presenting: candidate,
         ) { plugin in
-            Button(tr("Turn On")) { store.setEnabled(true, plugin) }
+            Button(tr("Turn On")) { store.change(plugin, isEnabled: true) }
             Button(tr("Cancel"), role: .cancel) {}
         } message: { plugin in
             let question = tr(
                 "Foo will run “\(plugin.manifest?.command.joined(separator: " ") ?? "")” in the background, as you. Turn on only plugins that you trust.",
             )
-            let usesAI = plugin.manifest?.permissions.contains(.ai) == true
-            Text(verbatim: usesAI ? "\(question)\n\n\(Self.aiNote)" : question)
+            let effects = (plugin.manifest?.permissions ?? []).sorted().map { "• \($0.permissionEffect)" }
+            Text(verbatim: ([question] + (effects.isEmpty ? [] : [effects.joined(separator: "\n")]))
+                .joined(separator: "\n\n"))
         }
+    }
+}
+
+private extension PluginStore {
+    func change(_ plugin: InstalledPlugin, isEnabled: Bool) {
+        do { try setEnabled(isEnabled, plugin) } catch { Toast.showError(error.localizedDescription) }
     }
 }
 
@@ -88,7 +93,11 @@ private struct PluginRow: View {
                     }
                 }
                 status.font(.callout)
-                if plugin.manifest?.permissions.contains(.ai) == true { aiStatus.font(.callout) }
+                if let permissions = plugin.manifest?.permissions, !permissions.isEmpty {
+                    let titles = permissions.sorted().map(\.permissionTitle)
+                        .formatted(.list(type: .and, width: .narrow).locale(Localization.shared.locale))
+                    Text(tr("Permissions: \(titles)")).font(.callout).foregroundStyle(.secondary)
+                }
             }
             .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 8)
@@ -108,16 +117,8 @@ private struct PluginRow: View {
 
     private var isEnabled: Binding<Bool> {
         Binding { service != nil } set: { isOn in
-            if isOn { turnOn() } else { store.setEnabled(false, plugin) }
+            if isOn { turnOn() } else { store.change(plugin, isEnabled: false) }
         }
-    }
-
-    /// `foo` cannot reach Foo while the command line is turned off.
-    private var aiStatus: some View {
-        SettingsStore.shared[.allowsCommandLine]
-            ? Text(tr("Uses AI models")).foregroundStyle(.secondary)
-            : Text(tr("Cannot use AI models, because Settings › Command Line is turned off"))
-            .foregroundStyle(.orange)
     }
 
     @ViewBuilder private var status: some View {

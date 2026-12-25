@@ -10,8 +10,11 @@
     {
       "name": "ask",
       "path": "/api/ask",
-      "description": "向默认的 AI 模型提问",
-      "arguments": [{ "name": "question", "type": "string", "required": true, "description": "问题" }]
+      "description": "向 AI 模型提问",
+      "arguments": [
+        { "name": "question", "type": "string", "required": true, "description": "问题" },
+        { "name": "model", "type": "string", "description": "模型，见 foo ai models。省略时使用 Foo 中的默认模型" }
+      ]
     }
   ]
 }

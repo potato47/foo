@@ -12,6 +12,17 @@
         }
       }
     },
+    "AI models" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI 模型"
+          }
+        }
+      }
+    },
     "Another plugin also has the id “%@”." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -30,17 +41,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "取消"
-          }
-        }
-      }
-    },
-    "Cannot use AI models, because Settings › Command Line is turned off" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "无法使用 AI 模型，因为“设置 › 命令行”已关闭"
           }
         }
       }
@@ -67,13 +67,68 @@
         }
       }
     },
-    "It can also send requests to AI models with your accounts, which may cost money." : {
+    "It can call, install and restart other plugins." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "它还可以使用你的账户向 AI 模型发送请求，可能产生费用。"
+            "value" : "可以调用、安装和重启其他插件。"
+          }
+        }
+      }
+    },
+    "It can read and change the settings of Foo." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "可以读取和修改 Foo 的设置。"
+          }
+        }
+      }
+    },
+    "It can record the screen and sound at any time, without asking you." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "可以随时录制屏幕和声音，不会再询问你。"
+          }
+        }
+      }
+    },
+    "It can send requests to AI models with your accounts, which may cost money." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "可以通过你的账户向 AI 模型发送请求，可能产生费用。"
+          }
+        }
+      }
+    },
+    "It can show messages and ask you questions." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "可以显示提醒，向你提问。"
+          }
+        }
+      }
+    },
+    "It can take screenshots at any time, without asking you." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "可以随时截取屏幕，不会再询问你。"
           }
         }
       }
@@ -155,6 +210,28 @@
         }
       }
     },
+    "Other plugins" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "其他插件"
+          }
+        }
+      }
+    },
+    "Permissions: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "权限：%@"
+          }
+        }
+      }
+    },
     "Plugins" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -173,6 +250,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "插件窗口不支持下载文件。"
+          }
+        }
+      }
+    },
+    "Questions" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "提问"
+          }
+        }
+      }
+    },
+    "Recordings" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "录屏"
           }
         }
       }
@@ -206,6 +305,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "运行中"
+          }
+        }
+      }
+    },
+    "Screenshots" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "截图"
+          }
+        }
+      }
+    },
+    "Settings of Foo" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Foo 的设置"
           }
         }
       }
@@ -536,17 +657,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "启用“%@”？"
-          }
-        }
-      }
-    },
-    "Uses AI models" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "使用 AI 模型"
           }
         }
       }

@@ -296,8 +296,18 @@ struct PluginStoreTests {
         support = try TemporaryFolder()
     }
 
+    private let approvals = MemoryStorage()
+    private let router = RemoteRouter(access: AccessControl(storage: MemoryStorage()), audit: .init(
+        folder: FileManager.default.temporaryDirectory.appending(path: "foo-tests-\(UUID().uuidString)"),
+    ))
+    private var api: PluginAPI {
+        PluginAPI(router: router)
+    }
+
     private func store(_ timing: PluginService.Timing? = nil) -> PluginStore {
-        PluginStore(support: support.url, timing: timing ?? self.timing) { "/usr/bin:/bin" }
+        PluginStore(support: support.url, timing: timing ?? self.timing, approvals: approvals, api: api) {
+            "/usr/bin:/bin"
+        }
     }
 
     private func write(_ folder: String, id: String? = nil, name: String = "Test", _ script: String) throws {
@@ -426,31 +436,78 @@ struct PluginStoreTests {
         await next.stop()
     }
 
-    @Test func `asks again when the permissions change`() async throws {
+    @Test func `gives access only to what the user has agreed to`() async throws {
         let folder = support.url.appending(path: "Plugins/a")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         func write(_ permissions: [String]?) throws {
-            var file: [String: Any] = ["id": "a", "name": "A", "command": ["sh", "-c", listen]]
+            var file: [String: Any] = [
+                "id": "a", "name": "A", "command": ["sh", "-c", "echo ${FOO_URL-none} ${FOO_TOKEN-none}; \(listen)"],
+            ]
             file["permissions"] = permissions
             try JSONSerialization.data(withJSONObject: file).write(to: folder.appending(path: "plugin.json"))
         }
+        func variables() -> [String] {
+            let lines = support.text("PluginLogs/a.log").split(separator: "\n").filter { !$0.hasPrefix("start") }
+            return lines.last?.split(separator: " ").map(String.init) ?? []
+        }
+        func status(_ path: String) async throws -> Int? {
+            let variables = variables()
+            var request = try URLRequest(url: #require(URL(string: variables[0] + path)))
+            request.httpMethod = "POST"
+            request.setValue("Bearer \(variables[1])", forHTTPHeaderField: "Authorization")
+            return try await (URLSession.shared.data(for: request).1 as? HTTPURLResponse)?.statusCode
+        }
+        router.handle(ShowPanelCommand.self) { _ in Acknowledgement() }
+        router.handle(HistoryCommand<ScreenshotAPI>.self) { _ in [] }
+
         let store = store()
         try write(nil)
         store.reload()
         let first = try enable("a", in: store)
         try await wait { isRunning(first) }
+        #expect(variables() == ["none", "none"])
 
         // The user has not agreed to this.
-        try write(["ai"])
+        try write(["app"])
         store.reload()
         #expect(store.services.isEmpty && store.changed == ["a"])
         let service = try enable("a", in: store)
         try await wait { isRunning(service) }
+        #expect(try await status("/app/panel") == 200)
+        #expect(try await status("/tool/screenshot/history") == 403)
         await store.stop()
+        await #expect(throws: URLError.self) { try await status("/app/panel") }
 
         try write(["capture"])
         store.reload()
-        #expect(store.installed.first?.problem?.contains("capture") == true)
+        #expect(store.installed.first?.problem?.contains("tool.screenshot") == true)
+    }
+
+    /// Any program can write there.
+    @Test func `the file does not turn A plugin on`() async throws {
+        try write("a", listen)
+        let first = store()
+        let service = try enable("a", in: first)
+        try await wait { isRunning(service) }
+        await first.stop()
+        #expect(!support.text("plugins.json").contains("sh"))
+        let second = store()
+        #expect(second.services.count == 1)
+        await second.stop()
+
+        let approval = try #require(approvals.data)
+        approvals.data = nil
+        try Data(#"{"a":{"approval":\#(String(decoding: approval, as: UTF8.self))}}"#.utf8)
+            .write(to: support.url.appending(path: "plugins.json"))
+        #expect(store().services.isEmpty)
+        // Nothing runs either while the approvals cannot be read, and they are not lost.
+        (approvals.data, approvals.failure) = (approval, .failed("locked"))
+        let locked = store()
+        #expect(locked.services.isEmpty && approvals.data == approval)
+        approvals.failure = nil
+        locked.reload()
+        #expect(locked.services.count == 1)
+        await locked.stop()
     }
 
     @Test func `follows changes in the folder`() async throws {
@@ -637,14 +694,15 @@ struct PluginsModuleTests {
             if id == "quiet" { file["page"] = [:] } else { file["interfaces"] = [["name": "add", "path": "/add"]] }
             try JSONSerialization.data(withJSONObject: file).write(to: folder.appending(path: "plugin.json"))
         }
-        store = PluginStore(support: support.url, timing: .init(poll: .milliseconds(10))) {
-            "/usr/bin:/bin"
-        }
         audit = AuditLog(folder: support.url.appending(path: "Audit"))
         router = RemoteRouter(access: access, audit: audit)
+        store = PluginStore(
+            support: support.url, timing: .init(poll: .milliseconds(10)), approvals: MemoryStorage(),
+            api: PluginAPI(router: router),
+        ) { "/usr/bin:/bin" }
         module = PluginsModule(store: store) { [opened] manifest, _ in opened.plugins.append(manifest.id) }
         module.register(with: router, settings: .shared)
-        store.installed.forEach { store.setEnabled(true, $0) }
+        try store.installed.forEach { try store.setEnabled(true, $0) }
     }
 
     private func fails(_ command: some RemoteCommand, _ code: RemoteError.Code) async {
@@ -729,7 +787,7 @@ struct PluginsModuleTests {
         let registry = CommandRegistry(modules: [module], settings: settings)
         module.commandsDidChange = { registry.commandsDidChange() }
         #expect(registry.command("plugin.quiet") != nil)
-        store.installed.forEach { store.setEnabled(false, $0) }
+        try store.installed.forEach { try store.setEnabled(false, $0) }
         #expect(registry.commands.isEmpty)
         await module.stop()
     }

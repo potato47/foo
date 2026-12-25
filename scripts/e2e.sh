@@ -162,6 +162,20 @@ else
     print "  skipped the example: install $example, and turn it on"
 fi
 
+# Through the API of Foo. Never with the default model of the user, which may cost money.
+if $foo plugin status | grep -q '^ask  *running' && [[ -n ${ask:-} ]]; then
+    is "plugin uses a model" \
+        "$($foo plugin call ask ask '{"question": "你好", "model": "e2e/test"}' | plutil -extract answer raw -)" \
+        "user: 你好 (0 images)"
+    has "plugin explains an error" "$($foo plugin call ask ask '{"question": "你好", "model": "e2e/none"}' 2>&1)" "e2e/none"
+    : > $dir/server.log
+    exits "plugin answers in time" 1 $foo plugin call ask ask '{"question": "slow", "model": "e2e/test"}' --timeout 1
+    sleep 1
+    is "ends the request of the plugin" "$(<$dir/server.log)" closed
+else
+    print "  skipped the API: install $root/examples/plugins/ask, turn it on, and see “AI models” above"
+fi
+
 print "Questions"
 app_pid=$(print -r -- $state | plutil -extract processID raw -)
 # Waits until this many questions are on screen and prints how many there are.

@@ -72,6 +72,10 @@ public final class RemoteRouter {
         }
     }
 
+    var names: Set<String> {
+        Set(handlers.keys)
+    }
+
     func handles(_ name: String) -> Bool {
         handlers[name] != nil
     }

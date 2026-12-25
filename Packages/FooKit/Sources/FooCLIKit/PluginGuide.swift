@@ -64,6 +64,185 @@ enum PluginGuide {
     process.on("SIGTERM", () => process.exit(0));
     """#
 
+    /// The names of the addresses come from the commands, which a test compares.
+    static let api = #"""
+    const { FOO_URL, FOO_TOKEN } = process.env;
+
+    async function request(path: string, body: unknown, signal?: AbortSignal) {
+      const response = await fetch(FOO_URL + path, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${FOO_TOKEN}` },
+        body: JSON.stringify(body),
+        signal,
+      });
+      if (response.ok) return response;
+      const { error } = (await response.json()) as Failure;
+      throw Object.assign(new Error(error.message), { code: error.code });
+    }
+
+    /** For example: `const { text } = await foo("/ui/input", { message: "Name" });` */
+    async function foo<Path extends keyof API>(path: Path, body: API[Path][0], signal?: AbortSignal) {
+      return (await (await request(path, body, signal)).json()) as API[Path][1];
+    }
+
+    /** The answer of a model while it is written. */
+    async function* stream(body: AIRequest, signal?: AbortSignal) {
+      const response = await request("/ai/stream", body, signal);
+      let rest = "";
+      for await (const part of response.body!.pipeThrough(new TextDecoderStream())) {
+        const lines = (rest + part).split("\n");
+        rest = lines.pop()!;
+        for (const line of lines) {
+          const event = JSON.parse(line) as AIEvent | Failure;
+          if ("error" in event && "code" in event.error) throw new Error(event.error.message);
+          yield event as AIEvent;
+        }
+      }
+    }
+
+    interface Failure {
+      error: {
+        /** Status 400, 401 or 403, 403, 409, 500 and 503. */
+        code: "invalidRequest" | "notAllowed" | "permissionDenied" | "cancelled" | "failed" | "unavailable";
+        message: string;
+      };
+    }
+
+    /** The body and the answer of each address. */
+    interface API {
+      // "tool.screenshot"
+      "/tool/screenshot/capture": [body: Target<"area" | "window" | "screen" | "scroll"> & CaptureOptions, answer: Image];
+      /** Without `path`, the user selects an area. */
+      "/tool/screenshot/ocr": [body: { path?: string }, answer: { text: string; codes: string[] }];
+      /** The user picks a color. `value` has the format from the settings. */
+      "/tool/screenshot/color": [body: {}, answer: { value: string; formats: Record<string, string> }];
+      "/tool/screenshot/pin": [body: { path: string }, answer: {}];
+      "/tool/screenshot/windows": [body: {}, answer: Window[]];
+      "/tool/screenshot/displays": [body: {}, answer: Display[]];
+      "/tool/screenshot/history": [body: { limit?: number }, answer: File[]];
+
+      // "tool.recording"
+      /** Answers when the recording runs, or with `duration`, when it is finished. */
+      "/tool/recording/start": [body: Target<"area" | "window" | "screen"> & RecordingOptions, answer: Recording];
+      "/tool/recording/pause": [body: {}, answer: Recording];
+      "/tool/recording/resume": [body: {}, answer: Recording];
+      "/tool/recording/stop": [body: {}, answer: Recording];
+      "/tool/recording/discard": [body: {}, answer: Recording];
+      "/tool/recording/status": [body: {}, answer: Recording];
+      /** Converts or trims a video. The extension of `output` is mp4, mov or gif. */
+      "/tool/recording/export": [
+        body: { input: string; output: string; start?: number; end?: number; framesPerSecond?: number; width?: number },
+        answer: { path: string; byteCount: number; duration: number },
+      ];
+      "/tool/recording/windows": [body: {}, answer: Window[]];
+      "/tool/recording/displays": [body: {}, answer: Display[]];
+      "/tool/recording/microphones": [body: {}, answer: { id: string; name: string; isDefault: boolean }[]];
+      "/tool/recording/history": [body: { limit?: number }, answer: File[]];
+
+      // "ui", which fails with "cancelled" when the user cancels
+      /** Answers with the title of the button. Without `canCancel`, it is only a message. */
+      "/ui/confirm": [
+        body: Question & { buttons?: string[]; cancelButton?: string; canCancel?: boolean; isDestructive?: boolean },
+        answer: { button: string },
+      ];
+      "/ui/input": [
+        body: Question & { style?: "line" | "multiline" | "secure"; text?: string; placeholder?: string },
+        answer: { text: string },
+      ];
+      "/ui/choose": [
+        body: Question & { choices: string[]; selected?: string[]; allowsMultiple?: boolean },
+        answer: { values: string[] },
+      ];
+
+      // "ai"
+      "/ai/models": [body: {}, answer: { models: { id: string; name: string; readsImages: boolean }[]; defaultModel?: string }];
+      "/ai/complete": [body: AIRequest, answer: AIMessage];
+      /** Answers with one AIEvent per line, see `stream` above. */
+      "/ai/stream": [body: AIRequest, answer: never];
+
+      // "plugin"
+      "/plugin/list": [body: {}, answer: { id: string; name: string; hasPage: boolean; interfaces: unknown[] }[]];
+      "/plugin/call": [
+        body: { plugin: string; interface: string; arguments?: unknown; timeout?: number },
+        answer: unknown,
+      ];
+      "/plugin/open": [body: { plugin: string }, answer: {}];
+      "/plugin/status": [body: {}, answer: PluginStatus[]];
+      "/plugin/install": [body: { path: string }, answer: PluginStatus];
+      "/plugin/restart": [body: { plugin: string }, answer: PluginStatus];
+      "/plugin/log": [body: { plugin: string; lines?: number }, answer: { text: string }];
+
+      // "app", except for the status, which needs no permission
+      "/app/status": [body: {}, answer: { version: string; permissions: Record<string, boolean>; modules: string[] }];
+      "/app/config/get": [body: { key?: string }, answer: Setting[]];
+      /** Without `value`, restores the default. */
+      "/app/config/set": [body: { key: string; value?: string }, answer: Setting];
+      "/app/settings": [body: { page?: string }, answer: {}];
+      "/app/panel": [body: {}, answer: {}];
+    }
+
+    /** In points, from the top left of the main display. */
+    type Rect = { x: number; y: number; width: number; height: number };
+    /** The user selects an area or a window if none is given. */
+    type Target<Kind extends string> = { target: Kind; rect?: Rect; window?: number; display?: number };
+    /** All paths are absolute. Without any of these, the image is saved to the folder from the settings. */
+    type CaptureOptions = {
+      output?: string;
+      format?: "png" | "jpeg" | "heic";
+      copies?: boolean;
+      pins?: boolean;
+      recognizesText?: boolean;
+      annotates?: boolean;
+      delay?: number;
+      showsCursor?: boolean;
+      includesShadow?: boolean;
+    };
+    type Image = { path?: string; width: number; height: number; text?: string };
+    type RecordingOptions = {
+      output?: string;
+      duration?: number;
+      framesPerSecond?: number;
+      capturesMicrophone?: boolean;
+      microphoneID?: string;
+      capturesSystemAudio?: boolean;
+      showsKeystrokes?: boolean;
+      showsClicks?: boolean;
+      showsCursor?: boolean;
+    };
+    type Recording = { path?: string; state: "idle" | "preparing" | "recording" | "paused" | "finishing"; duration: number };
+    type Window = { id: number; app: string; title: string; frame: Rect };
+    type Display = { id: number; name: string; frame: Rect; scale: number; isMain: boolean };
+    type File = { path: string; date: string; width: number; height: number; duration?: number };
+    /** `timeout` is in seconds. */
+    type Question = { message: string; detail?: string; timeout?: number };
+    type PluginStatus = { id: string; state: string; problem?: string; folder: string };
+    type Setting = { key: string; value: string; defaultValue: string; allowed?: string[] };
+
+    /** The format of messages, tools and events is that of pi-ai: https://docs.earendil.com/pi/latest/ai */
+    type AIRequest = {
+      model?: string;
+      context: { systemPrompt?: string; messages: object[]; tools?: object[] };
+      options?: {
+        reasoning?: "minimal" | "low" | "medium" | "high" | "xhigh" | "max";
+        maxTokens?: number;
+        temperature?: number;
+        sessionId?: string;
+        toolChoice?: "auto" | "none";
+        cacheRetention?: "none" | "short" | "long";
+      };
+      timeout?: number;
+    };
+    type AIMessage = { role: "assistant"; content: AIPart[]; stopReason: "stop" | "length" | "toolUse" };
+    type AIPart =
+      | { type: "text"; text: string }
+      | { type: "thinking"; thinking: string }
+      | { type: "toolCall"; id: string; name: string; arguments: Record<string, unknown> };
+    type AIEvent =
+      | { type: "text_delta" | "thinking_delta" | "toolcall_delta"; contentIndex: number; delta: string }
+      | { type: "done"; reason: AIMessage["stopReason"]; message: AIMessage }
+      | { type: "start" | "text_start" | "text_end" | "thinking_start" | "thinking_end" | "toolcall_start" | "toolcall_end" };
+    """#
+
     static let test = #"""
     # In the folder of the plugin, in the background
     PORT=38080 FOO_PLUGIN_SECRET=test FOO_PLUGIN_DATA="$(mktemp -d)" bun server.ts &
@@ -88,15 +267,13 @@ enum PluginGuide {
     2. Test the program without Foo, see “Test” below.
     3. `foo plugin install <folder>` checks `plugin.json` and links the folder to Foo.
     4. Ask the user to turn the plugin on in Foo › Settings › Plugins. There is no command for this, and there is
-       no way around it. `foo settings plugins` opens the page, if you may use it.
+       no way around it. `foo app settings plugins` opens the page.
     5. `foo plugin status` shows whether it runs. `foo plugin log <id>` shows its output.
     6. After a change, run `foo plugin restart <id>`. It fails if the program ends at once.
     7. `foo plugin call <id> <interface> '<json>'` calls an interface, and `foo plugin open <id>` opens the window.
-       For both, the user has to allow this plugin for your token, or for calls without a token, in Foo › Settings ›
-       Command Line.
 
-    Steps 3, 5 and 6 need the right “Install and restart plugins”. `foo status` shows what you may do. Exit status 6
-    means that the user has to allow it first. Ask for it instead of trying something else.
+    Exit status 6 means that a part of `foo` is not open to the command line. Ask the user to turn it on in
+    Foo › Settings › Command Line instead of trying something else. `foo app status` shows what is open.
 
     ## plugin.json
 
@@ -105,7 +282,7 @@ enum PluginGuide {
     ```
 
     - `id` (required): lowercase letters, digits, dots and hyphens, up to 64 characters. Do not change it later: the
-      data, the port and the rights belong to it.
+      data, the port and the permissions belong to it.
     - `name` (required): shown to the user.
     - `command` (required): the program and its arguments. It runs in the folder of the plugin and without a shell.
       The program is looked up in the PATH of the user's shell, or in the folder if it begins with `./`. When this
@@ -123,8 +300,8 @@ enum PluginGuide {
       - `description`: also say here what an `array` or `object` contains.
       - `values`: a list of the only values that are allowed.
       - `default`: what the program uses when the argument is left out.
-    - `permissions`: what the program may do with `foo`. Only `["ai"]` is possible, see “AI models”. The user agrees to
-      it when turning the plugin on, and has to do so again when it changes. Leave it out if it is not needed.
+    - `permissions`: what the program may use of Foo, see “Using Foo”. The user agrees to it when turning the plugin on,
+      and has to do so again when it changes. Ask only for what you need, and leave it out if that is nothing.
     - Every `path` begins with a single `/`.
 
     ## The program
@@ -143,7 +320,7 @@ enum PluginGuide {
     - Stay in the foreground, and end within 5 seconds after SIGTERM. Foo ends the whole process group.
     - After a crash, Foo starts the program again up to 5 times.
     - Standard output and standard error go to the log. Do not write private data there.
-    - The program does not have the permissions of Foo, such as Screen Recording. macOS asks for them separately.
+    - The program itself does not have the permissions of Foo, such as Screen Recording. Use the interface of Foo instead.
     - Prefer TypeScript and Bun, and programs without dependencies. Foo installs nothing, and its own copy of Bun is not
       for plugins, so check first that the user has `bun`.
 
@@ -160,26 +337,39 @@ enum PluginGuide {
       the caller does. AI agents often stop a command after a few minutes, so for longer work start a job, return its
       id at once and offer a second interface for its state.
 
-    ## AI models
+    ## Using Foo
 
-    With `"permissions": ["ai"]`, the program can use the AI models that the user has set up in Foo. It needs no key
-    and no library. Foo adds two variables:
+    The program can take screenshots, ask the user, use AI models and more over HTTP. Name what it needs in
+    `permissions`:
+
+    | Permission | Allows |
+    |---|---|
+    | `tool.screenshot` | Take screenshots, read text on the screen or in images, pick colors |
+    | `tool.recording` | Record the screen and sound, convert videos |
+    | `ui` | Show messages and ask questions in a panel above all windows |
+    | `ai` | Use the AI models that the user has set up, without a key |
+    | `plugin` | Call and manage other plugins |
+    | `app` | Read and change the settings of Foo |
+
+    Foo then adds two variables. They do not depend on what is open to the command line.
 
     | Variable | Meaning |
     |---|---|
-    | `FOO_CLI` | Path of `foo`. Do not rely on `foo` in the PATH. |
-    | `FOO_TOKEN` | Read by `foo` itself. New at each start, and only for `foo ai`. Never print it. |
+    | `FOO_URL` | The start of each address, such as `http://127.0.0.1:50000/v1`. |
+    | `FOO_TOKEN` | Send it as `Authorization: Bearer <token>`. New at each start. Never print it. |
 
-    - `$FOO_CLI ai ask -` reads a question from standard input and prints the answer while it is written.
-    - `$FOO_CLI ai stream` takes a whole conversation with tools as JSON and prints one event per line.
-      `foo ai stream -h` describes the format.
-    - Pass private text over standard input, because every program can see the arguments of another one.
-    - Leave the model out, so that the user can choose it. `$FOO_CLI ai models --json` lists the others.
-    - Exit status 1 means that the request has failed, 5 that Settings › Command Line is turned off. The reason is on
-      standard error, so show it. Kill `foo` to cancel a request.
-    - Requests may cost money. Send them only when the user has asked for something.
+    - Every address needs POST with a JSON object. An empty body is the same as `{}`.
+    - Only the program can call Foo, not the page. Offer an interface of your own for the page.
+    - Closing the connection cancels a question, a selection or the answer of a model.
+    - Leave the model out, so that the user can choose it. Requests may cost money, so send them only when the user has
+      asked for something. Show the message of an error.
+    - To test without Foo, answer these requests with a small server of your own, and set both variables.
 
-    To test without Foo, set `FOO_CLI` to the path of `foo`. Your own token then has to allow “Use AI models”.
+    You can copy this, and leave out what you do not need:
+
+    ```ts
+    \#(api)
+    ```
 
     ## Page
 
@@ -225,15 +415,14 @@ enum PluginGuide {
     1. 在用户的项目中新建文件夹，不要建在 Foo 的文件夹里。写好 `plugin.json` 和程序。
     2. 先不经过 Foo 测试程序，见下文“测试”。
     3. `foo plugin install <文件夹>` 检查 `plugin.json`，并把文件夹链接到 Foo。
-    4. 请用户在 Foo ›“设置”›“插件”中启用。没有对应的命令，也不要设法绕过。有权限时，可以用 `foo settings plugins`
+    4. 请用户在 Foo ›“设置”›“插件”中启用。没有对应的命令，也不要设法绕过。可以用 `foo app settings plugins`
        打开这一页。
     5. `foo plugin status` 显示是否在运行，`foo plugin log <id>` 显示它的输出。
     6. 修改后运行 `foo plugin restart <id>`。程序一启动就退出时，这个命令会失败。
-    7. `foo plugin call <id> <接口> '<json>'` 调用接口，`foo plugin open <id>` 打开窗口。两者都需要用户在
-       Foo ›“设置”›“命令行”中，为你的 token 或不带 token 的调用开放这个插件。
+    7. `foo plugin call <id> <接口> '<json>'` 调用接口，`foo plugin open <id>` 打开窗口。
 
-    第 3、5、6 步需要“安装和重新启动插件”权限，`foo status` 显示你可以使用的命令。退出码 6 表示需要用户先授权，此时应
-    告诉用户，不要改用别的办法。
+    退出码 6 表示 `foo` 的这一部分没有对命令行开放。此时请用户在 Foo ›“设置”›“命令行”中打开，不要改用别的办法。
+    `foo app status` 显示已开放的部分。
 
     ## plugin.json
 
@@ -241,7 +430,7 @@ enum PluginGuide {
     \#(manifest)
     ```
 
-    - `id`（必填）：小写字母、数字、点和连字符，最多 64 个字符。以后不要更改，数据、端口和授权都与它对应。
+    - `id`（必填）：小写字母、数字、点和连字符，最多 64 个字符。以后不要更改，数据、端口和权限都与它对应。
     - `name`（必填）：显示给用户的名称。
     - `command`（必填）：程序及其参数，在插件的文件夹中运行，不经过 shell。程序按用户 shell 中的 PATH 查找，以 `./`
       开头时从插件的文件夹中查找。更改后，用户需要重新启用插件。
@@ -256,8 +445,8 @@ enum PluginGuide {
       - `description`：参数的说明。`array` 和 `object` 的内容也在这里写明。
       - `values`：列出所有允许的值。
       - `default`：省略这个参数时，程序使用的值。
-    - `permissions`：程序可以通过 `foo` 使用的功能，目前只有 `["ai"]`，见“AI 模型”。用户在启用插件时同意，更改后需要
-      重新启用。不需要时省略。
+    - `permissions`：程序可以使用的 Foo 功能，见“使用 Foo 的功能”。用户在启用插件时同意，更改后需要重新启用。只申请需要的
+      权限，不需要时省略。
     - 所有 `path` 都以单个 `/` 开头。
 
     ## 程序
@@ -276,7 +465,7 @@ enum PluginGuide {
     - 在前台运行，收到 SIGTERM 后在 5 秒内退出。Foo 会结束整个进程组。
     - 意外退出后，Foo 最多重新启动 5 次。
     - 标准输出和标准错误写入日志，不要在其中写入隐私内容。
-    - 程序不具有 Foo 的录屏等系统权限，需要时由 macOS 另行询问用户。
+    - 程序本身不具有 Foo 的录屏等系统权限，请改用 Foo 的接口。
     - 优先使用 TypeScript 和 Bun，并尽量不使用依赖。Foo 不会安装任何东西，它自己下载的 Bun 也不供插件使用，因此请先确认
       用户已安装 `bun`。
 
@@ -292,25 +481,37 @@ enum PluginGuide {
     - Foo 本身不限时。调用方可以用 `--timeout <秒>` 限时，调用方退出时请求随之结束。AI 代理运行命令通常只等几分钟，
       更久的操作请作为任务启动，立即返回任务 id，再提供一个查询状态的接口。
 
-    ## AI 模型
+    ## 使用 Foo 的功能
 
-    写上 `"permissions": ["ai"]` 后，程序可以使用用户在 Foo 中设置的 AI 模型，不需要 API key，也不需要任何库。Foo 会
-    加上两个环境变量：
+    程序可以通过 HTTP 截图、向用户提问、使用 AI 模型等。在 `permissions` 中写明需要的权限：
+
+    | 权限 | 允许 |
+    |---|---|
+    | `tool.screenshot` | 截图、识别屏幕或图片中的文字、取色 |
+    | `tool.recording` | 录制屏幕和声音、转换视频 |
+    | `ui` | 在所有窗口上方显示提醒和提问 |
+    | `ai` | 使用用户设置的 AI 模型，不需要 API key |
+    | `plugin` | 调用和管理其他插件 |
+    | `app` | 读取和修改 Foo 的设置 |
+
+    Foo 会加上两个环境变量。它们与“设置”›“命令行”中的开关无关。
 
     | 环境变量 | 含义 |
     |---|---|
-    | `FOO_CLI` | `foo` 的路径。不要依赖 PATH 中的 `foo` |
-    | `FOO_TOKEN` | 由 `foo` 自己读取，每次启动都不同，只能用于 `foo ai`。不要输出它 |
+    | `FOO_URL` | 所有地址的开头，例如 `http://127.0.0.1:50000/v1` |
+    | `FOO_TOKEN` | 以 `Authorization: Bearer <token>` 发送，每次启动都不同。不要输出它 |
 
-    - `$FOO_CLI ai ask -` 从标准输入读取问题，边生成边输出回答。
-    - `$FOO_CLI ai stream` 读取 JSON 格式的完整对话（可以包含工具），每行输出一个事件，格式见 `foo ai stream -h`。
-    - 隐私内容请通过标准输入传入，因为其他程序可以看到命令的参数。
-    - 不要指定模型，由用户选择默认模型。`$FOO_CLI ai models --json` 列出其他模型。
-    - 退出码 1 表示请求失败，5 表示“设置”›“命令行”已关闭。原因写在标准错误中，请显示给用户。结束 `foo` 进程即可取消
-      请求。
-    - 请求可能产生费用，只在用户需要时发送。
+    - 所有地址都使用 POST，正文是 JSON 对象。正文为空等同于 `{}`。
+    - 只有程序可以调用 Foo，页面不行。页面需要时，由程序提供自己的接口。
+    - 断开连接即可取消提问、框选或模型的回答。
+    - 不要指定模型，由用户选择默认模型。请求可能产生费用，只在用户需要时发送。出错时显示其中的错误信息。
+    - 不经过 Foo 测试时，自己写一个小服务器回答这些请求，并设置这两个环境变量。
 
-    不经过 Foo 测试时，把 `FOO_CLI` 设为 `foo` 的路径，此时你自己的 token 需要有“使用 AI 模型”权限。
+    下面的代码可以直接复制，不需要的部分可以删去：
+
+    ```ts
+    \#(api)
+    ```
 
     ## 页面
 

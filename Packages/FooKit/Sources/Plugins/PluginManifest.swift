@@ -29,12 +29,8 @@ struct PluginManifest: Equatable {
     let command: [String]
     let page: Page?
     let interfaces: [Interface]
-    /// What the program uses of Foo.
+    /// What the program may use of Foo, once the user has agreed.
     let permissions: Set<APIModule>
-
-    /// The others are worth more than they seem, for example the ones for the
-    /// screen, and nobody has asked for them yet.
-    private static let possiblePermissions: [APIModule] = [.ai]
 
     init(folder: URL) throws {
         let data: Data
@@ -79,8 +75,8 @@ struct PluginManifest: Equatable {
             ))
         }
         permissions = try Set((file.permissions ?? []).map { name in
-            guard let module = Self.possiblePermissions.first(where: { $0.rawValue == name }) else {
-                let known = Self.possiblePermissions.map(\.rawValue).joined(separator: ", ")
+            guard let module = APIModule(rawValue: name) else {
+                let known = APIModule.allCases.map(\.rawValue).joined(separator: ", ")
                 throw FooError.invalid(tr("“\(name)” is not a permission for plugins. Possible: \(known)."))
             }
             return module

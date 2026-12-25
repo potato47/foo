@@ -1,0 +1,27 @@
+import FooProtocol
+
+/// What the user reads before a plugin may use a part of Foo.
+extension APIModule {
+    @MainActor var permissionTitle: String {
+        switch self {
+        case .screenshot: tr("Screenshots")
+        case .recording: tr("Recordings")
+        case .ui: tr("Questions")
+        case .ai: tr("AI models")
+        case .plugin: tr("Other plugins")
+        case .app: tr("Settings of Foo")
+        }
+    }
+
+    /// Whoever adds a module has to say here what it lets a plugin do.
+    @MainActor var permissionEffect: String {
+        switch self {
+        case .screenshot: tr("It can take screenshots at any time, without asking you.")
+        case .recording: tr("It can record the screen and sound at any time, without asking you.")
+        case .ui: tr("It can show messages and ask you questions.")
+        case .ai: tr("It can send requests to AI models with your accounts, which may cost money.")
+        case .plugin: tr("It can call, install and restart other plugins.")
+        case .app: tr("It can read and change the settings of Foo.")
+        }
+    }
+}

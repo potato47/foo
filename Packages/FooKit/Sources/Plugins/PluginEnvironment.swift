@@ -9,9 +9,9 @@ nonisolated enum PluginEnvironment {
 
     /// A fixed list, so that nothing from the environment of Foo gets through.
     static func variables(
-        path: String, port: UInt16, secret: String, data: URL,
+        path: String, port: UInt16, secret: String, data: URL, access: PluginAPI.Access?,
     ) -> [String: String] {
-        [
+        var variables = [
             "HOME": NSHomeDirectory(),
             "USER": NSUserName(),
             "LOGNAME": NSUserName(),
@@ -23,9 +23,12 @@ nonisolated enum PluginEnvironment {
             "PORT": String(port),
             "FOO_PLUGIN_SECRET": secret,
             "FOO_PLUGIN_DATA": data.path(percentEncoded: false),
-            // The command in the PATH may be missing, or belong to another copy of Foo.
-            "FOO_CLI": Bundle.main.bundleURL.appending(path: "Contents/Helpers/foo").path(percentEncoded: false),
         ]
+        if let access {
+            variables["FOO_URL"] = access.url
+            variables["FOO_TOKEN"] = access.token
+        }
+        return variables
     }
 
     /// The program that a shell would run in this folder.
