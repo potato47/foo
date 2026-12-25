@@ -92,10 +92,15 @@ struct PluginManifestTests {
             ["name": "projectPath", "type": "string", "required": true, "description": "Folder"],
             ["name": "size", "type": "number", "values": [1, 1.5], "default": 1],
             ["name": "force", "type": "boolean", "default": false],
+            ["name": "value", "type": "any", "values": ["a", 1, true, NSNull()], "default": "a"],
         ]) == [
             .init(name: "projectPath", type: .string, required: true, description: "Folder"),
             .init(name: "size", type: .number, values: [.integer(1), .number(1.5)], default: .integer(1)),
             .init(name: "force", type: .boolean, default: .boolean(false)),
+            .init(
+                name: "value", type: .any, values: [.string("a"), .integer(1), .boolean(true), .null],
+                default: .string("a"),
+            ),
         ])
 
         let wrong: [[String: Any]] = [

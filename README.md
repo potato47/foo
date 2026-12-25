@@ -172,7 +172,7 @@ foo plugin log counter        # 插件写到标准输出和标准错误的内容
 - `id`、`name`、`command` 必填。`id` 只能包含小写字母、数字、点和连字符。
 - `symbol` 是 SF Symbols 的名称。
 - `command` 在插件的文件夹中运行，不经过 shell；程序按终端中的 `PATH` 查找，`./` 开头时从文件夹中查找。
-- `arguments` 列出接口的参数，显示在 `foo plugin list` 中。`name` 和 `type` 必填，`type` 为 `string`、`integer`、`number`、`boolean`、`array` 或 `object`；`required`、`description`、`values`（允许的值）和 `default` 可以省略。
+- `arguments` 列出接口的参数，显示在 `foo plugin list` 中。`name` 和 `type` 必填，`type` 为 `string`、`integer`、`number`、`boolean`、`array`、`object` 或 `any`（可以是多种类型）；`required`、`description`、`values`（允许的值）和 `default` 可以省略。
 
 服务启动后要在 30 秒内监听 `127.0.0.1` 上由 `PORT` 指定的端口，收到 `SIGTERM` 后在 5 秒内退出。Foo 只传入少量环境变量，其中包括：
 

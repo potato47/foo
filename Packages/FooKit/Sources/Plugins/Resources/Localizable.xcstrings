@@ -573,13 +573,13 @@
         }
       }
     },
-    "“%@” is not a type. Use string, integer, number, boolean, array or object." : {
+    "“%@” is not a type. Use string, integer, number, boolean, array, object or any." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "“%@”不是有效的类型，请使用 string、integer、number、boolean、array 或 object。"
+            "value" : "“%@”不是有效的类型，请使用 string、integer、number、boolean、array、object 或 any。"
           }
         }
       }

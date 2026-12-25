@@ -117,7 +117,8 @@ enum PluginGuide {
       what the interface does, and `arguments` what it takes. A caller sees only these in `foo plugin list`.
     - `arguments`: the members of the JSON object that the interface takes, `[]` if there are none. Do not repeat
       them in `description`.
-      - `name` and `type` (required): `type` is `string`, `integer`, `number`, `boolean`, `array` or `object`.
+      - `name` and `type` (required): `type` is `string`, `integer`, `number`, `boolean`, `array`, `object` or
+        `any`. Use `any` when several types are allowed, and name them in `description`.
       - `required`: `false` by default.
       - `description`: also say here what an `array` or `object` contains.
       - `values`: a list of the only values that are allowed.
@@ -225,7 +226,8 @@ enum PluginGuide {
     - `interfaces`：`name` 由小写字母、数字、点、连字符和下划线组成。`description` 说明接口的作用，`arguments` 列出它的
       参数。调用方在 `foo plugin list` 中只能看到这些。
     - `arguments`：接口接受的 JSON 对象中的各个成员，不需要参数时写 `[]`。不要在 `description` 中重复。
-      - `name`、`type`（必填）：`type` 为 `string`、`integer`、`number`、`boolean`、`array` 或 `object`。
+      - `name`、`type`（必填）：`type` 为 `string`、`integer`、`number`、`boolean`、`array`、`object` 或 `any`。
+        可以是多种类型时用 `any`，并在 `description` 中写明。
       - `required`：是否必填，默认为 `false`。
       - `description`：参数的说明。`array` 和 `object` 的内容也在这里写明。
       - `values`：列出所有允许的值。

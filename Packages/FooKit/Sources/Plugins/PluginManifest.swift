@@ -107,7 +107,7 @@ struct PluginManifest: Equatable {
             }
             guard let type = PluginInfo.Argument.Kind(rawValue: argument.type) else {
                 throw FooError.invalid(tr(
-                    "“\(argument.type)” is not a type. Use string, integer, number, boolean, array or object.",
+                    "“\(argument.type)” is not a type. Use string, integer, number, boolean, array, object or any.",
                 ))
             }
             let place = "\(interface).\(argument.name)"
@@ -177,7 +177,7 @@ private extension PluginInfo.Argument.Kind {
     func includes(_ value: JSONValue) -> Bool {
         switch (self, value) {
         case (.string, .string), (.integer, .integer), (.number, .integer), (.number, .number),
-             (.boolean, .boolean), (.array, .array), (.object, .object): true
+             (.boolean, .boolean), (.array, .array), (.object, .object), (.any, _): true
         default: false
         }
     }

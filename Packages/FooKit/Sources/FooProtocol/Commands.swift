@@ -575,7 +575,7 @@ public struct PluginInfo: Codable, Sendable, Equatable {
     /// Only tells the caller what to send. The plugin checks what it gets.
     public struct Argument: Codable, Sendable, Equatable {
         public enum Kind: String, Codable, Sendable {
-            case string, integer, number, boolean, array, object
+            case string, integer, number, boolean, array, object, any
         }
 
         public let name: String
