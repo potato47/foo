@@ -125,7 +125,7 @@ git branch --format='%(refname:short)' | foo ui choose "要删除的分支" --mu
 ### 调用插件
 
 ```bash
-foo plugin list                           # 当前可以使用的插件和接口
+foo plugin list                           # 当前可以使用的插件、接口和参数
 foo plugin call counter add '{"by": 2}'   # 参数为 JSON，- 表示标准输入
 foo plugin call counter get --timeout 10
 foo plugin open counter                   # 打开插件的窗口，已经打开时带到最前面
@@ -156,7 +156,14 @@ foo plugin log counter        # 插件写到标准输出和标准错误的内容
   "command": ["node", "server.js"],
   "page": { "path": "/", "width": 420, "height": 320 },
   "interfaces": [
-    { "name": "add", "path": "/api/add", "description": "增加计数，参数 {\"by\": 整数}" }
+    {
+      "name": "add",
+      "path": "/api/add",
+      "description": "增加计数",
+      "arguments": [
+        { "name": "by", "type": "integer", "description": "增加多少，可以是负数", "default": 1 }
+      ]
+    }
   ]
 }
 ```
@@ -164,6 +171,7 @@ foo plugin log counter        # 插件写到标准输出和标准错误的内容
 - `id`、`name`、`command` 必填。`id` 只能包含小写字母、数字、点和连字符。
 - `symbol` 是 SF Symbols 的名称。
 - `command` 在插件的文件夹中运行，不经过 shell；程序按终端中的 `PATH` 查找，`./` 开头时从文件夹中查找。
+- `arguments` 列出接口的参数，显示在 `foo plugin list` 中。`name` 和 `type` 必填，`type` 为 `string`、`integer`、`number`、`boolean`、`array` 或 `object`；`required`、`description`、`values`（允许的值）和 `default` 可以省略。
 
 服务启动后要在 30 秒内监听 `127.0.0.1` 上由 `PORT` 指定的端口，收到 `SIGTERM` 后在 5 秒内退出。Foo 只传入少量环境变量，其中包括：
 
@@ -174,7 +182,7 @@ foo plugin log counter        # 插件写到标准输出和标准错误的内容
 | `FOO_PLUGIN_DATA` | 保存数据的文件夹，更新插件时不受影响 |
 
 - **检查密钥**：本机的任何程序和网页都能向这个端口发送请求。Foo 的请求都带有 Cookie `foo_secret=<密钥>`，服务应拒绝没有它的请求。
-- **接口**：收到 `POST` 请求，正文是调用方传入的 JSON。返回 2xx 和文本表示成功，4xx 表示参数有误，其他表示出错，此时正文作为错误信息显示。要返回文件时，请写入文件并返回路径。
+- **接口**：收到 `POST` 请求，正文是调用方传入的 JSON。Foo 不会按 `arguments` 检查它，由服务自己检查。返回 2xx 和文本表示成功，4xx 表示参数有误，其他表示出错，此时正文作为错误信息显示。要返回文件时，请写入文件并返回路径。
 - **页面**：地址是 `http://localhost:<端口>`，Cookie 不会发往 `127.0.0.1`。窗口不可见时，页面几乎停止运行，请把状态保存在服务中。用户可以在窗口右上角切换浅色和深色，页面用 `color-scheme: light dark` 和 `prefers-color-scheme` 即可跟随。指向其他网站的链接在默认浏览器中打开。页面不能使用麦克风和摄像头，也不能下载文件。在页面上点按右键可以打开网页检查器。
 - **调试**：标准输出和标准错误写入日志。查看日志和修改后的重新启动，也可以在“设置 › 插件”中操作。
 

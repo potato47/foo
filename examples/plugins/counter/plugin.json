@@ -6,7 +6,14 @@
   "command": ["node", "server.js"],
   "page": { "path": "/", "width": 420, "height": 320 },
   "interfaces": [
-    { "name": "get", "path": "/api/get", "description": "读取计数" },
-    { "name": "add", "path": "/api/add", "description": "增加计数，参数 {\"by\": 整数}，默认为 1" }
+    { "name": "get", "path": "/api/get", "description": "读取计数", "arguments": [] },
+    {
+      "name": "add",
+      "path": "/api/add",
+      "description": "增加计数",
+      "arguments": [
+        { "name": "by", "type": "integer", "description": "增加多少，可以是负数", "default": 1 }
+      ]
+    }
   ]
 }

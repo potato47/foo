@@ -41,24 +41,47 @@ struct Plugin: AsyncParsableCommand {
 
     struct List: FooSubcommand {
         static let configuration = CommandConfiguration(abstract: text(
-            "List the plugins that you may use, with their interfaces.",
-            "列出当前可以使用的插件和接口。",
+            "List the plugins that you may use, with their interfaces and arguments.",
+            "列出当前可以使用的插件、接口和参数。",
         ))
         @OptionGroup var options: GlobalOptions
         func run() async throws {
             try await send(PluginListCommand()) { plugins in
-                let rows = plugins.flatMap { plugin in
-                    plugin.interfaces.map { [plugin.id, $0.name, $0.description ?? ""] }
-                        + (plugin.hasPage ? [[plugin.id, "-", text(
-                            "Has a page, see `foo plugin open`", "有页面，见 `foo plugin open`",
-                        )]] : [])
-                }
-                if rows.isEmpty { Console.note(text(
+                if plugins.isEmpty { Console.note(text(
                     "There is no plugin that you may use. See Foo › Settings › Command Line.",
                     "没有可以使用的插件，见 Foo ›“设置”›“命令行”。",
                 )) }
-                return rows.isEmpty ? nil : Console.table(rows)
+                return plugins.isEmpty ? nil : Self.describe(plugins)
             }
+        }
+
+        /// A line for each interface, followed by its arguments.
+        static func describe(_ plugins: [PluginInfo]) -> String {
+            let entries: [(row: [String], arguments: [PluginInfo.Argument])] = plugins.flatMap { plugin in
+                plugin.interfaces.map { ([plugin.id, $0.name, $0.description ?? ""], $0.arguments ?? []) }
+                    + (plugin.hasPage ? [([plugin.id, "-", text(
+                        "Has a page, see `foo plugin open`", "有页面，见 `foo plugin open`",
+                    )], [])] : [])
+            }
+            // Below the name of the interface, a little further to the right.
+            let indent = String(repeating: " ", count: (plugins.map(\.id.count).max() ?? 0) + 4)
+            return zip(Console.lines(entries.map(\.row)), entries).flatMap { line, entry in
+                [line] + Console.lines(entry.arguments.map(describe)).map { indent + $0 }
+            }.joined(separator: "\n")
+        }
+
+        private static func describe(_ argument: PluginInfo.Argument) -> [String] {
+            let notes = [
+                argument.required ? text("required", "必填") : nil,
+                argument.values?.map(\.description).joined(separator: " | "),
+                argument.default.map { text("default \($0)", "默认 \($0)") },
+            ].compactMap(\.self).joined(separator: text(", ", "，"))
+            let details = switch (argument.description ?? "", notes) {
+            case let (description, ""): description
+            case let ("", notes): notes
+            case let (description, notes): text("\(description) (\(notes))", "\(description)（\(notes)）")
+            }
+            return [argument.name, argument.type.rawValue] + (details.isEmpty ? [] : [details])
         }
     }
 

@@ -1,4 +1,5 @@
 @testable import FooCLIKit
+import FooProtocol
 import Foundation
 @testable import Plugins
 import Testing
@@ -10,6 +11,9 @@ struct PluginGuideTests {
         #expect(manifest.symbol == "hand.wave")
         #expect(manifest.page?.path == "/")
         #expect(manifest.interfaces.map(\.path).allSatisfy(PluginGuide.server.contains))
+        #expect(manifest.interfaces.first?.arguments == [
+            .init(name: "name", type: .string, required: true, description: "Who to greet"),
+        ])
         #expect(manifest.command.allSatisfy(PluginGuide.test.contains))
         #expect(PluginGuide.server.contains(PluginEndpoint.cookieName))
         // The guide says which host gets the cookie.

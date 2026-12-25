@@ -79,6 +79,39 @@ struct PluginManifestTests {
         #expect(throws: FooError.self) { try PluginManifest(data: Data("{".utf8)) }
     }
 
+    @Test func `reads the arguments of an interface`() throws {
+        func arguments(_ arguments: Any?) throws -> [PluginInfo.Argument]? {
+            var interface: [String: Any] = ["name": "a", "path": "/"]
+            interface["arguments"] = arguments
+            return try #require(try manifest(["interfaces": [interface]]).interfaces.first).arguments
+        }
+        // Saying nothing is not the same as taking nothing.
+        #expect(try arguments(nil) == nil)
+        #expect(try arguments([Any]()) == [])
+        #expect(try arguments([
+            ["name": "projectPath", "type": "string", "required": true, "description": "Folder"],
+            ["name": "size", "type": "number", "values": [1, 1.5], "default": 1],
+            ["name": "force", "type": "boolean", "default": false],
+        ]) == [
+            .init(name: "projectPath", type: .string, required: true, description: "Folder"),
+            .init(name: "size", type: .number, values: [.integer(1), .number(1.5)], default: .integer(1)),
+            .init(name: "force", type: .boolean, default: .boolean(false)),
+        ])
+
+        let wrong: [[String: Any]] = [
+            ["name": "a"], ["type": "string"], ["name": "", "type": "string"], ["name": "a b", "type": "string"],
+            ["name": "a", "type": "text"], ["name": "a", "type": "string", "required": "yes"],
+            ["name": "a", "type": "string", "values": [String]()], ["name": "a", "type": "string", "values": ["b", 1]],
+            ["name": "a", "type": "integer", "default": 1.5], ["name": "a", "type": "integer", "default": true],
+        ]
+        for argument in wrong {
+            #expect(throws: FooError.self, "\(argument)") { try arguments([argument]) }
+        }
+        let twice = ["name": "a", "type": "string"]
+        #expect(throws: FooError.self) { try arguments([twice, twice]) }
+        #expect(throws: FooError.self) { try arguments(["a": "string"]) }
+    }
+
     @Test func `recognizes its own address`() throws {
         let endpoint = PluginEndpoint(port: 20001, secret: "")
         #expect(try endpoint.contains(#require(endpoint.url("/a?b=c"))))

@@ -62,6 +62,40 @@ struct CommandLineTests {
         #expect(Console.table([["访达", "x"], ["Safari", "y"]]) == "访达    x\nSafari  y")
     }
 
+    @Test func `lists the arguments of plugins`() {
+        let plugins = [
+            PluginInfo(id: "game", name: "Game", version: nil, hasPage: false, interfaces: [
+                .init(name: "status", description: "Status", arguments: nil),
+                .init(name: "set", description: "Changes it", arguments: [
+                    .init(name: "path", type: .string, required: true, description: "Folder"),
+                    .init(name: "side", type: .string, values: [.string("a"), .string("b")], default: .string("a")),
+                    .init(name: "on", type: .boolean),
+                ]),
+            ]),
+            PluginInfo(id: "x", name: "X", version: nil, hasPage: false, interfaces: [
+                .init(name: "get", description: "Reads it", arguments: []),
+            ]),
+        ]
+        #expect(Plugin.List.describe(plugins) == """
+        game  status  Status
+        game  set     Changes it
+                path  string   \(text("Folder (required)", "Folder（必填）"))
+                side  string   \(text("a | b, default a", "a | b，默认 a"))
+                on    boolean
+        x     get     Reads it
+        """)
+    }
+
+    @Test func `passes on any JSON`() throws {
+        let text = #"{"a":[null,true,1,1.5,"b",{}]}"#
+        let value = try WireFormat.decoder().decode(JSONValue.self, from: Data(text.utf8))
+        #expect(value == .object(["a": .array([
+            .null, .boolean(true), .integer(1), .number(1.5), .string("b"), .object([:]),
+        ])]))
+        #expect(value.description == text)
+        #expect(JSONValue.string("b").description == "b" && JSONValue.string("").description == #""""#)
+    }
+
     @Test func `makes paths absolute`() {
         #expect(Paths.absolute("/a/../b.png") == "/b.png")
         #expect(Paths.absolute("x.png").hasPrefix("/"))

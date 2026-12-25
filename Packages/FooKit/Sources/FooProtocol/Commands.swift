@@ -562,10 +562,40 @@ public struct PluginInfo: Codable, Sendable, Equatable {
     public struct Interface: Codable, Sendable, Equatable {
         public let name: String
         public let description: String?
+        /// Nil if the plugin does not say what it takes.
+        public let arguments: [Argument]?
 
-        public init(name: String, description: String?) {
+        public init(name: String, description: String?, arguments: [Argument]?) {
             self.name = name
             self.description = description
+            self.arguments = arguments
+        }
+    }
+
+    /// Only tells the caller what to send. The plugin checks what it gets.
+    public struct Argument: Codable, Sendable, Equatable {
+        public enum Kind: String, Codable, Sendable {
+            case string, integer, number, boolean, array, object
+        }
+
+        public let name: String
+        public let type: Kind
+        public let required: Bool
+        public let description: String?
+        /// The only values that the plugin accepts.
+        public let values: [JSONValue]?
+        public let `default`: JSONValue?
+
+        public init(
+            name: String, type: Kind, required: Bool = false, description: String? = nil,
+            values: [JSONValue]? = nil, default: JSONValue? = nil,
+        ) {
+            self.name = name
+            self.type = type
+            self.required = required
+            self.description = description
+            self.values = values
+            self.default = `default`
         }
     }
 

@@ -1,5 +1,6 @@
 import AppKit
 import FooCore
+import FooProtocol
 
 /// What a plugin says about itself in `plugin.json`.
 struct PluginManifest: Equatable {
@@ -14,6 +15,7 @@ struct PluginManifest: Equatable {
         let name: String
         let path: String
         let description: String?
+        let arguments: [PluginInfo.Argument]?
     }
 
     static let fileName = "plugin.json"
@@ -76,6 +78,7 @@ struct PluginManifest: Equatable {
             }
             return try Interface(
                 name: interface.name, path: Self.checked(interface.path), description: interface.description,
+                arguments: interface.arguments.map { try Self.checked($0, of: interface.name) },
             )
         }
         if let name = Dictionary(grouping: interfaces, by: \.name).first(where: { $1.count > 1 })?.key {
@@ -92,6 +95,36 @@ struct PluginManifest: Equatable {
             throw FooError.invalid(tr("“\(path)” is not a valid path. It has to start with a single slash."))
         }
         return path
+    }
+
+    private static func checked(_ arguments: [File.Argument], of interface: String) throws -> [PluginInfo.Argument] {
+        if let name = Dictionary(grouping: arguments, by: \.name).first(where: { $1.count > 1 })?.key {
+            throw FooError.invalid(tr("There is more than one argument named “\(name)”."))
+        }
+        return try arguments.map { argument in
+            guard argument.name.wholeMatch(of: /\S+/) != nil else {
+                throw FooError.invalid(tr("“\(argument.name)” is not a valid name for an argument."))
+            }
+            guard let type = PluginInfo.Argument.Kind(rawValue: argument.type) else {
+                throw FooError.invalid(tr(
+                    "“\(argument.type)” is not a type. Use string, integer, number, boolean, array or object.",
+                ))
+            }
+            let place = "\(interface).\(argument.name)"
+            guard argument.values?.isEmpty != true else {
+                throw FooError.invalid(tr("“\("\(place).values")” is empty."))
+            }
+            guard argument.values?.allSatisfy(type.includes) != false else {
+                throw FooError.invalid(tr("“\("\(place).values")” has the wrong type."))
+            }
+            guard argument.default.map(type.includes) != false else {
+                throw FooError.invalid(tr("“\("\(place).default")” has the wrong type."))
+            }
+            return PluginInfo.Argument(
+                name: argument.name, type: type, required: argument.required ?? false,
+                description: argument.description, values: argument.values, default: argument.default,
+            )
+        }
     }
 
     private static func describe(_ error: DecodingError) -> String {
@@ -118,6 +151,16 @@ struct PluginManifest: Equatable {
             let name: String
             let path: String
             let description: String?
+            let arguments: [Argument]?
+        }
+
+        struct Argument: Decodable {
+            let name: String
+            let type: String
+            let required: Bool?
+            let description: String?
+            let values: [JSONValue]?
+            let `default`: JSONValue?
         }
 
         let id: String
@@ -127,6 +170,16 @@ struct PluginManifest: Equatable {
         let command: [String]
         let page: Page?
         let interfaces: [Interface]?
+    }
+}
+
+private extension PluginInfo.Argument.Kind {
+    func includes(_ value: JSONValue) -> Bool {
+        switch (self, value) {
+        case (.string, .string), (.integer, .integer), (.number, .integer), (.number, .number),
+             (.boolean, .boolean), (.array, .array), (.object, .object): true
+        default: false
+        }
     }
 }
 

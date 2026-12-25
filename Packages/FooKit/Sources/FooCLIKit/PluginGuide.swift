@@ -15,7 +15,14 @@ enum PluginGuide {
       "command": ["node", "server.js"],
       "page": { "path": "/", "width": 420, "height": 320 },
       "interfaces": [
-        { "name": "greet", "path": "/api/greet", "description": "Greets somebody. Arguments: {\"name\": string}" }
+        {
+          "name": "greet",
+          "path": "/api/greet",
+          "description": "Greets somebody",
+          "arguments": [
+            { "name": "name", "type": "string", "required": true, "description": "Who to greet" }
+          ]
+        }
       ]
     }
     """#
@@ -106,8 +113,15 @@ enum PluginGuide {
     - `version`, `symbol`: `symbol` is a name from SF Symbols.
     - `page`: `path` is `/` by default, `width` and `height` are the first size of the window in points. Leave `page`
       out if there is none.
-    - `interfaces`: `name` consists of lowercase letters, digits, dots, hyphens and underscores. `description` is all
-      that a caller sees in `foo plugin list`, so name the arguments there.
+    - `interfaces`: `name` consists of lowercase letters, digits, dots, hyphens and underscores. `description` says
+      what the interface does, and `arguments` what it takes. A caller sees only these in `foo plugin list`.
+    - `arguments`: the members of the JSON object that the interface takes, `[]` if there are none. Do not repeat
+      them in `description`.
+      - `name` and `type` (required): `type` is `string`, `integer`, `number`, `boolean`, `array` or `object`.
+      - `required`: `false` by default.
+      - `description`: also say here what an `array` or `object` contains.
+      - `values`: a list of the only values that are allowed.
+      - `default`: what the program uses when the argument is left out.
     - Every `path` begins with a single `/`.
 
     ## The program
@@ -131,7 +145,8 @@ enum PluginGuide {
 
     ## Interfaces
 
-    Foo sends a POST request with the JSON of the caller as its body, `{}` by default.
+    Foo sends a POST request with the JSON of the caller as its body, `{}` by default. It does not compare it with
+    `arguments`, so the program has to check what it gets, and fill in the defaults.
 
     - 2xx: the body, as text, is the answer. Use JSON. At most 4 MB.
     - 4xx: the caller is wrong. The body is shown as the message, exit status 64.
@@ -207,8 +222,14 @@ enum PluginGuide {
       开头时从插件的文件夹中查找。更改后，用户需要重新启用插件。
     - `version`、`symbol`：`symbol` 是 SF Symbols 的名称。
     - `page`：`path` 默认为 `/`，`width` 和 `height` 是窗口最初的大小，单位为点。没有页面时省略 `page`。
-    - `interfaces`：`name` 由小写字母、数字、点、连字符和下划线组成。调用方在 `foo plugin list` 中只能看到
-      `description`，所以要在其中写明参数。
+    - `interfaces`：`name` 由小写字母、数字、点、连字符和下划线组成。`description` 说明接口的作用，`arguments` 列出它的
+      参数。调用方在 `foo plugin list` 中只能看到这些。
+    - `arguments`：接口接受的 JSON 对象中的各个成员，不需要参数时写 `[]`。不要在 `description` 中重复。
+      - `name`、`type`（必填）：`type` 为 `string`、`integer`、`number`、`boolean`、`array` 或 `object`。
+      - `required`：是否必填，默认为 `false`。
+      - `description`：参数的说明。`array` 和 `object` 的内容也在这里写明。
+      - `values`：列出所有允许的值。
+      - `default`：省略这个参数时，程序使用的值。
     - 所有 `path` 都以单个 `/` 开头。
 
     ## 程序
@@ -232,7 +253,8 @@ enum PluginGuide {
 
     ## 接口
 
-    Foo 发送 POST 请求，正文是调用方传入的 JSON，默认为 `{}`。
+    Foo 发送 POST 请求，正文是调用方传入的 JSON，默认为 `{}`。Foo 不会按 `arguments` 检查它，程序需要自己检查参数，
+    并填入默认值。
 
     - 2xx：正文（文本）就是回答，建议使用 JSON，最大 4 MB。
     - 4xx：调用方有误，正文作为错误信息显示，退出码为 64。

@@ -60,7 +60,9 @@ public final class PluginsModule: FooModule {
             PluginInfo(
                 id: manifest.id, name: manifest.name, version: manifest.version,
                 hasPage: manifest.page != nil,
-                interfaces: manifest.interfaces.map { .init(name: $0.name, description: $0.description) },
+                interfaces: manifest.interfaces.map {
+                    .init(name: $0.name, description: $0.description, arguments: $0.arguments)
+                },
             )
         }
     }

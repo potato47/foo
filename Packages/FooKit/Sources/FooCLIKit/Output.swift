@@ -56,13 +56,18 @@ enum Console {
 
     /// Columns padded to the same width. Chinese characters take two cells.
     static func table(_ rows: [[String]]) -> String {
-        guard let columns = rows.map(\.count).max() else { return "" }
+        lines(rows).joined(separator: "\n")
+    }
+
+    /// The same as `table`, one for each row.
+    static func lines(_ rows: [[String]]) -> [String] {
+        guard let columns = rows.map(\.count).max() else { return [] }
         let widths = (0 ..< columns).map { column in rows.map { $0.count > column ? width($0[column]) : 0 }.max() ?? 0 }
         return rows.map { row in
             row.enumerated().map { index, cell in
                 index == row.count - 1 ? cell : cell + String(repeating: " ", count: widths[index] - width(cell) + 2)
             }.joined()
-        }.joined(separator: "\n")
+        }
     }
 
     private static func width(_ text: String) -> Int {

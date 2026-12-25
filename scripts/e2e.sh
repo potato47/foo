@@ -124,6 +124,8 @@ exits "restart of an unknown plugin" 64 $foo plugin restart no.such.plugin
 # Only the user can turn it on and allow it.
 if $foo plugin status | grep -q '^counter  *running' && $foo plugin list | grep -q '^counter '; then
     exits "installing again" 0 $foo plugin install $example
+    has "lists the arguments" "$($foo plugin list)" "by  integer"
+    is "arguments as JSON" "$($foo plugin list --json | tr -d ' \n' | grep -c '"default":1,.*"name":"by"')" 1
     count=$($foo plugin call counter get | plutil -extract count raw -)
     is "calls a plugin" "$($foo plugin call counter add '{"by": 2}' | plutil -extract count raw -)" $((count + 2))
     is "arguments from standard input" \

@@ -441,6 +441,17 @@
         }
       }
     },
+    "There is more than one argument named “%@”." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有多个名为“%@”的参数。"
+          }
+        }
+      }
+    },
     "There is more than one interface named “%@”." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -558,6 +569,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "缺少“%@”。"
+          }
+        }
+      }
+    },
+    "“%@” is not a type. Use string, integer, number, boolean, array or object." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@”不是有效的类型，请使用 string、integer、number、boolean、array 或 object。"
+          }
+        }
+      }
+    },
+    "“%@” is not a valid name for an argument." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@”不能用作参数名称。"
           }
         }
       }
