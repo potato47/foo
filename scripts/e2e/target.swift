@@ -44,6 +44,8 @@ let window = NSWindow(contentRect: frame, styleMask: [.titled], backing: .buffer
 window.setFrame(frame, display: false)
 window.title = "Foo Test Target"
 window.level = .floating
+// Also while another app is in full screen, because windows of other spaces cannot be captured.
+window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
 
 let content = ContentView(frame: CGRect(x: 0, y: 0, width: frame.width, height: mode == "scroll" ? 4000 : frame.height))
 if mode == "scroll" {

@@ -68,10 +68,10 @@ wait $compiling_press || exit 1
 wait $compiling_front || exit 1
 state=$($foo app status --json)
 (( $? == 0 )) || { print -u2 "Foo does not answer. Start it and allow the command line tool."; exit 1 }
-modules=$(print -r -- $state | plutil -extract modules json -o - -)
+open_modules=$(print -r -- $state | plutil -extract modules json -o - -)
 # The cleanup needs it as well, so this comes before anything is changed.
 for module in tool.screenshot tool.recording ui plugin app; do
-    [[ $modules == *\"$module\"* ]] || {
+    [[ $open_modules == *\"$module\"* ]] || {
         print -u2 "“foo ${module/./ }” is not open. Turn it on in Settings › Command Line."
         exit 6
     }
@@ -105,7 +105,7 @@ exits "old name of a command" 64 $foo capture area
 
 print "AI models"
 # Only the user can add the server and allow it.
-if [[ $modules != *\"ai\"* ]]; then
+if [[ $open_modules != *\"ai\"* ]]; then
     exits "not open" 6 $foo ai ask "e2e"
 elif $foo ai models 2>/dev/null | grep -q ' e2e/test '; then
     bun $root/sidecar/test/server.ts 28711 $dir/server.log & windows+=($!)
