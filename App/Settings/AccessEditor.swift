@@ -270,7 +270,7 @@ private extension CommandScope {
         switch self {
         case .capture, .record, .ocr, .color, .list: .screen
         case .ui, .pin, .panel, .settings: .interface
-        case .search, .open, .history, .export, .readConfig, .writeConfig, .plugins: .data
+        case .search, .open, .history, .export, .readConfig, .writeConfig, .ai, .plugins: .data
         case .plugin: .plugin
         }
     }
@@ -292,6 +292,7 @@ private extension CommandScope {
         case .export: tr("Convert videos")
         case .readConfig: tr("Read settings")
         case .writeConfig: tr("Change settings")
+        case .ai: tr("Use AI models")
         case .plugins: tr("Install and restart plugins")
         case let .plugin(id): AppDelegate.shared.plugins.available.first { $0.id == id }?.name ?? id
         }
@@ -313,6 +314,7 @@ private extension CommandScope {
         switch self {
         case .capture, .record: tr("Also without asking you first.")
         case .open: tr("Any command of Foo, also screenshots and recordings.")
+        case .ai: tr("With your accounts, which may cost money.")
         case .plugins: tr("New plugins run only after you turn them on.")
         default: nil
         }

@@ -9,6 +9,8 @@ public enum CommandScope: Sendable, Hashable {
     /// Opens an app or runs a command from the results of a search.
     case open
     case readConfig, writeConfig
+    /// Sends requests to AI models with the accounts of the user.
+    case ai
     /// Installs plugins and looks after them. Only the user can turn one on.
     case plugins
     /// Calls the plugin with this identifier and opens its page. Each plugin has
@@ -18,7 +20,7 @@ public enum CommandScope: Sendable, Hashable {
     /// Everything that does not depend on the plugins of the user.
     public static let builtIn: [CommandScope] = [
         .capture, .record, .ocr, .color, .list, .ui, .pin, .panel, .settings, .search, .history, .export, .open,
-        .readConfig, .writeConfig, .plugins,
+        .readConfig, .writeConfig, .ai, .plugins,
     ]
 
     /// The identifier, if this belongs to a plugin.
@@ -57,6 +59,7 @@ extension CommandScope: RawRepresentable, Codable {
         case .open: "open"
         case .readConfig: "config.get"
         case .writeConfig: "config.set"
+        case .ai: "ai"
         case .plugins: "plugins"
         case let .plugin(id): Self.pluginPrefix + id
         }

@@ -22,6 +22,7 @@ let package = Package(
         .library(name: "Launcher", targets: ["Launcher"]),
         .library(name: "RemoteUI", targets: ["RemoteUI"]),
         .library(name: "Plugins", targets: ["Plugins"]),
+        .library(name: "AITool", targets: ["AITool"]),
         .library(name: "Updates", targets: ["Updates"]),
     ],
     dependencies: [
@@ -76,6 +77,7 @@ let package = Package(
         ),
         .target(name: "Launcher", dependencies: ["FooCore", "FooUI"], resources: strings, swiftSettings: mainActor),
         .target(name: "RemoteUI", dependencies: ["FooCore", "FooUI"], resources: strings, swiftSettings: mainActor),
+        .target(name: "AITool", dependencies: ["FooCore", "FooUI"], resources: strings, swiftSettings: mainActor),
         .target(name: "Plugins", dependencies: ["FooCore", "FooUI"], resources: strings, swiftSettings: mainActor),
 
         .testTarget(name: "FooProtocolTests", dependencies: ["FooProtocol", "FooCLIKit"]),
@@ -94,6 +96,7 @@ let package = Package(
                 "Launcher",
                 "RemoteUI",
                 "Plugins",
+                "AITool",
             ],
             swiftSettings: mainActor,
         ),

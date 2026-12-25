@@ -2061,6 +2061,17 @@
         }
       }
     },
+    "Use AI models" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用 AI 模型"
+          }
+        }
+      }
+    },
     "Uses Sparkle by the Sparkle Project, MIT License." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2123,6 +2134,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "窗口"
+          }
+        }
+      }
+    },
+    "With your accounts, which may cost money." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用你的账户，可能产生费用。"
           }
         }
       }

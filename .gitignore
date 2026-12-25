@@ -7,3 +7,4 @@ xcuserdata
 *.xcresult
 /App/Info.plist
 /App/Foo.entitlements
+node_modules

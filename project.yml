@@ -46,6 +46,10 @@ targets:
     sources:
       - path: App
         excludes: [Info.plist, Foo.entitlements]
+      # Built by `make sidecar`.
+      - path: build/sidecar
+        type: folder
+        buildPhase: resources
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(FOO_BUNDLE_ID)
@@ -86,7 +90,7 @@ targets:
         com.apple.security.device.audio-input: true
     dependencies:
       - package: FooKit
-        products: [FooProtocol, FooCore, FooUI, CaptureEngine, CaptureUI, Annotation, ScreenshotTool, RecordingTool, Launcher, RemoteUI, Plugins, Updates]
+        products: [FooProtocol, FooCore, FooUI, CaptureEngine, CaptureUI, Annotation, ScreenshotTool, RecordingTool, Launcher, RemoteUI, Plugins, AITool, Updates]
       - target: FooCLI
         embed: true
         codeSign: true

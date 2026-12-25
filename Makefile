@@ -3,9 +3,15 @@ DERIVED := build
 XCODEBUILD := xcodebuild -project Foo.xcodeproj -scheme Foo -derivedDataPath $(DERIVED) -destination 'platform=macOS,arch=arm64' -quiet
 APP := $(DERIVED)/Build/Products/$(CONFIG)/Foo.app
 
-.PHONY: gen build test run stop install format e2e dist publish clean
+.PHONY: sidecar gen build test run stop install format e2e dist publish clean
 
-gen: ## Generate Foo.xcodeproj from project.yml
+sidecar: ## Bundle the program for AI models, which needs Bun
+	@rm -rf $(DERIVED)/sidecar
+	@cd sidecar && bun install --frozen-lockfile --ignore-scripts --silent
+	@cd sidecar && bun run --silent build >/dev/null
+	@cp sidecar/runtime.json $(DERIVED)/sidecar/
+
+gen: sidecar ## Generate Foo.xcodeproj from project.yml
 	@xcodegen generate --quiet
 
 build: gen ## Build the app (CONFIG=Debug|Release)
@@ -13,6 +19,7 @@ build: gen ## Build the app (CONFIG=Debug|Release)
 
 test: ## Check the translations and run the unit tests
 	@python3 scripts/strings.py
+	@cd sidecar && bun install --frozen-lockfile --ignore-scripts --silent && bun run --silent check && bun test
 	@cd Packages/FooKit && xcodebuild test -scheme FooKit-Package -destination 'platform=macOS,arch=arm64' -derivedDataPath ../../$(DERIVED)/tests -quiet
 
 run: build stop ## Build and launch the app

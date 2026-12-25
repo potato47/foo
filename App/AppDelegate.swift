@@ -1,3 +1,4 @@
+import AITool
 import AppKit
 import CaptureUI
 import FooCore
@@ -52,7 +53,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             isBlocked: { SelectionOverlay.isActive },
             willShow: { [unowned self] in statusItem.close() },
         )
-        registry = CommandRegistry(modules: [screenshots, recordings, plugins, library, launcher, remoteUI, shell])
+        registry = CommandRegistry(modules: [
+            screenshots, recordings, plugins, AIModule(), library, launcher, remoteUI, shell,
+        ])
         launcher.registry = registry
         plugins.commandsDidChange = { [registry] in registry!.commandsDidChange() }
         statusItem = StatusItemController(registry: registry)

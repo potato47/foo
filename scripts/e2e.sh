@@ -118,6 +118,41 @@ is "completions are complete" "$($bare --generate-completion-script fish | grep 
 exits "wrong token" 6 $wrong ui alert "e2e" --timeout 1
 exits "wrong token for status" 6 $wrong status
 
+print "AI models"
+[[ $allowed != *" ai "* ]] && exits "model without a token" 6 $bare ai ask "e2e"
+# Only the user can add the server and allow it.
+if $foo ai models 2>/dev/null | grep -q ' e2e/test '; then
+    bun $root/sidecar/test/server.ts 28711 $dir/server.log & windows+=($!)
+    for _ in {1..50}; do nc -z 127.0.0.1 28711 2>/dev/null && break; sleep 0.1; done
+    ask=($foo ai ask --model e2e/test)
+    is "answers" "$($ask 你好)" "user: 你好 (0 images)"
+    is "file from standard input" "$(print -n text | $ask 你好 --file -)" $'user: <input>\ntext\n</input>|你好 (0 images)'
+    is "whole message" "$($ask 你好 --json | plutil -extract usage.output raw -)" 5
+    # The start is enough to recognize the format.
+    print -n '\x89PNG' > $dir/image
+    exits "image for a model without eyes" 64 $ask 你好 --file $dir/image
+    exits "unknown model" 64 $foo ai ask 你好 --model e2e/none
+    exits "wrong name of a model" 64 $foo ai ask 你好 --model none
+    exits "time limit" 1 $ask slow --timeout 1
+    $ask slow >/dev/null & asking=$!
+    # A background job of a script ignores SIGINT.
+    sleep 1; : > $dir/server.log; kill -TERM $asking; sleep 1
+    is "ends the request with the caller" "$(<$dir/server.log)" closed
+    tools='"tools":[{"name":"weather","description":"","parameters":{"type":"object","properties":{}}}]'
+    user='{"role":"user","content":"Cold?"}'
+    events=$(print -r -- '{"model":"e2e/test","context":{"messages":['$user'],'$tools'}}' | $foo ai stream)
+    has "tool call" $events '"id":"call_1","name":"weather"'
+    message=$(print -r -- $events | tail -1 | plutil -extract message json -o - -)
+    result='{"role":"toolResult","toolCallId":"call_1","toolName":"weather","content":"-3"}'
+    events=$(print -r -- '{"model":"e2e/test","context":{"messages":['$user,$message,$result'],'$tools'}}' | $foo ai stream)
+    has "answer to the result of a tool" $events "tool: "
+    print -r -- '{"model":"e2e/test","context":{"messages":['$user']},"options":{"headers":{}}}' > $dir/request.json
+    exits "option that is not allowed" 64 sh -c "$foo ai stream < $dir/request.json"
+else
+    print "  skipped: in Settings › AI, add the server “e2e” (http://127.0.0.1:28711/v1, model “test”)," \
+        "and allow “ai” for this token"
+fi
+
 print "Plugins"
 example=$root/examples/plugins/counter
 has "guide needs no token" "$($bare plugin guide)" FOO_PLUGIN_SECRET

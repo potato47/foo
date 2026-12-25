@@ -909,3 +909,80 @@ public struct ExportCommand: RemoteCommand {
         "\(input) → \(output)"
     }
 }
+
+// MARK: - AI
+
+/// A model that can be used with the accounts of the user.
+public struct AIModel: Codable, Sendable, Equatable, Identifiable {
+    /// `<provider>/<model>`. The part after the first slash may contain more of them.
+    public let id: String
+    public let name: String
+    /// The name of the provider.
+    public let provider: String
+    /// In tokens. Nil if it is not known.
+    public let contextWindow: Int?
+    public let readsImages: Bool
+    /// Whether `reasoning` has an effect.
+    public let reasons: Bool
+
+    public init(
+        id: String, name: String, provider: String, contextWindow: Int?, readsImages: Bool, reasons: Bool,
+    ) {
+        self.id = id
+        self.name = name
+        self.provider = provider
+        self.contextWindow = contextWindow
+        self.readsImages = readsImages
+        self.reasons = reasons
+    }
+}
+
+public struct AIModelsCommand: RemoteCommand {
+    public static let name = "ai.models"
+
+    public struct Response: Codable, Sendable, Equatable {
+        public let models: [AIModel]
+        /// Used by requests that do not name a model.
+        public let defaultModel: String?
+
+        public init(models: [AIModel], defaultModel: String?) {
+            self.models = models
+            self.defaultModel = defaultModel
+        }
+    }
+
+    public init() {}
+
+    public var scope: CommandScope? {
+        .ai
+    }
+}
+
+/// Sends a conversation to a model. Each event is one JSON object of pi-ai.
+public struct AIStreamCommand: StreamingCommand {
+    public typealias Event = String
+    public typealias Response = Acknowledgement
+    public static let name = "ai.stream"
+
+    /// JSON with `model`, `context` and `options`. The sidecar checks it.
+    public let request: String
+    /// Gives up after this many seconds.
+    public let timeout: Double?
+
+    public init(request: String, timeout: Double?) {
+        self.request = request
+        self.timeout = timeout
+    }
+
+    public var scope: CommandScope? {
+        .ai
+    }
+
+    /// Only something that can be the name of a model, because a caller may
+    /// write anything there.
+    public var auditDetail: String? {
+        struct Header: Decodable { let model: String? }
+        let model = try? JSONDecoder().decode(Header.self, from: Data(request.utf8)).model
+        return model?.wholeMatch(of: /[\w.\-]+\/[\w.\-\/:@]{1,100}/) == nil ? nil : model
+    }
+}

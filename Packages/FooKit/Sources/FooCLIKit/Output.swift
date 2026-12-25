@@ -18,7 +18,7 @@ extension FooSubcommand {
     func send<Command: RemoteCommand>(
         _ command: Command, print describe: (Command.Response) -> String?,
     ) async throws -> Command.Response {
-        do {
+        try await reportingErrors(asJSON: options.json) {
             let response = try await AppLocator.client().send(command)
             if options.json {
                 try Console.printJSON(response)
@@ -26,8 +26,19 @@ extension FooSubcommand {
                 print(description)
             }
             return response
+        }
+    }
+}
+
+extension AsyncParsableCommand {
+    /// Prints what goes wrong and ends with the exit status that belongs to it.
+    func reportingErrors<Result>(
+        asJSON isJSON: Bool, _ body: () async throws -> Result,
+    ) async throws -> Result {
+        do {
+            return try await body()
         } catch let error as RemoteError {
-            if options.json {
+            if isJSON {
                 try Console.printJSON(ResponseEnvelope<Acknowledgement>(error: error))
             } else if error.code != .cancelled {
                 Console.error(error.message)

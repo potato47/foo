@@ -6,7 +6,8 @@ public struct FooCLI: AsyncParsableCommand {
     static let commands = CommandList(
         .init(Capture.self, .capture), .init(Record.self, .record), .init(Export.self, .export),
         .init(OCR.self, .ocr), .init(Pin.self, .pin), .init(PickColor.self, .color),
-        .init(Search.self, .search, .open), .init(UI.self, .ui), .init(Plugin.self),
+        .init(Search.self, .search, .open), .init(UI.self, .ui), .init(AI.self, .ai),
+        .init(Plugin.self),
         .init(List.self, .list),
         .init(History.self, .history), .init(Config.self, .readConfig, .writeConfig),
         .init(Panel.self, .panel), .init(Settings.self, .settings), .init(Status.self),

@@ -29,6 +29,8 @@ struct CommandScopeTests {
         #expect(RecordStartCommand(target: .selectArea).scope == .record)
         #expect(RecordControlCommand(action: .stop).scope == .record)
         #expect(ExportCommand(input: "a", output: "b").scope == .export)
+        #expect(AIModelsCommand().scope == .ai)
+        #expect(AIStreamCommand(request: "", timeout: nil).scope == .ai)
         #expect(PluginListCommand().scope == nil)
         #expect(call.scope == .plugin("counter"))
         #expect(PluginOpenCommand(plugin: "counter").scope == .plugin("counter"))
@@ -42,7 +44,7 @@ struct CommandScopeTests {
     @Test func `keeps the names of scopes`() {
         let names = [
             "capture", "record", "ocr", "color", "list", "ui", "pin", "panel", "settings", "search", "history",
-            "export", "open", "config.get", "config.set", "plugins",
+            "export", "open", "config.get", "config.set", "ai", "plugins",
         ]
         #expect(CommandScope.builtIn.map(\.rawValue) == names)
         #expect(names.map(CommandScope.init) == CommandScope.builtIn)
@@ -72,6 +74,15 @@ struct CommandScopeTests {
             #expect(command.auditDetail == nil)
         }
         #expect(ChooseCommand(question: question, choices: ["secret"]).auditDetail == nil)
+        for (model, detail) in [
+            (#""a/b/c:free""#, "a/b/c:free"), (#""a secret/question""#, nil), (#""secret""#, nil), ("null", nil), (
+                "{",
+                nil,
+            ),
+        ] as [(String, String?)] {
+            let request = #"{"context":{"messages":["secret"]},"model":\#(model)}"#
+            #expect(AIStreamCommand(request: request, timeout: nil).auditDetail == detail)
+        }
     }
 
     /// The app writes this for any numbers a caller sends.
@@ -113,7 +124,7 @@ struct HelpTests {
     @Test(arguments: [["--help"], ["-h"], ["help"]]) func `lists what the caller may do`(arguments: [String]) {
         let text = help(arguments, allowing: [.ui, .open])
         #expect(commands(in: text) == ["search", "ui", "plugin", "status"])
-        #expect(text.contains("11"))
+        #expect(text.contains("12"))
     }
 
     /// Without it, nobody would find the guide.

@@ -75,7 +75,7 @@ dist() {
     mkdir -p $feed
 
     step "Archive Foo $version ($build)"
-    xcodegen generate --quiet
+    make gen
     xcodebuild archive -project Foo.xcodeproj -scheme Foo -configuration Release \
         -derivedDataPath build -destination 'generic/platform=macOS' -archivePath $out/Foo.xcarchive -quiet
     # The export also signs the helpers inside Sparkle.

@@ -23,6 +23,9 @@ struct CommandLineTests {
         ["ui", "input", "Password", "--secure", "--json"], ["ui", "choose", "Which?"],
         ["ui", "choose", "Which?", "a", "b", "--selected", "b"],
         ["ui", "choose", "Which?", "a", "b", "--selected", "b", "--selected", "a", "--multiple"],
+        ["ai", "ask", "Why?"], ["ai", "ask", "-", "-f", "a.png", "--file", "b.txt", "--json"], ["ai", "stream"],
+        ["ai", "ask", "Why?", "-f", "-", "-m", "a/b", "--system", "x", "--reasoning", "low", "--timeout", "3"],
+        ["ai", "models", "--json"],
     ])
     func accepts(_ arguments: [String]) throws {
         _ = try FooCLI.parseAsRoot(arguments)
@@ -45,6 +48,8 @@ struct CommandLineTests {
         ["ui", "input", "x", "--secure", "--multiline"], ["ui", "input", "x", "--secure", "--default", "y"],
         ["ui", "choose", "x", "a", "--selected", "b"],
         ["ui", "choose", "x", "a", "b", "--selected", "a", "--selected", "b"],
+        ["ai", "ask"], ["ai", "ask", " "], ["ai", "ask", "-", "--file", "-"], ["ai", "ask", "x", "--timeout", "0"],
+        ["ai", "ask", "x", "--reasoning", "much"], ["ai", "stream", "--json"],
     ])
     func rejects(_ arguments: [String]) {
         #expect(throws: (any Error).self) { try FooCLI.parseAsRoot(arguments) }
@@ -94,6 +99,26 @@ struct CommandLineTests {
         ])]))
         #expect(value.description == text)
         #expect(JSONValue.string("b").description == "b" && JSONValue.string("").description == #""""#)
+    }
+
+    @Test func `writes A question in the format of the sidecar`() throws {
+        let image = Data([0x89, 0x50, 0x4E, 0x47, 0xFF])
+        let request = try AIRequest(
+            model: "a/b", system: nil, question: "Why?",
+            files: [.init(image, name: "a.txt"), .init(Data("text".utf8), name: "b.txt")], reasoning: .low,
+        )
+        #expect(try request.json() == """
+        {"context":{"messages":[{"content":[{"data":"iVBOR/8=","mimeType":"image/png","type":"image"},\
+        {"text":"<file name=\\"b.txt\\">\\ntext\\n</file>","type":"text"},{"text":"Why?","type":"text"}],\
+        "role":"user"}]},"model":"a/b","options":{"reasoning":"low"}}
+        """)
+        #expect(throws: (any Error).self) { try AIRequest.Part(Data([0xFF, 0xFE, 0x00]), name: "x") }
+    }
+
+    @Test func `reads the events of A model`() throws {
+        #expect(try AIEvent(#"{"type":"text_delta","contentIndex":0,"delta":"你好"}"#) == .text("你好"))
+        #expect(try AIEvent(#"{"type":"thinking_delta","contentIndex":0,"delta":"Hm"}"#) == .other)
+        #expect(try AIEvent(#"{"type":"done","message":{"a":1}}"#) == .done(.object(["a": .integer(1)])))
     }
 
     @Test func `makes paths absolute`() {
