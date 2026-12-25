@@ -70,7 +70,8 @@ public final class PluginsModule: FooModule {
     public func register(with router: RemoteRouter, settings _: SettingsStore) {
         router.handle(PluginListCommand.self) { [unowned self] _ in available }
         router.handle(PluginCallCommand.self) { [unowned self] command in
-            try await PluginCallCommand.Response(text: call(command))
+            let answer = try await call(command)
+            return (try? JSONDecoder().decode(JSONValue.self, from: Data(answer.utf8))) ?? .string(answer)
         }
         router.handle(PluginOpenCommand.self) { [unowned self] command in
             guard let service = store.services[command.plugin] else { throw isOff(command.plugin) }
@@ -138,10 +139,7 @@ public final class PluginsModule: FooModule {
         guard let interface = service.manifest.interfaces.first(where: { $0.name == command.interface }) else {
             throw FooError.invalid(tr("The plugin “\(command.plugin)” has no interface “\(command.interface)”."))
         }
-        let arguments = Data(command.arguments.utf8)
-        guard (try? JSONSerialization.jsonObject(with: arguments, options: .fragmentsAllowed)) != nil else {
-            throw FooError.invalid(tr("The arguments are not valid JSON."))
-        }
+        let arguments = try WireFormat.encoder().encode(command.arguments)
         let endpoint = try await service.endpoint(until: deadline)
         return try await PluginRequest.send(arguments, to: interface.path, at: endpoint, until: deadline)
     }

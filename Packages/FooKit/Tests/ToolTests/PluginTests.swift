@@ -655,18 +655,22 @@ struct PluginsModuleTests {
         #expect(try await router.send(PluginListCommand()).map(\.id) == ["a", "b", "quiet"])
 
         func call(_ plugin: String, _ interface: String = "add") -> PluginCallCommand {
-            PluginCallCommand(plugin: plugin, interface: interface, arguments: #"{"by":"private"}"#, timeout: 20)
+            PluginCallCommand(
+                plugin: plugin,
+                interface: interface,
+                arguments: .object(["by": .string("private")]),
+                timeout: 20,
+            )
         }
-        #expect(try await router.send(call("a")).text == #"yes {"by":"private"}"#)
+        #expect(try await router.send(call("a")) == .string(#"yes {"by":"private"}"#))
         await fails(call("a", "remove"), .invalidRequest)
-        await fails(PluginCallCommand(plugin: "a", interface: "add", arguments: "{", timeout: 1), .invalidRequest)
         try access.set(.plugin, isAllowed: false)
         await fails(call("a"), .notAllowed)
         await fails(PluginListCommand(), .notAllowed)
         try access.set(.plugin, isAllowed: true)
         audit.load()
         let calls = audit.entries.filter { $0.command == "plugin.call" }
-        #expect(calls.count == 4 && calls.first?.detail == "a add")
+        #expect(calls.count == 3 && calls.first?.detail == "a add")
         #expect(try !String(decoding: WireFormat.encoder().encode(calls), as: UTF8.self).contains("private"))
 
         try store.setEnabled(false, #require(store.installed.first))

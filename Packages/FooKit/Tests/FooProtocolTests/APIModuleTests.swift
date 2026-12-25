@@ -7,7 +7,7 @@ import Testing
 struct APIModuleTests {
     private let rect = ScreenRect(x: 0, y: 0, width: 800, height: 600)
     private let question = Question("Secret question", detail: "Secret detail")
-    private let call = PluginCallCommand(plugin: "counter", interface: "add", arguments: "\"secret\"", timeout: nil)
+    private let call = PluginCallCommand(plugin: "counter", interface: "add", arguments: .string("secret"))
 
     /// The settings and plugins store these texts.
     @Test func `keeps the names of modules`() {
@@ -32,7 +32,7 @@ struct APIModuleTests {
         #expect(StatusCommand.isAlwaysAllowed && !ConfigGetCommand.isAlwaysAllowed)
     }
 
-    @Test func `describes calls without private text`() {
+    @Test func `describes calls without private text`() throws {
         var capture = CaptureCommand(target: .area(rect))
         #expect(capture.auditDetail == "area 0,0,800,600")
         capture.output = "/tmp/a.png"
@@ -47,13 +47,10 @@ struct APIModuleTests {
         }
         #expect(ChooseCommand(question: question, choices: ["secret"]).auditDetail == nil)
         for (model, detail) in [
-            (#""a/b/c:free""#, "a/b/c:free"), (#""a secret/question""#, nil), (#""secret""#, nil), ("null", nil), (
-                "{",
-                nil,
-            ),
+            (#""a/b/c:free""#, "a/b/c:free"), (#""a secret/question""#, nil), (#""secret""#, nil), ("null", nil),
         ] as [(String, String?)] {
             let request = #"{"context":{"messages":["secret"]},"model":\#(model)}"#
-            #expect(AIStreamCommand(request: request, timeout: nil).auditDetail == detail)
+            #expect(try AIStreamCommand(json: Data(request.utf8)).auditDetail == detail)
         }
     }
 
@@ -69,7 +66,7 @@ struct APIModuleTests {
         let (header, json) = try RequestHeader.split(request)
         #expect(header.command == "tool.screenshot.pin" && header.version == WireFormat.version)
         #expect(header.caller == caller)
-        #expect(try WireFormat.decoder().decode(PinCommand.self, from: json).path == "/a\nb")
+        #expect(try PinCommand(json: json).path == "/a\nb")
         #expect(RemoteError(.notAllowed, "").exitStatus == 6)
     }
 

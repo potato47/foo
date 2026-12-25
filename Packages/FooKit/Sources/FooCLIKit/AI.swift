@@ -26,22 +26,6 @@ struct AI: AsyncParsableCommand {
         subcommands: [Ask.self, Stream.self, Models.self],
     )
 
-    struct TimeLimit: ParsableArguments {
-        @Option(help: ArgumentHelp(
-            text("Give up after this many seconds.", "超过指定秒数后放弃。"), valueName: "seconds",
-        ))
-        var timeout: Double?
-
-        func validate() throws {
-            if let timeout, !(timeout > 0 && timeout <= 86400) {
-                throw ValidationError(text(
-                    "--timeout must be more than 0 and at most 86400.",
-                    "--timeout 必须大于 0，且不超过 86400。",
-                ))
-            }
-        }
-    }
-
     // MARK: ask
 
     enum Reasoning: String, ExpressibleByArgument, CaseIterable, Encodable {
@@ -80,7 +64,11 @@ struct AI: AsyncParsableCommand {
         @Option(help: ArgumentHelp(text("How much the model thinks first.", "思考的强度。")))
         var reasoning: Reasoning?
 
-        @OptionGroup var limit: TimeLimit
+        @Option(help: ArgumentHelp(
+            text("Give up after this many seconds.", "超过指定秒数后放弃。"), valueName: "seconds",
+        ))
+        var timeout: Double?
+
         @OptionGroup var options: GlobalOptions
 
         func validate() throws {
@@ -92,17 +80,23 @@ struct AI: AsyncParsableCommand {
             if question.allSatisfy(\.isWhitespace) {
                 throw ValidationError(text("The question is empty.", "问题为空。"))
             }
+            if let timeout, !(timeout > 0 && timeout <= 86400) {
+                throw ValidationError(text(
+                    "--timeout must be more than 0 and at most 86400.",
+                    "--timeout 必须大于 0，且不超过 86400。",
+                ))
+            }
         }
 
         func run() async throws {
-            let question = try question == "-" ? AIRequest.string(AIRequest.standardInput(), name: "-") : question
-            let request = try AIRequest(
+            let question = try question == "-" ? AIQuestion.string(AIQuestion.standardInput(), name: "-") : question
+            let request = try AIQuestion(
                 model: model, system: system, question: question,
-                files: file.map { try AIRequest.Part(file: $0) }, reasoning: reasoning,
+                files: file.map { try AIQuestion.Part(file: $0) }, reasoning: reasoning, timeout: timeout,
             )
             var message: JSONValue?, endsLine = true
             let isJSON = options.json
-            try await stream(request.json(), timeout: limit.timeout, asJSON: isJSON) { event in
+            try await stream(request.json(), asJSON: isJSON) { event in
                 switch try AIEvent(event) {
                 case let .text(text) where !isJSON:
                     endsLine = text.hasSuffix("\n")
@@ -139,9 +133,9 @@ struct AI: AsyncParsableCommand {
                   {"model": "<provider>/<model>",
                    "context": {"systemPrompt": "…", "messages": [{"role": "user", "content": "…"}], "tools": [
                      {"name": "weather", "description": "…", "parameters": {"type": "object", "properties": {}}}]},
-                   "options": {"reasoning": "low", "maxTokens": 1000}}
+                   "options": {"reasoning": "low", "maxTokens": 1000}, "timeout": 60}
 
-                “model”, “systemPrompt”, “tools” and “options” can be left out. The options are reasoning, maxTokens, \
+                “model”, “systemPrompt”, “tools”, “options” and “timeout” can be left out. The options are reasoning, maxTokens, \
                 temperature, sessionId, toolChoice and cacheRetention.
 
                 Prints one JSON object per line. Text is in “delta” of text_delta. The last one is done, with the \
@@ -155,9 +149,9 @@ struct AI: AsyncParsableCommand {
                   {"model": "<服务商>/<模型>",
                    "context": {"systemPrompt": "…", "messages": [{"role": "user", "content": "…"}], "tools": [
                      {"name": "weather", "description": "…", "parameters": {"type": "object", "properties": {}}}]},
-                   "options": {"reasoning": "low", "maxTokens": 1000}}
+                   "options": {"reasoning": "low", "maxTokens": 1000}, "timeout": 60}
 
-                “model”“systemPrompt”“tools”和“options”可以省略。可用的选项有 reasoning、maxTokens、temperature、\
+                “model”“systemPrompt”“tools”“options”和“timeout”（秒）可以省略。可用的选项有 reasoning、maxTokens、temperature、\
                 sessionId、toolChoice 和 cacheRetention。
 
                 每行输出一个 JSON 对象，文字在 text_delta 的“delta”中。最后一个是 done（“message”为完整的消息）或 error。\
@@ -168,11 +162,8 @@ struct AI: AsyncParsableCommand {
             ),
         )
 
-        @OptionGroup var limit: TimeLimit
-
         func run() async throws {
-            let request = try AIRequest.string(AIRequest.standardInput(), name: "-")
-            try await stream(request, timeout: limit.timeout, asJSON: false) { event in
+            try await stream(AIQuestion.standardInput(), asJSON: false) { event in
                 FileHandle.standardOutput.write(event + Data("\n".utf8))
             }
         }
@@ -208,21 +199,28 @@ struct AI: AsyncParsableCommand {
 private extension AsyncParsableCommand {
     /// `atEnd` runs before an error is printed as well.
     func stream(
-        _ request: String, timeout: Double?, asJSON isJSON: Bool,
+        _ request: Data, asJSON isJSON: Bool,
         onEvent: (Data) throws -> Void, atEnd: () -> Void = {},
     ) async throws {
         // The app would only see a broken message.
-        guard request.utf8.count < Frame.maximumLength * 3 / 4 else {
+        guard request.count < Frame.maximumLength * 3 / 4 else {
             throw ValidationError(text(
                 "The request is too large. With all files, it may have about 12 MB.",
                 "请求过大，连同所有文件不能超过约 12 MB。",
             ))
         }
+        let command: AIStreamCommand
+        do {
+            command = try AIStreamCommand(json: request)
+        } catch {
+            throw ValidationError(text(
+                "The request is not valid JSON, or “model” or “timeout” is wrong.",
+                "请求不是有效的 JSON，或者“model”或“timeout”有误。",
+            ))
+        }
         try await reportingErrors(asJSON: isJSON) {
             defer { atEnd() }
-            _ = try await AppLocator.client().send(
-                AIStreamCommand(request: request, timeout: timeout), onEvent: onEvent,
-            )
+            _ = try await AppLocator.client().send(command, onEvent: onEvent)
         }
     }
 }
@@ -249,7 +247,7 @@ enum AIEvent: Equatable {
 }
 
 /// A question in the format of `foo ai stream`.
-struct AIRequest: Encodable {
+struct AIQuestion: Encodable {
     enum Part: Encodable, Equatable {
         case text(String)
         case image(Data, type: String)
@@ -272,7 +270,7 @@ struct AIRequest: Encodable {
         /// `-` is standard input.
         init(file: String) throws {
             guard file != "-" else {
-                try self.init(AIRequest.standardInput(), name: "-")
+                try self.init(AIQuestion.standardInput(), name: "-")
                 return
             }
             let data: Data
@@ -290,7 +288,7 @@ struct AIRequest: Encodable {
                 self = .image(data, type: type)
                 return
             }
-            let content = try AIRequest.string(data, name: name)
+            let content = try AIQuestion.string(data, name: name)
             self = .text(name == "-" ? "<input>\n\(content)\n</input>" : "<file name=\"\(name)\">\n\(content)\n</file>")
         }
 
@@ -322,18 +320,23 @@ struct AIRequest: Encodable {
     private let model: String?
     private let context: Context
     private let options: Options
+    private let timeout: Double?
 
-    init(model: String?, system: String?, question: String, files: [Part], reasoning: AI.Reasoning?) {
+    init(
+        model: String?, system: String?, question: String, files: [Part],
+        reasoning: AI.Reasoning? = nil, timeout: Double? = nil,
+    ) {
         self.model = model
         context = Context(systemPrompt: system, messages: [Message(content: files + [.text(question)])])
         options = Options(reasoning: reasoning)
+        self.timeout = timeout
     }
 
-    func json() throws -> String {
+    func json() throws -> Data {
         let encoder = JSONEncoder()
         // Base64 contains many slashes.
         encoder.outputFormatting = [.withoutEscapingSlashes, .sortedKeys]
-        return try String(decoding: encoder.encode(self), as: UTF8.self)
+        return try encoder.encode(self)
     }
 
     static func standardInput() throws -> Data {

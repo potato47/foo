@@ -58,7 +58,7 @@ public enum ImageFormat: String, Codable, Sendable, CaseIterable {
 
 // MARK: - App
 
-public struct StatusCommand: RemoteCommand {
+public struct StatusCommand: RemoteCommand, Codable {
     public static let module = APIModule.app
     public static let action = "status"
     /// Otherwise nobody could find out what is allowed.
@@ -88,7 +88,7 @@ public struct StatusCommand: RemoteCommand {
     public init() {}
 }
 
-public struct OpenSettingsCommand: RemoteCommand {
+public struct OpenSettingsCommand: RemoteCommand, Codable {
     public typealias Response = Acknowledgement
     public static let module = APIModule.app
     public static let action = "settings"
@@ -99,7 +99,7 @@ public struct OpenSettingsCommand: RemoteCommand {
     }
 }
 
-public struct ShowPanelCommand: RemoteCommand {
+public struct ShowPanelCommand: RemoteCommand, Codable {
     public typealias Response = Acknowledgement
     public static let module = APIModule.app
     public static let action = "panel"
@@ -121,7 +121,7 @@ public struct SettingEntry: Codable, Sendable, Equatable {
     }
 }
 
-public struct ConfigGetCommand: RemoteCommand {
+public struct ConfigGetCommand: RemoteCommand, Codable {
     public typealias Response = [SettingEntry]
     public static let module = APIModule.app
     public static let action = "config.get"
@@ -136,7 +136,7 @@ public struct ConfigGetCommand: RemoteCommand {
     }
 }
 
-public struct ConfigSetCommand: RemoteCommand {
+public struct ConfigSetCommand: RemoteCommand, Codable {
     public typealias Response = SettingEntry
     public static let module = APIModule.app
     public static let action = "config.set"
@@ -197,7 +197,7 @@ public struct MicrophoneInfo: Codable, Sendable, Equatable {
     }
 }
 
-public struct ListDisplaysCommand<Tool: APITool>: RemoteCommand {
+public struct ListDisplaysCommand<Tool: APITool>: RemoteCommand, Codable {
     public typealias Response = [DisplayInfo]
     public static var module: APIModule {
         Tool.module
@@ -210,7 +210,7 @@ public struct ListDisplaysCommand<Tool: APITool>: RemoteCommand {
     public init() {}
 }
 
-public struct ListWindowsCommand<Tool: APITool>: RemoteCommand {
+public struct ListWindowsCommand<Tool: APITool>: RemoteCommand, Codable {
     public typealias Response = [WindowInfo]
     public static var module: APIModule {
         Tool.module
@@ -223,7 +223,7 @@ public struct ListWindowsCommand<Tool: APITool>: RemoteCommand {
     public init() {}
 }
 
-public struct ListMicrophonesCommand: RemoteCommand {
+public struct ListMicrophonesCommand: RemoteCommand, Codable {
     public typealias Response = [MicrophoneInfo]
     public static let module = APIModule.recording
     public static let action = "microphones"
@@ -247,7 +247,7 @@ public struct HistoryEntry: Codable, Sendable, Equatable {
 }
 
 /// The latest files of one tool.
-public struct HistoryCommand<Tool: APITool>: RemoteCommand {
+public struct HistoryCommand<Tool: APITool>: RemoteCommand, Codable {
     public typealias Response = [HistoryEntry]
     public static var module: APIModule {
         Tool.module
@@ -261,15 +261,19 @@ public struct HistoryCommand<Tool: APITool>: RemoteCommand {
     public init(limit: Int) {
         self.limit = limit
     }
+
+    public init(from decoder: any Decoder) throws {
+        limit = try decoder.container(keyedBy: CodingKeys.self).decode(.limit, or: 20)
+    }
 }
 
 // MARK: - Screenshots
 
-public struct CaptureCommand: RemoteCommand {
+public struct CaptureCommand: RemoteCommand, Codable {
     public static let module = APIModule.screenshot
     public static let action = "capture"
 
-    public enum Target: Codable, Sendable, Equatable {
+    public enum Target: Sendable, Equatable {
         /// The user selects an area.
         case selectArea
         case area(ScreenRect)
@@ -316,6 +320,54 @@ public struct CaptureCommand: RemoteCommand {
         self.target = target
     }
 
+    private enum CodingKeys: CodingKey {
+        case delay, output, format, copies, pins, recognizesText, annotates, showsCursor, includesShadow, isTransient
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let fields = try TargetFields(from: decoder)
+        target = switch fields.kind {
+        case .area: fields.rect.map(Target.area) ?? .selectArea
+        case .window: fields.window.map(Target.window) ?? .selectWindow
+        case .screen: .screen(fields.display)
+        case .scroll: .scroll(fields.rect)
+        }
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        delay = try container.decode(.delay, or: 0)
+        output = try container.decodeIfPresent(String.self, forKey: .output)
+        format = try container.decodeIfPresent(ImageFormat.self, forKey: .format)
+        copies = try container.decode(.copies, or: false)
+        pins = try container.decode(.pins, or: false)
+        recognizesText = try container.decode(.recognizesText, or: false)
+        annotates = try container.decode(.annotates, or: false)
+        showsCursor = try container.decodeIfPresent(Bool.self, forKey: .showsCursor)
+        includesShadow = try container.decodeIfPresent(Bool.self, forKey: .includesShadow)
+        isTransient = try container.decode(.isTransient, or: false)
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        let fields = switch target {
+        case .selectArea: TargetFields(.area)
+        case let .area(rect): TargetFields(.area, rect: rect)
+        case .selectWindow: TargetFields(.window)
+        case let .window(id): TargetFields(.window, window: id)
+        case let .screen(id): TargetFields(.screen, display: id)
+        case let .scroll(rect): TargetFields(.scroll, rect: rect)
+        }
+        try fields.encode(to: encoder)
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(delay, forKey: .delay)
+        try container.encodeIfPresent(output, forKey: .output)
+        try container.encodeIfPresent(format, forKey: .format)
+        try container.encode(copies, forKey: .copies)
+        try container.encode(pins, forKey: .pins)
+        try container.encode(recognizesText, forKey: .recognizesText)
+        try container.encode(annotates, forKey: .annotates)
+        try container.encodeIfPresent(showsCursor, forKey: .showsCursor)
+        try container.encodeIfPresent(includesShadow, forKey: .includesShadow)
+        try container.encode(isTransient, forKey: .isTransient)
+    }
+
     public var auditDetail: String? {
         let area = switch target {
         case .selectArea: "area"
@@ -346,7 +398,7 @@ public struct RecognizedText: Codable, Sendable, Equatable {
     }
 }
 
-public struct RecognizeTextCommand: RemoteCommand {
+public struct RecognizeTextCommand: RemoteCommand, Codable {
     public typealias Response = RecognizedText
     public static let module = APIModule.screenshot
     public static let action = "ocr"
@@ -361,7 +413,7 @@ public struct RecognizeTextCommand: RemoteCommand {
     }
 }
 
-public struct PinCommand: RemoteCommand {
+public struct PinCommand: RemoteCommand, Codable {
     public typealias Response = Acknowledgement
     public static let module = APIModule.screenshot
     public static let action = "pin"
@@ -375,7 +427,7 @@ public struct PinCommand: RemoteCommand {
     }
 }
 
-public struct PickColorCommand: RemoteCommand {
+public struct PickColorCommand: RemoteCommand, Codable {
     public static let module = APIModule.screenshot
     public static let action = "color"
 
@@ -396,7 +448,8 @@ public struct PickColorCommand: RemoteCommand {
 
 // MARK: - User interface for other programs
 
-/// What every question shows, whatever its answer looks like.
+/// What every question shows, whatever its answer looks like. As JSON, these are
+/// members of the command itself.
 public struct Question: Codable, Sendable, Equatable {
     public var message: String
     public var detail: String?
@@ -411,9 +464,17 @@ public struct Question: Codable, Sendable, Equatable {
         self.source = source
         self.timeout = timeout
     }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        message = try container.decode(String.self, forKey: .message)
+        detail = try container.decodeIfPresent(String.self, forKey: .detail)
+        source = try container.decodeIfPresent(String.self, forKey: .source)
+        timeout = try container.decodeTimeout(.timeout)
+    }
 }
 
-public struct ConfirmCommand: RemoteCommand {
+public struct ConfirmCommand: RemoteCommand, Codable {
     public static let module = APIModule.ui
     public static let action = "confirm"
 
@@ -437,9 +498,29 @@ public struct ConfirmCommand: RemoteCommand {
     public init(question: Question) {
         self.question = question
     }
+
+    private enum CodingKeys: CodingKey { case buttons, cancelButton, canCancel, isDestructive }
+
+    public init(from decoder: any Decoder) throws {
+        question = try Question(from: decoder)
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        buttons = try container.decode(.buttons, or: [])
+        cancelButton = try container.decodeIfPresent(String.self, forKey: .cancelButton)
+        canCancel = try container.decode(.canCancel, or: true)
+        isDestructive = try container.decode(.isDestructive, or: false)
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        try question.encode(to: encoder)
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(buttons, forKey: .buttons)
+        try container.encodeIfPresent(cancelButton, forKey: .cancelButton)
+        try container.encode(canCancel, forKey: .canCancel)
+        try container.encode(isDestructive, forKey: .isDestructive)
+    }
 }
 
-public struct InputCommand: RemoteCommand {
+public struct InputCommand: RemoteCommand, Codable {
     public static let module = APIModule.ui
     public static let action = "input"
 
@@ -460,9 +541,27 @@ public struct InputCommand: RemoteCommand {
     public init(question: Question) {
         self.question = question
     }
+
+    private enum CodingKeys: CodingKey { case style, text, placeholder }
+
+    public init(from decoder: any Decoder) throws {
+        question = try Question(from: decoder)
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        style = try container.decode(.style, or: .line)
+        text = try container.decode(.text, or: "")
+        placeholder = try container.decode(.placeholder, or: "")
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        try question.encode(to: encoder)
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(style, forKey: .style)
+        try container.encode(text, forKey: .text)
+        try container.encode(placeholder, forKey: .placeholder)
+    }
 }
 
-public struct ChooseCommand: RemoteCommand {
+public struct ChooseCommand: RemoteCommand, Codable {
     public static let module = APIModule.ui
     public static let action = "choose"
 
@@ -482,6 +581,24 @@ public struct ChooseCommand: RemoteCommand {
     public init(question: Question, choices: [String]) {
         self.question = question
         self.choices = choices
+    }
+
+    private enum CodingKeys: CodingKey { case choices, selected, allowsMultiple }
+
+    public init(from decoder: any Decoder) throws {
+        question = try Question(from: decoder)
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        choices = try container.decode([String].self, forKey: .choices)
+        selected = try container.decode(.selected, or: [])
+        allowsMultiple = try container.decode(.allowsMultiple, or: false)
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        try question.encode(to: encoder)
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(choices, forKey: .choices)
+        try container.encode(selected, forKey: .selected)
+        try container.encode(allowsMultiple, forKey: .allowsMultiple)
     }
 }
 
@@ -544,37 +661,38 @@ public struct PluginInfo: Codable, Sendable, Equatable {
     }
 }
 
-public struct PluginListCommand: RemoteCommand {
+public struct PluginListCommand: RemoteCommand, Codable {
     public typealias Response = [PluginInfo]
     public static let module = APIModule.plugin
     public static let action = "list"
     public init() {}
 }
 
-public struct PluginCallCommand: RemoteCommand {
+public struct PluginCallCommand: RemoteCommand, Codable {
+    /// What the plugin has answered. Text that is not JSON is a string.
+    public typealias Response = JSONValue
     public static let module = APIModule.plugin
     public static let action = "call"
 
-    public struct Response: Codable, Sendable, Equatable {
-        /// What the plugin has answered, usually JSON.
-        public let text: String
-        public init(text: String) {
-            self.text = text
-        }
-    }
-
     public let plugin: String
     public let interface: String
-    /// JSON that the plugin receives unchanged.
-    public let arguments: String
+    public let arguments: JSONValue
     /// Gives up after this many seconds. Waiting until the plugin runs counts.
     public let timeout: Double?
 
-    public init(plugin: String, interface: String, arguments: String, timeout: Double?) {
+    public init(plugin: String, interface: String, arguments: JSONValue = .object([:]), timeout: Double? = nil) {
         self.plugin = plugin
         self.interface = interface
         self.arguments = arguments
         self.timeout = timeout
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        plugin = try container.decode(String.self, forKey: .plugin)
+        interface = try container.decode(String.self, forKey: .interface)
+        arguments = try container.decode(.arguments, or: .object([:]))
+        timeout = try container.decodeTimeout(.timeout)
     }
 
     public var auditDetail: String? {
@@ -583,7 +701,7 @@ public struct PluginCallCommand: RemoteCommand {
 }
 
 /// Shows the window with the page of a plugin.
-public struct PluginOpenCommand: RemoteCommand {
+public struct PluginOpenCommand: RemoteCommand, Codable {
     public typealias Response = Acknowledgement
     public static let module = APIModule.plugin
     public static let action = "open"
@@ -626,7 +744,7 @@ public struct PluginStatus: Codable, Sendable, Equatable {
     }
 }
 
-public struct PluginStatusCommand: RemoteCommand {
+public struct PluginStatusCommand: RemoteCommand, Codable {
     public typealias Response = [PluginStatus]
     public static let module = APIModule.plugin
     public static let action = "status"
@@ -634,7 +752,7 @@ public struct PluginStatusCommand: RemoteCommand {
 }
 
 /// Adds a folder to the plugins. It does not run before the user turns it on.
-public struct PluginInstallCommand: RemoteCommand {
+public struct PluginInstallCommand: RemoteCommand, Codable {
     public typealias Response = PluginStatus
     public static let module = APIModule.plugin
     public static let action = "install"
@@ -649,7 +767,7 @@ public struct PluginInstallCommand: RemoteCommand {
 }
 
 /// Starts a plugin again that the user has turned on.
-public struct PluginRestartCommand: RemoteCommand {
+public struct PluginRestartCommand: RemoteCommand, Codable {
     public typealias Response = PluginStatus
     public static let module = APIModule.plugin
     public static let action = "restart"
@@ -663,7 +781,7 @@ public struct PluginRestartCommand: RemoteCommand {
     }
 }
 
-public struct PluginLogCommand: RemoteCommand {
+public struct PluginLogCommand: RemoteCommand, Codable {
     public static let module = APIModule.plugin
     public static let action = "log"
 
@@ -680,6 +798,12 @@ public struct PluginLogCommand: RemoteCommand {
     public init(plugin: String, lines: Int) {
         self.plugin = plugin
         self.lines = lines
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        plugin = try container.decode(String.self, forKey: .plugin)
+        lines = try container.decode(.lines) { (1 ... 100_000).contains($0) } ?? 100
     }
 
     public var auditDetail: String? {
@@ -703,12 +827,12 @@ public struct RecordingStatus: Codable, Sendable, Equatable {
     }
 }
 
-public struct RecordStartCommand: RemoteCommand {
+public struct RecordStartCommand: RemoteCommand, Codable {
     public typealias Response = RecordingResult
     public static let module = APIModule.recording
     public static let action = "start"
 
-    public enum Target: Codable, Sendable, Equatable {
+    public enum Target: Sendable, Equatable {
         case selectArea
         case area(ScreenRect)
         case selectWindow
@@ -731,6 +855,56 @@ public struct RecordStartCommand: RemoteCommand {
 
     public init(target: Target) {
         self.target = target
+    }
+
+    private enum CodingKeys: CodingKey {
+        case output, duration, framesPerSecond, capturesMicrophone, microphoneID, capturesSystemAudio
+        case showsKeystrokes, showsClicks, showsCursor
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let fields = try TargetFields(from: decoder)
+        target = switch fields.kind {
+        case .area: fields.rect.map(Target.area) ?? .selectArea
+        case .window: fields.window.map(Target.window) ?? .selectWindow
+        case .screen: .screen(fields.display)
+        case .scroll:
+            throw DecodingError.dataCorrupted(.init(
+                codingPath: decoder.codingPath + [TargetFields.CodingKeys.kind],
+                debugDescription: "Only for screenshots.",
+            ))
+        }
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        output = try container.decodeIfPresent(String.self, forKey: .output)
+        duration = try container.decodeIfPresent(Double.self, forKey: .duration)
+        framesPerSecond = try container.decodeIfPresent(Int.self, forKey: .framesPerSecond)
+        capturesMicrophone = try container.decodeIfPresent(Bool.self, forKey: .capturesMicrophone)
+        microphoneID = try container.decodeIfPresent(String.self, forKey: .microphoneID)
+        capturesSystemAudio = try container.decodeIfPresent(Bool.self, forKey: .capturesSystemAudio)
+        showsKeystrokes = try container.decodeIfPresent(Bool.self, forKey: .showsKeystrokes)
+        showsClicks = try container.decodeIfPresent(Bool.self, forKey: .showsClicks)
+        showsCursor = try container.decodeIfPresent(Bool.self, forKey: .showsCursor)
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        let fields = switch target {
+        case .selectArea: TargetFields(.area)
+        case let .area(rect): TargetFields(.area, rect: rect)
+        case .selectWindow: TargetFields(.window)
+        case let .window(id): TargetFields(.window, window: id)
+        case let .screen(id): TargetFields(.screen, display: id)
+        }
+        try fields.encode(to: encoder)
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encodeIfPresent(output, forKey: .output)
+        try container.encodeIfPresent(duration, forKey: .duration)
+        try container.encodeIfPresent(framesPerSecond, forKey: .framesPerSecond)
+        try container.encodeIfPresent(capturesMicrophone, forKey: .capturesMicrophone)
+        try container.encodeIfPresent(microphoneID, forKey: .microphoneID)
+        try container.encodeIfPresent(capturesSystemAudio, forKey: .capturesSystemAudio)
+        try container.encodeIfPresent(showsKeystrokes, forKey: .showsKeystrokes)
+        try container.encodeIfPresent(showsClicks, forKey: .showsClicks)
+        try container.encodeIfPresent(showsCursor, forKey: .showsCursor)
     }
 
     public var auditDetail: String? {
@@ -758,28 +932,28 @@ public struct RecordingResult: Codable, Sendable, Equatable {
     }
 }
 
-public struct PauseRecordingCommand: RemoteCommand {
+public struct PauseRecordingCommand: RemoteCommand, Codable {
     public typealias Response = RecordingResult
     public static let module = APIModule.recording
     public static let action = "pause"
     public init() {}
 }
 
-public struct ResumeRecordingCommand: RemoteCommand {
+public struct ResumeRecordingCommand: RemoteCommand, Codable {
     public typealias Response = RecordingResult
     public static let module = APIModule.recording
     public static let action = "resume"
     public init() {}
 }
 
-public struct StopRecordingCommand: RemoteCommand {
+public struct StopRecordingCommand: RemoteCommand, Codable {
     public typealias Response = RecordingResult
     public static let module = APIModule.recording
     public static let action = "stop"
     public init() {}
 }
 
-public struct DiscardRecordingCommand: RemoteCommand {
+public struct DiscardRecordingCommand: RemoteCommand, Codable {
     public typealias Response = RecordingResult
     public static let module = APIModule.recording
     public static let action = "discard"
@@ -787,14 +961,14 @@ public struct DiscardRecordingCommand: RemoteCommand {
 }
 
 /// Changes nothing. The state is `idle` when nothing is recorded.
-public struct RecordingStatusCommand: RemoteCommand {
+public struct RecordingStatusCommand: RemoteCommand, Codable {
     public typealias Response = RecordingResult
     public static let module = APIModule.recording
     public static let action = "status"
     public init() {}
 }
 
-public struct ExportCommand: RemoteCommand {
+public struct ExportCommand: RemoteCommand, Codable {
     public static let module = APIModule.recording
     public static let action = "export"
 
@@ -855,7 +1029,7 @@ public struct AIModel: Codable, Sendable, Equatable, Identifiable {
     }
 }
 
-public struct AIModelsCommand: RemoteCommand {
+public struct AIModelsCommand: RemoteCommand, Codable {
     public static let module = APIModule.ai
     public static let action = "models"
 
@@ -879,21 +1053,50 @@ public struct AIStreamCommand: StreamingCommand {
     public static let module = APIModule.ai
     public static let action = "stream"
 
-    /// JSON with `model`, `context` and `options`. The sidecar checks it.
-    public let request: String
-    /// Gives up after this many seconds.
-    public let timeout: Double?
+    public let request: AIRequest
 
-    public init(request: String, timeout: Double?) {
-        self.request = request
-        self.timeout = timeout
+    public init(json: Data) throws {
+        request = try AIRequest(json: json)
     }
 
+    public func json() -> Data {
+        request.json
+    }
+
+    public var auditDetail: String? {
+        request.auditDetail
+    }
+}
+
+/// JSON with `model`, `context`, `options` and `timeout`.
+///
+/// It stays as it is, because the order of the members of a tool means something
+/// to a model. The sidecar checks everything but the timeout.
+public struct AIRequest: Sendable, Equatable {
+    private struct Header: Decodable {
+        enum CodingKeys: CodingKey { case model, timeout }
+        let model: String?
+        let timeout: Double?
+
+        init(from decoder: any Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            model = try container.decodeIfPresent(String.self, forKey: .model)
+            timeout = try container.decodeTimeout(.timeout)
+        }
+    }
+
+    public let json: Data
+    /// Gives up after this many seconds.
+    public let timeout: Double?
     /// Only something that can be the name of a model, because a caller may
     /// write anything there.
-    public var auditDetail: String? {
-        struct Header: Decodable { let model: String? }
-        let model = try? JSONDecoder().decode(Header.self, from: Data(request.utf8)).model
-        return model?.wholeMatch(of: /[\w.\-]+\/[\w.\-\/:@]{1,100}/) == nil ? nil : model
+    let auditDetail: String?
+
+    public init(json: Data) throws {
+        let header = try JSONDecoder().decode(Header.self, from: json)
+        self.json = json
+        timeout = header.timeout
+        let isName = header.model?.wholeMatch(of: /[\w.\-]+\/[\w.\-\/:@]{1,100}/) != nil
+        auditDetail = isName ? header.model : nil
     }
 }

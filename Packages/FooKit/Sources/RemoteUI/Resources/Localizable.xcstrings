@@ -1,6 +1,17 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "A button needs a title." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按钮需要标题。"
+          }
+        }
+      }
+    },
     "Cancel" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -78,6 +89,28 @@
         }
       }
     },
+    "Several choices in “%@” need “%@”." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@”包含多项时需要“%@”。"
+          }
+        }
+      }
+    },
+    "There can be up to 4 buttons." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最多 4 个按钮。"
+          }
+        }
+      }
+    },
     "There is no display." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -96,6 +129,39 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "没有在限定时间内收到回答。"
+          }
+        }
+      }
+    },
+    "Two buttons have the same title." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按钮的标题不能重复。"
+          }
+        }
+      }
+    },
+    "“%@” is empty." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@”为空。"
+          }
+        }
+      }
+    },
+    "“%@” is not one of the choices." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选项中没有“%@”。"
           }
         }
       }

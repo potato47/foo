@@ -4,7 +4,7 @@ import Foundation
 ///
 /// Each tool declares its own commands. The transport knows only the name and
 /// never needs to change when a tool is added.
-public protocol RemoteCommand: Codable, Sendable {
+public protocol RemoteCommand: Sendable {
     associatedtype Response: Codable & Sendable
     /// What the caller must be allowed to use.
     static var module: APIModule { get }
@@ -15,6 +15,20 @@ public protocol RemoteCommand: Codable, Sendable {
     /// What the list of calls shows besides the name. It is stored on disk, so
     /// it must not contain anything private, like text the user has entered.
     var auditDetail: String? { get }
+
+    /// The public format. Members with a default can be left out.
+    init(json: Data) throws
+    func json() throws -> Data
+}
+
+public extension RemoteCommand where Self: Codable {
+    init(json: Data) throws {
+        self = try WireFormat.decoder().decode(Self.self, from: json)
+    }
+
+    func json() throws -> Data {
+        try WireFormat.encoder().encode(self)
+    }
 }
 
 public extension RemoteCommand {
@@ -62,9 +76,8 @@ public struct RequestHeader: Codable, Sendable {
     public let caller: CallerInfo?
 
     static func request(_ command: some RemoteCommand, caller: CallerInfo?) throws -> Data {
-        let encoder = WireFormat.encoder()
         let header = Self(version: WireFormat.version, command: type(of: command).name, caller: caller)
-        return try encoder.encode(header) + Data("\n".utf8) + encoder.encode(command)
+        return try WireFormat.encoder().encode(header) + Data("\n".utf8) + command.json()
     }
 
     /// Also reads the header of a version with another format.

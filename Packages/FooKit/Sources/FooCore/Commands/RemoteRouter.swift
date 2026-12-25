@@ -65,7 +65,7 @@ public final class RemoteRouter {
         handlers[Command.name] = Handler(
             module: Command.module, isAlwaysAllowed: Command.isAlwaysAllowed,
         ) { data in
-            let command = try WireFormat.decoder().decode(Command.self, from: data)
+            let command = try Command(json: data)
             return Call(detail: command.auditDetail) { caller, emit in
                 try await WireFormat.encoder().encode(body(command, caller, emit))
             }
@@ -91,8 +91,9 @@ public final class RemoteRouter {
             if !handler.isAlwaysAllowed { try access.check(handler.module, for: caller) }
             reply = try await .result(call.get().run(caller, emit))
         } catch {
-            let error = (error as? DecodingError).map { RemoteError(.invalidRequest, String(describing: $0)) }
-                ?? RemoteError(error)
+            let error = (error as? DecodingError).map {
+                RemoteError(.invalidRequest, $0.explanation(notJSON: tr("The request is not valid JSON.")))
+            } ?? RemoteError(error)
             (reply, failure) = (.failure(error), error)
         }
         // Sent for every page of help, and it changes nothing.

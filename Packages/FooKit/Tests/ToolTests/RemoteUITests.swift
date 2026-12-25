@@ -81,6 +81,25 @@ struct PromptTimeoutTests {
     }
 }
 
+struct QuestionCheckTests {
+    /// Only what can be shown and answered.
+    @Test(arguments: [
+        #"{"message":" "}"#, #"{"message":"?","buttons":["a","a"]}"#, #"{"message":"?","buttons":[""]}"#,
+        #"{"message":"?","buttons":["a"],"cancelButton":"a"}"#, #"{"message":"?","buttons":["a","b","c","d","e"]}"#,
+    ]) func `refuses confirmations`(json: String) throws {
+        let command = try ConfirmCommand(json: Data(json.utf8))
+        #expect(throws: FooError.self) { try command.question.check(); try command.check() }
+    }
+
+    @Test(arguments: [
+        #"{"message":"?","choices":[]}"#, #"{"message":"?","choices":["a"],"selected":["b"]}"#,
+        #"{"message":"?","choices":["a","b"],"selected":["a","b"]}"#,
+    ]) func `refuses lists`(json: String) throws {
+        let command = try ChooseCommand(json: Data(json.utf8))
+        #expect(throws: FooError.self) { try command.check() }
+    }
+}
+
 struct KeyGuardTests {
     /// Which of the keys arrive, for a panel that appears at 10 seconds.
     private func accepted(_ times: [TimeInterval]) -> [TimeInterval] {

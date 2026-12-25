@@ -43,7 +43,8 @@ export function parseRequest(json: string, defaultModel?: string): Request {
   } catch {
     throw invalid("The request is not valid JSON.", "请求不是有效的 JSON。");
   }
-  checkObject(text("The request", "请求"), request, ["model", "context", "options"]);
+  // Foo itself takes care of “timeout”.
+  checkObject(text("The request", "请求"), request, ["model", "context", "options", "timeout"]);
 
   const name = request.model ?? defaultModel;
   if (name === undefined) {

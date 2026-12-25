@@ -121,29 +121,29 @@ struct Plugin: AsyncParsableCommand {
                     "--timeout 必须大于 0，且不超过 86400。",
                 ))
             }
-            if arguments != "-" { try Self.check(Data(arguments.utf8)) }
+            if arguments != "-" { _ = try Self.json(Data(arguments.utf8)) }
         }
 
-        private static func check(_ data: Data) throws {
-            guard (try? JSONSerialization.jsonObject(with: data, options: .fragmentsAllowed)) != nil else {
+        private static func json(_ data: Data) throws -> JSONValue {
+            do {
+                return try JSONDecoder().decode(JSONValue.self, from: data)
+            } catch {
                 throw ValidationError(text("The arguments are not valid JSON.", "参数不是有效的 JSON。"))
             }
         }
 
         func run() async throws {
-            var arguments = arguments
-            if arguments == "-" {
-                let data = FileHandle.standardInput.readDataToEndOfFile()
-                try Self.check(data)
-                arguments = String(decoding: data, as: UTF8.self)
-            }
+            let arguments = try Self.json(
+                arguments == "-" ? FileHandle.standardInput.readDataToEndOfFile() : Data(arguments.utf8),
+            )
             let command = PluginCallCommand(
                 plugin: plugin, interface: interface, arguments: arguments, timeout: timeout,
             )
-            let answer = try await send(command) { _ in nil }.text
-            guard !options.json, !answer.isEmpty else { return }
-            // Exactly what the plugin says, but never without a line break at the end.
-            FileHandle.standardOutput.write(Data((answer.hasSuffix("\n") ? answer : answer + "\n").utf8))
+            try await send(command) { answer in
+                // Text appears as it is, and nothing at all for an empty answer.
+                guard case let .string(text) = answer else { return answer.description }
+                return text.isEmpty ? nil : text.hasSuffix("\n") ? String(text.dropLast()) : text
+            }
         }
     }
 

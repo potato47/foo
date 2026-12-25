@@ -23,20 +23,23 @@ public final class RemoteUIModule: FooModule {
 
     public func register(with router: RemoteRouter, settings _: SettingsStore) {
         router.handle(ConfirmCommand.self) { [unowned self] command in
-            try await ask(command.question) { ConfirmPrompt(command, answer: $0) }
+            try command.check()
+            return try await ask(command.question) { ConfirmPrompt(command, answer: $0) }
         }
         router.handle(InputCommand.self) { [unowned self] command in
             try await ask(command.question) { InputPrompt(command, answer: $0) }
         }
         router.handle(ChooseCommand.self) { [unowned self] command in
-            try await ask(command.question) { ChoosePrompt(command, answer: $0) }
+            try command.check()
+            return try await ask(command.question) { ChoosePrompt(command, answer: $0) }
         }
     }
 
     private func ask<Answer: Sendable>(
         _ question: Question, _ makePrompt: @escaping (@escaping (Answer?) -> Void) -> any Prompt,
     ) async throws -> Answer {
-        try await Self.withTimeout(question.timeout) { [self] in
+        try question.check()
+        return try await Self.withTimeout(question.timeout) { [self] in
             try await queue.run {
                 // A panel below the selection would take the keyboard from it.
                 while isBlocked() {

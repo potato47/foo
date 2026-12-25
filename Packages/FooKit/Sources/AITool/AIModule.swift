@@ -91,8 +91,11 @@ public final class AIModule: FooModule {
         }
         router.handle(AIStreamCommand.self) { [unowned self] command, emit in
             try checkIsOn()
-            try await withTimeLimit(command.timeout) { [self] in
-                try await service.stream(command.request, defaultModel: defaultModel) { event in
+            try await withTimeLimit(command.request.timeout) { [self] in
+                try await service.stream(
+                    String(decoding: command.request.json, as: UTF8.self),
+                    defaultModel: defaultModel,
+                ) { event in
                     try await emit(Data(event.utf8))
                 }
             }

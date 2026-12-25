@@ -265,17 +265,6 @@
         }
       }
     },
-    "The arguments are not valid JSON." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "参数不是有效的 JSON。"
-          }
-        }
-      }
-    },
     "The folder of the plugins already contains “%@”." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -591,17 +580,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "“%@”不能为空。"
-          }
-        }
-      }
-    },
-    "“%@” is missing." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "缺少“%@”。"
           }
         }
       }

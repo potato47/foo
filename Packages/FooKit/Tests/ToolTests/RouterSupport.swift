@@ -23,7 +23,7 @@ extension RemoteRouter {
     func send<Command: RemoteCommand>(
         _ command: Command, from caller: RemoteCaller = .commandLine(nil), emit: @escaping Emit = { _ in },
     ) async throws -> Command.Response {
-        let json = try WireFormat.encoder().encode(command)
+        let json = try command.json()
         switch await respond(to: Command.name, json, from: caller, emit: emit) {
         case let .result(json): return try WireFormat.decoder().decode(Command.Response.self, from: json)
         case let .failure(error): throw error

@@ -3,14 +3,14 @@ import Foundation
 import Synchronization
 import Testing
 
-private struct Echo: RemoteCommand {
+private struct Echo: RemoteCommand, Codable {
     typealias Response = String
     static let module = APIModule.app
     static let action = "echo"
     let text: String
 }
 
-private struct Count: StreamingCommand {
+private struct Count: StreamingCommand, Codable {
     typealias Response = String
     static let module = APIModule.app
     static let action = "count"
@@ -38,7 +38,7 @@ struct SocketTests {
     @Test func `answers requests`() async throws {
         try await withServer { data, _ in
             let (header, json) = try! RequestHeader.split(data)
-            let command = try! WireFormat.decoder().decode(Echo.self, from: json)
+            let command = try! Echo(json: json)
             return Reply.result(Data("\"\(header.command) \(command.text.uppercased())\"".utf8)).frame
         } _: { client, _ in
             #expect(client.isReachable)

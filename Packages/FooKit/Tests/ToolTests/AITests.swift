@@ -199,8 +199,9 @@ struct AIServiceTests {
         module.register(with: router, settings: settings)
 
         func send(timeout: Double? = nil, _ text: String = "secret") async throws {
-            let request = #"{"model":"a/b","context":"\#(text)"}"#
-            _ = try await router.send(AIStreamCommand(request: request, timeout: timeout))
+            let limit = timeout.map { #","timeout":\#($0)"# } ?? ""
+            let request = #"{"model":"a/b","context":"\#(text)"\#(limit)}"#
+            _ = try await router.send(AIStreamCommand(json: Data(request.utf8)))
         }
         await #expect { try await send() } throws: { ($0 as? RemoteError)?.code == .notAllowed }
         try access.set(.ai, isAllowed: true)

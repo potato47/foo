@@ -103,16 +103,16 @@ struct CommandLineTests {
 
     @Test func `writes A question in the format of the sidecar`() throws {
         let image = Data([0x89, 0x50, 0x4E, 0x47, 0xFF])
-        let request = try AIRequest(
+        let request = try AIQuestion(
             model: "a/b", system: nil, question: "Why?",
-            files: [.init(image, name: "a.txt"), .init(Data("text".utf8), name: "b.txt")], reasoning: .low,
+            files: [.init(image, name: "a.txt"), .init(Data("text".utf8), name: "b.txt")], reasoning: .low, timeout: 5,
         )
-        #expect(try request.json() == """
+        #expect(try String(decoding: request.json(), as: UTF8.self) == """
         {"context":{"messages":[{"content":[{"data":"iVBOR/8=","mimeType":"image/png","type":"image"},\
         {"text":"<file name=\\"b.txt\\">\\ntext\\n</file>","type":"text"},{"text":"Why?","type":"text"}],\
-        "role":"user"}]},"model":"a/b","options":{"reasoning":"low"}}
+        "role":"user"}]},"model":"a/b","options":{"reasoning":"low"},"timeout":5}
         """)
-        #expect(throws: (any Error).self) { try AIRequest.Part(Data([0xFF, 0xFE, 0x00]), name: "x") }
+        #expect(throws: (any Error).self) { try AIQuestion.Part(Data([0xFF, 0xFE, 0x00]), name: "x") }
     }
 
     @Test func `reads the events of A model`() throws {

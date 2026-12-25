@@ -133,6 +133,17 @@
         }
       }
     },
+    "The request is not valid JSON." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请求不是有效的 JSON。"
+          }
+        }
+      }
+    },
     "This version of Foo does not support “%@”." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -140,6 +151,39 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "当前版本的 Foo 不支持“%@”。"
+          }
+        }
+      }
+    },
+    "“%@” has a value that is not allowed." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@”的值无效。"
+          }
+        }
+      }
+    },
+    "“%@” has the wrong type." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@”的类型不对。"
+          }
+        }
+      }
+    },
+    "“%@” is missing." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "缺少“%@”。"
           }
         }
       }

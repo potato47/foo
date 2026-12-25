@@ -51,7 +51,7 @@ struct PluginManifest: Equatable {
         do {
             file = try JSONDecoder().decode(File.self, from: data)
         } catch let error as DecodingError {
-            throw FooError.invalid(Self.describe(error))
+            throw FooError.invalid(error.explanation(notJSON: tr("plugin.json is not valid JSON.")))
         }
 
         guard file.id.count <= 64, file.id.wholeMatch(of: /[a-z0-9]+([.\-][a-z0-9]+)*/) != nil else {
@@ -137,18 +137,6 @@ struct PluginManifest: Equatable {
                 name: argument.name, type: type, required: argument.required ?? false,
                 description: argument.description, values: argument.values, default: argument.default,
             )
-        }
-    }
-
-    private static func describe(_ error: DecodingError) -> String {
-        func name(_ path: [any CodingKey]) -> String {
-            path.map { $0.intValue.map { "[\($0)]" } ?? $0.stringValue }.joined(separator: ".")
-        }
-        return switch error {
-        case let .keyNotFound(key, context): tr("“\(name(context.codingPath + [key]))” is missing.")
-        case let .valueNotFound(_, context), let .typeMismatch(_, context):
-            tr("“\(name(context.codingPath))” has the wrong type.")
-        default: tr("plugin.json is not valid JSON.")
         }
     }
 
