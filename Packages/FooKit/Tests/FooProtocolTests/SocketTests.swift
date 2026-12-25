@@ -12,6 +12,15 @@ private struct Echo: RemoteCommand {
     }
 }
 
+private struct Count: StreamingCommand {
+    typealias Response = String
+    typealias Event = Int
+    static let name = "count"
+    var scope: CommandScope? {
+        nil
+    }
+}
+
 struct SocketTests {
     /// Socket paths have a limit of about a hundred characters.
     private func makeURL() -> URL {
@@ -32,7 +41,7 @@ struct SocketTests {
     }
 
     @Test func `answers requests`() async throws {
-        try await withServer { data in
+        try await withServer { data, _ in
             let request = try! WireFormat.decoder().decode(RequestEnvelope<Echo>.self, from: data)
             return try! WireFormat.encoder().encode(ResponseEnvelope(result: request.payload.text.uppercased()))
         } _: { client, _ in
@@ -43,7 +52,7 @@ struct SocketTests {
     }
 
     @Test func `passes errors on`() async throws {
-        try await withServer { _ in
+        try await withServer { _, _ in
             try! WireFormat.encoder().encode(ResponseEnvelope<String>(error: RemoteError(.cancelled, "No")))
         } _: { client, _ in
             #expect { try client.send(Echo(text: "")) } throws: { ($0 as? RemoteError)?.exitStatus == 3 }
@@ -51,7 +60,7 @@ struct SocketTests {
     }
 
     @Test func `only the user can reach the socket`() async throws {
-        try await withServer { $0 } _: { _, url in
+        try await withServer { data, _ in data } _: { _, url in
             let folder = try FileManager.default.attributesOfItem(atPath: url.deletingLastPathComponent().path)
             #expect(folder[.posixPermissions] as? Int == 0o700)
         }
@@ -68,16 +77,42 @@ struct SocketTests {
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try Data().write(to: url)
         defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
-        let server = SocketServer(url: url) { $0 }
+        let server = SocketServer(url: url) { data, _ in data }
         try server.start()
         defer { server.stop() }
         #expect(SocketClient(url: url).isReachable)
     }
 
+    @Test func `sends events before the response`() async throws {
+        try await withServer { _, send in
+            for number in 1 ... 3 {
+                try? await send(WireFormat.encoder().encode(StreamEnvelope<Int, String>(event: number)))
+            }
+            return try! WireFormat.encoder().encode(ResponseEnvelope(result: "done"))
+        } _: { client, _ in
+            var numbers: [Int] = []
+            let answer = try client.send(Count()) { numbers.append($0) }
+            #expect(answer == "done")
+            #expect(numbers == [1, 2, 3])
+        }
+    }
+
+    @Test func `A stream can fail after some events`() async throws {
+        try await withServer { _, send in
+            try? await send(WireFormat.encoder().encode(StreamEnvelope<Int, String>(event: 1)))
+            return try! WireFormat.encoder().encode(ResponseEnvelope<String>(error: RemoteError(.failed, "No")))
+        } _: { client, _ in
+            var numbers: [Int] = []
+            let answer = Result { try client.send(Count()) { numbers.append($0) } }
+            #expect { try answer.get() } throws: { $0 as? RemoteError == RemoteError(.failed, "No") }
+            #expect(numbers == [1])
+        }
+    }
+
     /// Ctrl-C in the terminal has to end a selection in the app.
     @Test func `cancels the handler when the client leaves`() async throws {
         let wasCancelled = Mutex(false)
-        try await withServer { _ in
+        try await withServer { _, _ in
             try? await Task.sleep(for: .seconds(20))
             wasCancelled.withLock { $0 = Task.isCancelled }
             return Data()

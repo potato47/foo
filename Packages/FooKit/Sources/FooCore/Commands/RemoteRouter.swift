@@ -19,7 +19,9 @@ public final class RemoteRouter {
         var detail: String?
     }
 
-    private var handlers: [String: (Data, AccessControl.Caller) async -> Outcome] = [:]
+    private typealias Handler = (Data, AccessControl.Caller, @escaping SocketServer.Send) async -> Outcome
+
+    private var handlers: [String: Handler] = [:]
     private var server: SocketServer?
     private let access: AccessControl
     private let audit: AuditLog
@@ -42,14 +44,35 @@ public final class RemoteRouter {
         _: Command.Type,
         _ body: @escaping (Command, Access) async throws -> Command.Response,
     ) {
-        handlers[Command.name] = { [access] data, caller in
+        add(Command.self) { command, access, _ in try await body(command, access) }
+    }
+
+    /// For commands that send something before their response.
+    public func handle<Command: StreamingCommand>(
+        _: Command.Type,
+        _ body: @escaping (Command, @escaping @Sendable (Command.Event) async throws -> Void) async throws
+            -> Command.Response,
+    ) {
+        add(Command.self) { command, _, send in
+            try await body(command) { event in
+                try await send(WireFormat.encoder().encode(StreamEnvelope<_, Command.Response>(event: event)))
+            }
+        }
+    }
+
+    private func add<Command: RemoteCommand>(
+        _: Command.Type,
+        _ body: @escaping (Command, Access, @escaping SocketServer.Send) async throws -> Command.Response,
+    ) {
+        handlers[Command.name] = { [access] data, caller, send in
             var detail: String?
             do {
                 let command = try WireFormat.decoder().decode(RequestEnvelope<Command>.self, from: data).payload
                 detail = command.auditDetail
                 try access.check(command.scope, for: caller)
                 let tokenName: String? = if case let .token(token) = caller { token.name } else { nil }
-                let response = try await body(command, Access(tokenName: tokenName, scopes: access.scopes(of: caller)))
+                let rights = Access(tokenName: tokenName, scopes: access.scopes(of: caller))
+                let response = try await body(command, rights, send)
                 return Outcome(response: Self.encode(ResponseEnvelope(result: response)), detail: detail)
             } catch let error as DecodingError {
                 return Self.failure(RemoteError(.invalidRequest, String(describing: error)), detail)
@@ -59,14 +82,14 @@ public final class RemoteRouter {
         }
     }
 
-    public func respond(to data: Data) async -> Data {
+    public func respond(to data: Data, send: @escaping SocketServer.Send = { _ in }) async -> Data {
         guard let header = try? WireFormat.decoder().decode(RequestHeader.self, from: data) else {
             return Self.failure(RemoteError(.invalidRequest, tr("The request could not be read."))).response
         }
         logger.info("Request \(header.command, privacy: .public)")
         let date = Date.now, start = ContinuousClock.now
         let caller = access.caller(withToken: header.token)
-        let outcome = await run(header, data, caller)
+        let outcome = await run(header, data, caller, send)
         // Sent for every page of help, and it changes nothing.
         if header.command != StatusCommand.name || outcome.error != nil {
             record(header, caller, outcome, date: date, duration: start.duration(to: .now))
@@ -74,13 +97,15 @@ public final class RemoteRouter {
         return outcome.response
     }
 
-    private func run(_ header: RequestHeader, _ data: Data, _ caller: AccessControl.Caller) async -> Outcome {
+    private func run(
+        _ header: RequestHeader, _ data: Data, _ caller: AccessControl.Caller, _ send: @escaping SocketServer.Send,
+    ) async -> Outcome {
         guard header.version == WireFormat.version, let handler = handlers[header.command] else {
             return Self.failure(RemoteError(
                 .invalidRequest, tr("This version of Foo does not support “\(header.command)”."),
             ))
         }
-        return await handler(data, caller)
+        return await handler(data, caller, send)
     }
 
     private func record(
@@ -104,8 +129,8 @@ public final class RemoteRouter {
         server?.stop()
         server = nil
         guard isListening else { return }
-        let server = SocketServer(url: identity.socketURL) { [weak self] data in
-            await self?.respond(to: data) ?? Data()
+        let server = SocketServer(url: identity.socketURL) { [weak self] data, send in
+            await self?.respond(to: data, send: send) ?? Data()
         }
         do {
             try server.start()

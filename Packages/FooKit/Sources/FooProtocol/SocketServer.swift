@@ -3,10 +3,15 @@ import Synchronization
 
 /// Listens on a Unix socket and answers one request per connection.
 ///
+/// A handler may send any number of messages before the one that it returns.
+///
 /// If the client disconnects before the answer is ready, for example because
 /// Ctrl-C was pressed, the task that handles the request is cancelled.
 public final class SocketServer: Sendable {
-    public typealias Handler = @Sendable (Data) async -> Data
+    /// Returns once the message is on its way, so that a client that reads slowly
+    /// also slows down the handler. Throws when the client is gone.
+    public typealias Send = @Sendable (Data) async throws -> Void
+    public typealias Handler = @Sendable (Data, @escaping Send) async -> Data
 
     private let url: URL
     private let verifier: PeerVerifier
@@ -76,9 +81,16 @@ public final class SocketServer: Sendable {
                 return
             }
             let finished = DispatchSemaphore(value: 0)
+            // Writing blocks as well.
+            let queue = DispatchQueue(label: "dev.semicoder.foo.socket.write")
+            let send: Send = { message in
+                try await withCheckedThrowingContinuation { continuation in
+                    queue.async { continuation.resume(with: Result { try Frame.write(message, to: connection) }) }
+                }
+            }
             let task = Task {
-                let response = await handler(request)
-                try? Frame.write(response, to: connection)
+                let response = await handler(request, send)
+                try? await send(response)
                 // Wakes the read below.
                 shutdown(connection, SHUT_RDWR)
                 finished.signal()

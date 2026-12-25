@@ -21,6 +21,12 @@ public extension RemoteCommand {
     }
 }
 
+/// A command that sends something before its response, for example text while it
+/// is being written.
+public protocol StreamingCommand: RemoteCommand {
+    associatedtype Event: Codable & Sendable
+}
+
 public enum WireFormat {
     /// Raised only when an old client and a new app could misunderstand each other.
     public static let version = 1
@@ -80,6 +86,27 @@ public struct ResponseEnvelope<Response: Codable & Sendable>: Codable, Sendable 
     public func get() throws -> Response {
         if let error { throw error }
         guard let result else { throw RemoteError(.failed, "Empty response") }
+        return result
+    }
+}
+
+/// One message of the answer to a `StreamingCommand`. The last one has the shape
+/// of a `ResponseEnvelope`.
+public struct StreamEnvelope<Event: Codable & Sendable, Response: Codable & Sendable>: Codable, Sendable {
+    public let event: Event?
+    public let result: Response?
+    public let error: RemoteError?
+
+    public init(event: Event) {
+        self.event = event
+        self.result = nil
+        self.error = nil
+    }
+
+    /// The response, or nil if more messages follow.
+    public func get() throws -> Response? {
+        if let error { throw error }
+        guard event != nil || result != nil else { throw RemoteError(.failed, "Empty response") }
         return result
     }
 }
