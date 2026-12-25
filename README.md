@@ -191,7 +191,7 @@ foo plugin restart counter    # 重新读取 plugin.json 并重新启动
 foo plugin log counter        # 插件写到标准输出和标准错误的内容
 ```
 
-完整的例子见 [counter](examples/plugins/counter) 和使用 AI 模型的 [ask](examples/plugins/ask)，需要 Node。文件夹中要有 `plugin.json`：
+完整的例子见 [counter](examples/plugins/counter) 和使用 AI 模型的 [ask](examples/plugins/ask)，用 TypeScript 编写，需要自行安装 [Bun](https://bun.sh)。文件夹中要有 `plugin.json`：
 
 ```json
 {
@@ -199,7 +199,7 @@ foo plugin log counter        # 插件写到标准输出和标准错误的内容
   "name": "计数器",
   "version": "1.0.0",
   "symbol": "number",
-  "command": ["node", "server.js"],
+  "command": ["bun", "server.ts"],
   "page": { "path": "/", "width": 420, "height": 320 },
   "interfaces": [
     {

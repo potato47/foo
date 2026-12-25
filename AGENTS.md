@@ -27,6 +27,7 @@ make format   # SwiftFormat
 - `FooProtocol` 由应用和命令行共用，不依赖 AppKit。`CaptureEngine` 和 `ImageStitching` 不含界面。
 - 有界面的模块默认在主 actor 上运行（见 [Package.swift](Packages/FooKit/Package.swift)），需要在别处运行的类型标 `nonisolated`。
 - 代码、注释和提交日志用英文，README、更新说明和本文件用中文。注释说明原因，不复述代码。
+- Swift 以外的代码优先使用 TypeScript 和 Bun，例如辅助程序和插件示例，由 `make test` 检查类型。
 - 界面文字写成 `tr("English")`，并补上简体中文翻译；`foo` 命令的文字用 `text("English", "中文")`。
 
 ## 命令行

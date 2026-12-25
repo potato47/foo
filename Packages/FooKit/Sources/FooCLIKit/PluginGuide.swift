@@ -12,7 +12,7 @@ enum PluginGuide {
       "name": "Hello",
       "version": "1.0.0",
       "symbol": "hand.wave",
-      "command": ["node", "server.js"],
+      "command": ["bun", "server.ts"],
       "page": { "path": "/", "width": 420, "height": 320 },
       "interfaces": [
         {
@@ -28,8 +28,8 @@ enum PluginGuide {
     """#
 
     static let server = #"""
-    const http = require("node:http");
-    const { PORT, FOO_PLUGIN_SECRET, FOO_PLUGIN_DATA } = process.env;
+    const { PORT, FOO_PLUGIN_SECRET: secret } = process.env;
+    if (!PORT || !secret) throw new Error("Start this from Foo.");
 
     const page = `<!doctype html><meta charset="utf-8"><title>Hello</title>
     <button onclick="greet()">Greet</button> <output id="answer"></output>
@@ -40,33 +40,33 @@ enum PluginGuide {
       }
     </script>`;
 
-    http.createServer(async (request, response) => {
-      const send = (status, type, body) => {
-        response.writeHead(status, { "Content-Type": type + "; charset=utf-8" });
-        response.end(body);
-      };
-      const cookies = (request.headers.cookie ?? "").split("; ");
-      if (!FOO_PLUGIN_SECRET || !cookies.includes("foo_secret=" + FOO_PLUGIN_SECRET)) {
-        return send(403, "text/plain", "Open this page in Foo.");
-      }
-      if (request.method === "GET" && request.url === "/") return send(200, "text/html", page);
-      if (request.method === "POST" && request.url === "/api/greet") {
-        let body = "";
-        for await (const chunk of request) body += chunk;
-        let name;
-        try { ({ name } = JSON.parse(body)); } catch {}
-        if (typeof name !== "string") return send(400, "text/plain", "name must be a string");
-        return send(200, "application/json", JSON.stringify({ text: "Hello, " + name + "!" }));
-      }
-      send(404, "text/plain", "Not found");
-    }).listen(Number(PORT), "127.0.0.1", () => console.log("Listening on " + PORT));
+    const server = Bun.serve({
+      hostname: "127.0.0.1",
+      port: Number(PORT),
+      idleTimeout: 0, // Otherwise, Bun ends a request that takes longer than 10 seconds.
+      async fetch(request) {
+        const cookies = new Bun.CookieMap(request.headers.get("cookie") ?? "");
+        if (cookies.get("foo_secret") !== secret) return new Response("Open this page in Foo.", { status: 403 });
+        const { pathname } = new URL(request.url);
+        if (request.method === "GET" && pathname === "/") {
+          return new Response(page, { headers: { "Content-Type": "text/html; charset=utf-8" } });
+        }
+        if (request.method === "POST" && pathname === "/api/greet") {
+          const body = (await request.json().catch(() => null)) as { name?: unknown } | null;
+          if (typeof body?.name !== "string") return new Response("name must be a string", { status: 400 });
+          return Response.json({ text: `Hello, ${body.name}!` });
+        }
+        return new Response("Not found", { status: 404 });
+      },
+    });
 
+    console.log(`Listening on ${server.port}`);
     process.on("SIGTERM", () => process.exit(0));
     """#
 
     static let test = #"""
     # In the folder of the plugin, in the background
-    PORT=38080 FOO_PLUGIN_SECRET=test FOO_PLUGIN_DATA="$(mktemp -d)" node server.js &
+    PORT=38080 FOO_PLUGIN_SECRET=test FOO_PLUGIN_DATA="$(mktemp -d)" bun server.ts &
 
     curl -i http://127.0.0.1:38080/                                   # 403
     curl -i -b foo_secret=test http://127.0.0.1:38080/                # 200
@@ -144,7 +144,8 @@ enum PluginGuide {
     - After a crash, Foo starts the program again up to 5 times.
     - Standard output and standard error go to the log. Do not write private data there.
     - The program does not have the permissions of Foo, such as Screen Recording. macOS asks for them separately.
-    - Prefer programs without dependencies. Foo installs nothing.
+    - Prefer TypeScript and Bun, and programs without dependencies. Foo installs nothing, and its own copy of Bun is not
+      for plugins, so check first that the user has `bun`.
 
     ## Interfaces
 
@@ -206,9 +207,9 @@ enum PluginGuide {
 
     ## Example
 
-    `server.js` for the `plugin.json` above, for Node and without dependencies:
+    `server.ts` for the `plugin.json` above, for [Bun](https://bun.sh) and without dependencies:
 
-    ```js
+    ```ts
     \#(server)
     ```
     """#
@@ -276,7 +277,8 @@ enum PluginGuide {
     - 意外退出后，Foo 最多重新启动 5 次。
     - 标准输出和标准错误写入日志，不要在其中写入隐私内容。
     - 程序不具有 Foo 的录屏等系统权限，需要时由 macOS 另行询问用户。
-    - 尽量不使用依赖，Foo 不会安装任何东西。
+    - 优先使用 TypeScript 和 Bun，并尽量不使用依赖。Foo 不会安装任何东西，它自己下载的 Bun 也不供插件使用，因此请先确认
+      用户已安装 `bun`。
 
     ## 接口
 
@@ -333,9 +335,9 @@ enum PluginGuide {
 
     ## 示例
 
-    与上面的 `plugin.json` 配套的 `server.js`，使用 Node，没有依赖：
+    与上面的 `plugin.json` 配套的 `server.ts`，使用 [Bun](https://bun.sh)，没有依赖：
 
-    ```js
+    ```ts
     \#(server)
     ```
     """#

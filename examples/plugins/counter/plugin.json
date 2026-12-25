@@ -3,7 +3,7 @@
   "name": "计数器",
   "version": "1.0.0",
   "symbol": "number",
-  "command": ["node", "server.js"],
+  "command": ["bun", "server.ts"],
   "page": { "path": "/", "width": 420, "height": 320 },
   "interfaces": [
     { "name": "get", "path": "/api/get", "description": "读取计数", "arguments": [] },

@@ -45,7 +45,7 @@ beforeEach(() => void (requests = []));
 const server = Bun.serve({
   port: 0,
   async fetch(request) {
-    const entry = { headers: request.headers, body: await request.json(), aborted: false };
+    const entry = { headers: request.headers, body: (await request.json()) as any, aborted: false };
     requests.push(entry);
     request.signal.addEventListener("abort", () => (entry.aborted = true));
     const isSlow = entry.body.model === "slow";

@@ -3,7 +3,7 @@
   "name": "提问",
   "version": "1.0.0",
   "symbol": "sparkles",
-  "command": ["node", "server.js"],
+  "command": ["bun", "server.ts"],
   "permissions": ["ai"],
   "page": { "path": "/", "width": 560, "height": 480 },
   "interfaces": [
