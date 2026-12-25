@@ -8,7 +8,7 @@ enum AuditWindow {
     static func show() {
         AuditLog.shared.load()
         WindowCoordinator.shared.show(id: "audit") {
-            let window = NSWindow.hosting(AuditView(), title: tr("Calls"), size: CGSize(width: 860, height: 480))
+            let window = NSWindow.hosting(AuditView(), title: tr("Calls"), size: CGSize(width: 930, height: 480))
             window.minSize = CGSize(width: 640, height: 300)
             window.setFrameAutosaveName("Audit")
             window.collectionBehavior.insert(.fullScreenNone)
@@ -50,7 +50,7 @@ private struct AuditView: View {
             }
             .width(min: 80, ideal: 120)
             TableColumn(tr("Command")) { Text(verbatim: $0.command).monospaced() }
-                .width(min: 90, ideal: 130)
+                .width(min: 130, ideal: 200)
             TableColumn(tr("Result")) { ResultLabel(error: $0.error) }
                 .width(min: 80, ideal: 110)
             TableColumn(tr("Details")) { entry in
