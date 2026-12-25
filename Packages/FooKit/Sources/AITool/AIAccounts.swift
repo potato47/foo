@@ -8,6 +8,10 @@ struct AIEndpoint: Codable, Equatable, Identifiable {
     struct Model: Codable, Equatable {
         let id: String
         let readsImages: Bool
+        /// Nil if the user has not said it. The server does not tell.
+        var reasons: Bool?
+        var contextWindow: Int?
+        var maxTokens: Int?
     }
 
     /// The first part of the names of its models.

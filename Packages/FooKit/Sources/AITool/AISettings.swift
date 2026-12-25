@@ -310,6 +310,9 @@ private struct ServerEditor: View {
     @State private var key: String
     @State private var models: String
     @State private var readsImages: Bool
+    @State private var reasons: Bool
+    @State private var contextWindow: String
+    @State private var maxTokens: String
     @State private var problem: String?
 
     init(server: AIEndpoint?, service: AIService, reserved: Set<String>, didSave: @escaping () async -> Void) {
@@ -322,6 +325,9 @@ private struct ServerEditor: View {
         _key = State(initialValue: server?.key ?? "")
         _models = State(initialValue: server?.models.map(\.id).joined(separator: ", ") ?? "")
         _readsImages = State(initialValue: server?.models.contains(where: \.readsImages) ?? false)
+        _reasons = State(initialValue: server?.models.contains { $0.reasons == true } ?? false)
+        _contextWindow = State(initialValue: server?.models.first?.contextWindow.map(String.init) ?? "")
+        _maxTokens = State(initialValue: server?.models.first?.maxTokens.map(String.init) ?? "")
     }
 
     var body: some View {
@@ -332,25 +338,40 @@ private struct ServerEditor: View {
                     TextField(tr("Address"), text: $address, prompt: Text(verbatim: "http://localhost:11434/v1"))
                     SecureField(tr("Key"), text: $key, prompt: Text(tr("Optional")))
                     TextField(tr("Models"), text: $models, prompt: Text(verbatim: "qwen3, llama3.3"))
-                    Toggle(tr("The models can read images"), isOn: $readsImages)
                 } header: {
                     Text(server == nil ? tr("New Server") : tr("Edit Server")).font(.headline)
                 } footer: {
                     Text(tr("Separate several models with commas. The address usually ends with /v1."))
                         .foregroundStyle(.secondary)
                 }
+                Section {
+                    Toggle(tr("The models can read images"), isOn: $readsImages)
+                    Toggle(tr("The models can think"), isOn: $reasons)
+                    TextField(tr("Context window"), text: $contextWindow, prompt: Text(tr("Optional")))
+                    TextField(tr("Longest answer"), text: $maxTokens, prompt: Text(tr("Optional")))
+                } footer: {
+                    Text(tr("In tokens. Scripts and plugins use it to keep a conversation short enough."))
+                        .foregroundStyle(.secondary)
+                }
             }
             .formStyle(.grouped)
             EditorFooter(
                 problem: problem, title: server == nil ? tr("Add") : tr("Save"),
-                isComplete: !trimmed(name).isEmpty && !trimmed(address).isEmpty && !modelNames.isEmpty, save: save,
+                isComplete: !trimmed(name).isEmpty && !trimmed(address).isEmpty && !modelNames.isEmpty
+                    && [contextWindow, maxTokens].allSatisfy { trimmed($0).isEmpty || tokens($0) != nil },
+                save: save,
             )
         }
-        .frame(width: 460, height: 400)
+        .frame(width: 460, height: 500)
     }
 
     private func trimmed(_ text: String) -> String {
         text.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private func tokens(_ text: String) -> Int? {
+        // People also write 128,000.
+        Int(text.filter { !$0.isWhitespace && $0 != "," && $0 != "，" }).flatMap { $0 > 0 ? $0 : nil }
     }
 
     private var modelNames: [String] {
@@ -367,7 +388,12 @@ private struct ServerEditor: View {
         let endpoint = AIEndpoint(
             id: server?.id ?? service.accounts.makeID(for: name, avoiding: reserved),
             name: trimmed(name), baseURL: url.absoluteString, key: trimmed(key).isEmpty ? nil : trimmed(key),
-            models: modelNames.map { .init(id: $0, readsImages: readsImages) },
+            models: modelNames.map {
+                .init(
+                    id: $0, readsImages: readsImages, reasons: reasons,
+                    contextWindow: tokens(contextWindow), maxTokens: tokens(maxTokens),
+                )
+            },
         )
         Task {
             do {

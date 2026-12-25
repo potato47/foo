@@ -1006,6 +1006,31 @@ public struct ExportCommand: RemoteCommand, Codable {
 
 /// A model that can be used with the accounts of the user.
 public struct AIModel: Codable, Sendable, Equatable, Identifiable {
+    /// In US dollars for a million tokens.
+    public struct Cost: Codable, Sendable, Equatable {
+        /// Replaces the prices of a request with a longer input.
+        public struct Tier: Codable, Sendable, Equatable {
+            public let inputTokensAbove: Int
+            public let input: Double
+            public let output: Double
+            public let cacheRead: Double
+            public let cacheWrite: Double
+        }
+
+        public let input: Double
+        public let output: Double
+        public let cacheRead: Double
+        public let cacheWrite: Double
+        public let tiers: [Tier]?
+    }
+
+    /// How long a provider keeps what it has read, in seconds, for the values of
+    /// `cacheRetention`.
+    public struct CacheLifetime: Codable, Sendable, Equatable {
+        public let short: Double?
+        public let long: Double?
+    }
+
     /// `<provider>/<model>`. The part after the first slash may contain more of them.
     public let id: String
     public let name: String
@@ -1013,19 +1038,42 @@ public struct AIModel: Codable, Sendable, Equatable, Identifiable {
     public let provider: String
     /// In tokens. Nil if it is not known.
     public let contextWindow: Int?
+    /// The longest answer in tokens, including the thoughts. Nil if it is not known.
+    public let maxTokens: Int?
     public let readsImages: Bool
-    /// Whether `reasoning` has an effect.
-    public let reasons: Bool
+    /// The values of the option `reasoning` that the model knows. A model that
+    /// always thinks has no “off”, and one that never does has nothing else.
+    public let reasoning: [String]
+    /// Nil if it is not known.
+    public let cost: Cost?
+    /// Nil if it is not known.
+    public let cacheLifetime: CacheLifetime?
 
     public init(
-        id: String, name: String, provider: String, contextWindow: Int?, readsImages: Bool, reasons: Bool,
+        id: String, name: String, provider: String, contextWindow: Int? = nil, maxTokens: Int? = nil,
+        readsImages: Bool = false, reasoning: [String] = ["off"], cost: Cost? = nil,
+        cacheLifetime: CacheLifetime? = nil,
     ) {
         self.id = id
         self.name = name
         self.provider = provider
         self.contextWindow = contextWindow
+        self.maxTokens = maxTokens
         self.readsImages = readsImages
-        self.reasons = reasons
+        self.reasoning = reasoning
+        self.cost = cost
+        self.cacheLifetime = cacheLifetime
+    }
+
+    /// Such as 128K or 1M. Nobody needs the exact number to choose a model.
+    public static func format(tokens: Int) -> String {
+        switch tokens {
+        case ..<1000: "\(tokens)"
+        case ..<1_000_000: "\(tokens / 1000)K"
+        default:
+            (Double(tokens / 100_000) / 10).formatted(.number.precision(.fractionLength(0 ... 1))
+                .locale(Locale(identifier: "en_US"))) + "M"
+        }
     }
 }
 

@@ -29,7 +29,7 @@ struct AI: AsyncParsableCommand {
     // MARK: ask
 
     enum Reasoning: String, ExpressibleByArgument, CaseIterable, Encodable {
-        case minimal, low, medium, high, xhigh, max
+        case off, minimal, low, medium, high, xhigh, max
     }
 
     struct Ask: FooSubcommand {
@@ -141,7 +141,7 @@ struct AI: AsyncParsableCommand {
                 Prints one JSON object per line. Text is in “delta” of text_delta. The last one is done, with the \
                 whole “message”, or error. When its “reason” is toolUse, run the tools, then send the conversation \
                 again with that message and one {"role": "toolResult", "toolCallId": "…", "toolName": "…", \
-                "content": "…"} for each call. The format is that of pi-ai: https://docs.earendil.com/pi/latest/ai
+                "content": "…"} for each call. “usage” has the tokens, the cache and the cost. The format is that of pi-ai: https://docs.earendil.com/pi/latest/ai
                 """,
                 """
                 从标准输入读取一个 JSON 对象：
@@ -157,6 +157,7 @@ struct AI: AsyncParsableCommand {
                 每行输出一个 JSON 对象，文字在 text_delta 的“delta”中。最后一个是 done（“message”为完整的消息）或 error。\
                 “reason”为 toolUse 时，请执行其中的工具，再把这条消息和每个调用的 {"role": "toolResult", \
                 "toolCallId": "…", "toolName": "…", "content": "…"} 加入对话，重新发送。\
+                “usage”为 token、缓存和费用。\
                 格式与 pi-ai 相同：https://docs.earendil.com/pi/latest/ai
                 """,
             ),
@@ -174,7 +175,10 @@ struct AI: AsyncParsableCommand {
     struct Models: FooSubcommand {
         static let configuration = CommandConfiguration(
             abstract: text("List the models that can be used.", "列出可以使用的模型。"),
-            discussion: text("The default model has an asterisk.", "默认模型带有星号。"),
+            discussion: text(
+                "The default model has an asterisk. --json also has the longest answer, the levels of thinking and the prices.",
+                "默认模型带有星号。--json 还包括最大输出、可用的思考深度和价格。",
+            ),
         )
         @OptionGroup var options: GlobalOptions
 
@@ -187,7 +191,8 @@ struct AI: AsyncParsableCommand {
                 return answer.models.isEmpty ? nil : Console.table(answer.models.map { model in
                     [
                         model.id == answer.defaultModel ? "*" : " ", model.id, model.name,
-                        model.contextWindow.map { "\($0 / 1000)K" } ?? "",
+                        model.contextWindow.map(AIModel.format(tokens:)) ?? "",
+                        model.reasoning.contains { $0 != "off" } ? text("thinks", "思考") : "",
                         model.readsImages ? text("images", "图片") : "",
                     ]
                 })

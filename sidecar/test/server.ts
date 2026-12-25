@@ -37,7 +37,7 @@ Bun.serve({
         yield chunk({ content: `${role}: ` });
         if (text === "slow") await Bun.sleep(30_000);
         yield chunk({ content: `${text} (${images} images)` });
-        yield chunk({}, "stop", { prompt_tokens: 3, completion_tokens: 5, total_tokens: 8 });
+        yield chunk({}, "stop", { prompt_tokens: 3, completion_tokens: 5, total_tokens: 8, prompt_tokens_details: { cached_tokens: 2 } });
       }
       yield "data: [DONE]\n\n";
     }

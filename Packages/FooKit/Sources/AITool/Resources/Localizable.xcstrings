@@ -111,6 +111,17 @@
         }
       }
     },
+    "Context window" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上下文窗口"
+          }
+        }
+      }
+    },
     "Default model" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -166,6 +177,17 @@
         }
       }
     },
+    "In tokens. Scripts and plugins use it to keep a conversation short enough." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "单位为 token。脚本和插件据此控制对话的长度。"
+          }
+        }
+      }
+    },
     "Its key is deleted from the keychain." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -206,6 +228,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "日志"
+          }
+        }
+      }
+    },
+    "Longest answer" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最大输出"
           }
         }
       }
@@ -448,6 +481,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "模型可以识别图片"
+          }
+        }
+      }
+    },
+    "The models can think" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "模型支持思考"
           }
         }
       }

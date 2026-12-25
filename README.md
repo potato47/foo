@@ -125,10 +125,12 @@ git diff | foo ai ask "写一条提交日志" --file -
 foo ai ask "图中有什么？" --file photo.png --model anthropic/claude-opus-5-6
 foo ai ask - --system "只回答是或否" --reasoning high < question.txt
 foo ai models                                # 可以使用的模型，* 为默认模型
+foo ai models --json                         # 包括上下文窗口、最大输出、思考深度、价格和缓存时间
 ```
 
 - **账户**：支持 Anthropic、OpenAI、Google、DeepSeek、OpenRouter、Kimi、智谱等服务商的 API key，以及 Ollama、LM Studio、vLLM 等提供 OpenAI 兼容接口的服务器。API key 和服务器地址保存在钥匙串中，只能在设置窗口中修改；不会读取环境变量中的 API key。
-- **默认模型**：在设置中选择，或用 `foo app config set ai.model <服务商>/<模型>`。
+- **自己的服务器**：接口不会说明模型的能力，可以在设置中填写上下文窗口、最大输出和是否支持思考。
+- **默认模型**：在设置中对照能力和价格选择，或用 `foo app config set ai.model <服务商>/<模型>`。
 - `ask` 边生成边输出，`--json` 在结束后输出完整的消息，包括用量和费用。`--file` 可以重复使用，图片支持 PNG、JPEG、GIF 和 WebP，其他文件按 UTF-8 文本发送。全部内容不能超过约 12 MB。
 - 按 Ctrl-C 或调用方退出时，请求随之中止。`--timeout <秒>` 限定总的时间。
 
@@ -158,6 +160,8 @@ JSON
 - `model`、`systemPrompt`、`tools`、`options` 和 `timeout`（秒）可以省略。`options` 可用 `reasoning`、`maxTokens`、`temperature`、`sessionId`、`toolChoice` 和 `cacheRetention`。
 - 文字在 `text_delta` 事件的 `delta` 中。最后一个事件是 `done`，`message` 为完整的消息；出错时是 `error`，退出码为 1。
 - `done` 的 `reason` 为 `toolUse` 时，由调用方执行工具，再把这条消息和每个调用的 `{"role": "toolResult", "toolCallId": "…", "toolName": "…", "content": "…"}` 加入 `messages`，重新发送。
+- `message.usage` 是这次请求的用量：`input`（不含缓存）、`output`（含思考）、`reasoning`、`cacheRead`、`cacheWrite`、`totalTokens` 和 `cost`（美元）。缓存命中率为 `cacheRead / (input + cacheRead + cacheWrite)`。
+- 出错时，`--json` 和插件接口的 `error` 可能带有 `reason`：`contextOverflow` 表示对话超出了上下文窗口，`temporary` 表示可以稍后重试。没有时，重试多半仍会失败。
 - 事件和消息的格式与 pi-ai 相同，只是事件不含 `partial`，`toolcall_start` 另有 `id` 和 `name`。
 
 ## 插件

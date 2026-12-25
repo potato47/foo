@@ -159,7 +159,7 @@ enum PluginGuide {
       ];
 
       // "ai"
-      "/ai/models": [body: {}, answer: { models: { id: string; name: string; readsImages: boolean }[]; defaultModel?: string }];
+      "/ai/models": [body: {}, answer: { models: AIModel[]; defaultModel?: string }];
       "/ai/complete": [body: AIRequest, answer: AIMessage];
       /** Answers with one AIEvent per line, see `stream` above. */
       "/ai/stream": [body: AIRequest, answer: never];
@@ -227,16 +227,67 @@ enum PluginGuide {
       model?: string;
       context: { systemPrompt?: string; messages: object[]; tools?: object[] };
       options?: {
-        reasoning?: "minimal" | "low" | "medium" | "high" | "xhigh" | "max";
+        /** "off" if left out. A level that the model does not have becomes the nearest one that it has. */
+        reasoning?: Reasoning;
+        /** The longest answer, including the thoughts. */
         maxTokens?: number;
         temperature?: number;
+        /** The same for all requests of a conversation, which helps some providers to find it in their cache. */
         sessionId?: string;
         toolChoice?: "auto" | "none";
         cacheRetention?: "none" | "short" | "long";
       };
       timeout?: number;
     };
-    type AIMessage = { role: "assistant"; content: AIPart[]; stopReason: "stop" | "length" | "toolUse" };
+    type Reasoning = "off" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max";
+    /** What is missing is not known, for example for a server of the user. */
+    type AIModel = {
+      /** For `model` of a request. */
+      id: string;
+      name: string;
+      provider: string;
+      /** In tokens. */
+      contextWindow?: number;
+      /** In tokens. */
+      maxTokens?: number;
+      readsImages: boolean;
+      /** Without "off", the model always thinks. With nothing else, it never does. */
+      reasoning: Reasoning[];
+      /** In US dollars for a million tokens. A tier replaces the prices of a request with a longer input. */
+      cost?: Prices & { tiers?: (Prices & { inputTokensAbove: number })[] };
+      /** How long the provider keeps the cache, in seconds. */
+      cacheLifetime?: { short?: number; long?: number };
+    };
+    type Prices = { input: number; output: number; cacheRead: number; cacheWrite: number };
+    type AIMessage = {
+      role: "assistant";
+      content: AIPart[];
+      provider: string;
+      model: string;
+      /** "error" and "aborted" only in the event "error". */
+      stopReason: "stop" | "length" | "toolUse" | "error" | "aborted";
+      usage: AIUsage;
+      /** When the request has started, in milliseconds since 1970. */
+      timestamp: number;
+      durationMs?: number;
+      /** Of the provider. */
+      responseId?: string;
+    };
+    /** In tokens. */
+    type AIUsage = {
+      /** Without cacheRead and cacheWrite. */
+      input: number;
+      /** Including the thoughts. */
+      output: number;
+      cacheRead: number;
+      cacheWrite: number;
+      /** The thoughts, if the provider tells. */
+      reasoning?: number;
+      /** All of the above, so this is how full the context window is. */
+      totalTokens: number;
+      /** In US dollars, an estimate from the prices unless `totalFromProvider` is true. */
+      cost: Prices & { total: number; totalFromProvider?: boolean };
+    };
     type AIPart =
       | { type: "text"; text: string }
       | { type: "thinking"; thinking: string }
@@ -369,6 +420,11 @@ enum PluginGuide {
     - Closing the connection cancels a question, a selection or the answer of a model.
     - Leave the model out, so that the user can choose it. Requests may cost money, so send them only when the user has
       asked for something. Show the message of an error.
+    - An agent sends the whole conversation each time. Add the messages of the model as they are: they contain signatures
+      that some providers need, and an unchanged beginning comes from the cache. The rate of the cache is
+      `cacheRead / (input + cacheRead + cacheWrite)`.
+    - Shorten the conversation before `usage.totalTokens` gets close to `contextWindow` of the model, and when a request
+      fails with the reason `contextOverflow`. After `temporary`, wait a little and try again, but not without end.
     - To test without Foo, answer these requests with a small server of your own, and set both variables.
 
     You can copy this, and leave out what you do not need:
@@ -511,6 +567,10 @@ enum PluginGuide {
     - 只有程序可以调用 Foo，页面不行。页面需要时，由程序提供自己的接口。
     - 断开连接即可取消提问、框选或模型的回答。
     - 不要指定模型，由用户选择默认模型。请求可能产生费用，只在用户需要时发送。出错时显示其中的错误信息。
+    - agent 每次都要发送完整的对话。模型的消息要原样加入：其中有些服务商需要的签名，而且开头不变才能使用缓存。缓存命中率为
+      `cacheRead / (input + cacheRead + cacheWrite)`。
+    - 在 `usage.totalTokens` 接近模型的 `contextWindow` 之前，或请求以 `contextOverflow` 失败时，缩短对话。遇到 `temporary`
+      时稍后重试，但要限制次数。
     - 不经过 Foo 测试时，自己写一个小服务器回答这些请求，并设置这两个环境变量。
 
     下面的代码可以直接复制，不需要的部分可以删去：

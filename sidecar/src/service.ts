@@ -2,6 +2,7 @@ import { openAICompletionsApi } from "@earendil-works/pi-ai/api/openai-completio
 import {
   createModels,
   createProvider,
+  getSupportedThinkingLevels,
   type MutableModels,
   type Provider,
 } from "@earendil-works/pi-ai/models";
@@ -19,7 +20,8 @@ interface Endpoint {
   id: string;
   name: string;
   baseURL: string;
-  models: { id: string; readsImages: boolean }[];
+  /** The user may leave out the numbers. */
+  models: { id: string; readsImages: boolean; reasons?: boolean; contextWindow?: number; maxTokens?: number }[];
 }
 
 /** They need files or addresses besides a key, or a list of models from the network. */
@@ -37,7 +39,10 @@ export function createService(foo: Pick<Connection, "request">, builtin: Provide
     authContext: { env: async () => undefined, fileExists: async () => false },
   });
   for (const provider of builtin) models.setProvider(provider);
-  let endpoints = new Set<string>();
+  let endpoints: Endpoint[] = [];
+  /** Nothing for the models of a provider, about which the library knows everything. */
+  const endpointModel = (model: Model<Api>) =>
+    endpoints.find(({ id }) => id === model.provider)?.models.find(({ id }) => id === model.id);
   let userAgent = "Foo";
 
   return {
@@ -47,7 +52,7 @@ export function createService(foo: Pick<Connection, "request">, builtin: Provide
       models.clearProviders();
       // A server with the same identifier hides a provider. Foo then only hands out the key of the server.
       for (const provider of [...builtin, ...params.endpoints.map(endpointProvider)]) models.setProvider(provider);
-      endpoints = new Set(params.endpoints.map((endpoint) => endpoint.id));
+      endpoints = params.endpoints;
     },
 
     async providers() {
@@ -66,14 +71,20 @@ export function createService(foo: Pick<Connection, "request">, builtin: Provide
     },
 
     async models() {
-      return (await models.getAvailable()).map((model) => ({
-        id: `${model.provider}/${model.id}`,
-        name: model.name,
-        provider: models.getProvider(model.provider)?.name ?? model.provider,
-        contextWindow: endpoints.has(model.provider) ? null : model.contextWindow,
-        readsImages: model.input.includes("image"),
-        reasons: model.reasoning,
-      }));
+      return (await models.getAvailable()).map((model) => {
+        const own = endpointModel(model);
+        return {
+          id: `${model.provider}/${model.id}`,
+          name: model.name,
+          provider: models.getProvider(model.provider)?.name ?? model.provider,
+          contextWindow: (own ?? model).contextWindow,
+          maxTokens: (own ?? model).maxTokens,
+          readsImages: model.input.includes("image"),
+          reasoning: getSupportedThinkingLevels(model),
+          cost: own ? undefined : model.cost,
+          cacheLifetime: model.promptCache,
+        };
+      });
     },
 
     async stream(params: { request: string; defaultModel?: string }, { signal, emit }) {
@@ -83,13 +94,13 @@ export function createService(foo: Pick<Connection, "request">, builtin: Provide
       if (containsImage(context) && !model.input.includes("image")) {
         throw new Failure("invalidRequest", text(`“${name.id}” cannot read images.`, `“${name.id}”不能识别图片。`));
       }
-      const isEndpoint = endpoints.has(model.provider);
+      const own = endpointModel(model);
       const stream = models.streamSimple(model, context, {
         ...options,
         signal,
         identity: { userAgent: { custom: userAgent } },
-        // The limit of these models is unknown, and some servers refuse one that is too high.
-        ...(isEndpoint && options.maxTokens === undefined ? { onPayload: withoutLimit } : {}),
+        // Some servers refuse a limit that is too high, so none is sent if the right one is unknown.
+        ...(own && !own.maxTokens && options.maxTokens === undefined ? { onPayload: withoutLimit } : {}),
       });
       for await (const event of stream) {
         await emit(JSON.stringify(publicEvent(event)));
@@ -186,11 +197,11 @@ function endpointProvider({ id, name, baseURL, models }: Endpoint): Provider {
         api: "openai-completions",
         provider: id,
         baseUrl: baseURL,
-        reasoning: false,
+        reasoning: model.reasons ?? false,
         input: model.readsImages ? ["text", "image"] : ["text"],
         cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
-        contextWindow: 1_000_000,
-        maxTokens: 32_000,
+        contextWindow: model.contextWindow ?? 1_000_000,
+        maxTokens: model.maxTokens ?? 32_000,
         compat: { supportsStore: false, supportsDeveloperRole: false, maxTokensField: "max_tokens" },
       }),
     ),

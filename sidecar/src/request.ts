@@ -27,7 +27,7 @@ const oneOf = (...values: string[]): Check => {
  * user to a server of its own.
  */
 const options: Record<string, Check> = {
-  reasoning: oneOf("minimal", "low", "medium", "high", "xhigh", "max"),
+  reasoning: oneOf("off", "minimal", "low", "medium", "high", "xhigh", "max"),
   maxTokens: [(value) => Number.isInteger(value) && (value as number) > 0, "a positive integer", "正整数"],
   temperature: [(value) => typeof value === "number" && value >= 0, "a number that is not negative", "非负数"],
   sessionId: [(value) => typeof value === "string", "a string", "字符串"],
@@ -78,7 +78,9 @@ function parseOptions(value: unknown): SimpleStreamOptions {
       throw invalid(`“options.${name}” must be ${english}.`, `“options.${name}”必须是${chinese}。`);
     }
   }
-  return value as SimpleStreamOptions;
+  // The library knows no “off”. It is the same as nothing.
+  const { reasoning, ...rest } = value;
+  return (reasoning === "off" ? rest : value) as SimpleStreamOptions;
 }
 
 function parseContext(value: unknown, model: Request["model"]): Context {

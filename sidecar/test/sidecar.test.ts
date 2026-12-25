@@ -132,6 +132,30 @@ test("streams from a custom endpoint", async () => {
   expect(requests[1]!.body.max_tokens).toBe(7);
 });
 
+test("tells what a model can do", async () => {
+  const { foo } = connect({ anthropic: { type: "api_key", key: "secret" } });
+  const known = { id: "known", readsImages: true, reasons: true, contextWindow: 8192, maxTokens: 1024 };
+  await foo.request("configure", { version: "1", endpoints: [{ ...endpoint, models: [...endpoint.models, known] }] });
+  const models = await foo.request<any[]>("models");
+  const find = (id: string) => models.find((model) => model.id === id);
+  const claude = find("anthropic/claude-opus-5-6");
+  expect(claude).toMatchObject({ contextWindow: 1_000_000, maxTokens: 128_000, readsImages: true });
+  expect(claude.reasoning).toEqual(["low", "medium", "high", "xhigh", "max"]);
+  expect(claude.cost.cacheRead).toBeGreaterThan(0);
+  expect(claude.cacheLifetime).toEqual({ short: 300, long: 3600 });
+  // Nothing is made up for a server that does not tell.
+  const { contextWindow, maxTokens, cost, reasoning } = find("local/org/model");
+  expect([contextWindow, maxTokens, cost, reasoning]).toEqual([undefined, undefined, undefined, ["off"]]);
+  expect(find("local/known")).toMatchObject({ contextWindow: 8192, maxTokens: 1024 });
+  expect(find("local/known").reasoning).toContain("high");
+
+  const send = (model: string, options: object) => foo.request("stream", { request: ask("Hi", { model, options }) });
+  await send("local/known", { reasoning: "high" });
+  expect(requests[0]!.body).toMatchObject({ reasoning_effort: "high", max_tokens: 1024 });
+  await send("local/known", { reasoning: "off" });
+  expect(requests[1]!.body).not.toHaveProperty("reasoning_effort");
+});
+
 test("ends the request to the provider when it is cancelled", async () => {
   const { foo, events, sendToSidecar } = connect();
   await foo.request("configure", { version: "1", endpoints: [endpoint] });

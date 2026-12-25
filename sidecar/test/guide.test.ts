@@ -20,6 +20,10 @@ test("the code in the guide has the right types", async () => {
       const { text } = await foo("/ui/input", { message: "Name" });
       await foo("/tool/screenshot/capture", { target: "area", output: text });
       for await (const event of stream({ context: { messages: [] } })) if (event.type === "text_delta") event.delta;
+      const { models, defaultModel } = await foo("/ai/models", {});
+      const model = models.find(({ id }) => id === defaultModel);
+      const { usage } = await foo("/ai/complete", { context: { messages: [] }, options: { reasoning: model?.reasoning.at(-1) } });
+      usage.cacheRead / (usage.input + usage.cacheRead + usage.cacheWrite) + (model?.contextWindow ?? 0);
       // @ts-expect-error
       await foo("/ui/choose", { message: "No choices" });
     }`;

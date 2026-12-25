@@ -132,6 +132,10 @@ elif $foo ai models 2>/dev/null | grep -q ' e2e/test '; then
     result='{"role":"toolResult","toolCallId":"call_1","toolName":"weather","content":"-3"}'
     events=$(print -r -- '{"model":"e2e/test","context":{"messages":['$user,$message,$result'],'$tools'}}' | $foo ai stream)
     has "answer to the result of a tool" $events "tool: "
+    has "tokens from the cache" $events '"cacheRead":2'
+    has "conversation that is too long" "$($ask 'too long' --json 2>/dev/null)" contextOverflow
+    has "provider that is busy" "$($ask overloaded --json 2>/dev/null)" temporary
+    has "levels of thinking" "$($foo ai models --json)" '"reasoning"'
     print -r -- '{"model":"e2e/test","context":{"messages":['$user']},"options":{"headers":{}}}' > $dir/request.json
     exits "option that is not allowed" 64 sh -c "$foo ai stream < $dir/request.json"
 else
