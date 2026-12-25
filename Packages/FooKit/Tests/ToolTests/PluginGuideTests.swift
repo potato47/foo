@@ -43,6 +43,7 @@ struct PluginGuideTests {
                 accounts: .init(storage: MemoryStorage()),
                 program: .init(executable: { "" }, arguments: [], log: folder), version: "",
             ),
+            usage: AIUsage(file: folder.appending(path: "usage.json")),
         )
         let modules: [any FooModule] = [
             ScreenshotModule(), RecordingModule(), LibraryModule { _ in }, PluginsModule(store: plugins), ai,

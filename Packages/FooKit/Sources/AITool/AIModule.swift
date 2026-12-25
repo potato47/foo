@@ -25,6 +25,7 @@ public final class AIModule: FooModule {
     private let settings: SettingsStore
     private let runtime: BunRuntime
     private let service: AIService
+    private let usage: AIUsage
 
     public convenience init() {
         let support = AppIdentity.current.supportDirectory
@@ -47,13 +48,14 @@ public final class AIModule: FooModule {
                 log: support.appending(path: "AI/sidecar.log"),
             ),
             version: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0",
-        ))
+        ), usage: AIUsage(file: support.appending(path: "AI/usage.json")))
     }
 
-    init(settings: SettingsStore, runtime: BunRuntime, service: AIService) {
+    init(settings: SettingsStore, runtime: BunRuntime, service: AIService, usage: AIUsage) {
         self.settings = settings
         self.runtime = runtime
         self.service = service
+        self.usage = usage
         settings.observe(.usesAI) { [runtime, service] isOn in
             Task {
                 if isOn {
@@ -72,8 +74,8 @@ public final class AIModule: FooModule {
     }
 
     public var settingsPane: SettingsPane? {
-        SettingsPane(id: id, title: tr("AI"), symbol: "sparkles", tint: .pink) { [settings, runtime, service] in
-            AISettings(settings: settings, runtime: runtime, service: service)
+        SettingsPane(id: id, title: tr("AI"), symbol: "sparkles", tint: .pink) { [settings, runtime, service, usage] in
+            AISettings(settings: settings, runtime: runtime, service: service, usage: usage)
         }
     }
 
@@ -109,8 +111,11 @@ public final class AIModule: FooModule {
         try checkIsOn()
         try await withTimeLimit(request.timeout) { [self] in
             try await service.stream(
-                String(decoding: request.json, as: UTF8.self), defaultModel: defaultModel, onEvent: onEvent,
-            )
+                String(decoding: request.json, as: UTF8.self), defaultModel: defaultModel,
+            ) { [usage] event in
+                usage.record(event: event)
+                try await onEvent(event)
+            }
         }
     }
 

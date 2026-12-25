@@ -7,6 +7,7 @@ struct AISettings: View {
     let settings: SettingsStore
     let runtime: BunRuntime
     let service: AIService
+    let usage: AIUsage
     @State private var providers: [AIProvider] = []
     @State private var models: [AIModel] = []
     @State private var problem: String?
@@ -16,11 +17,13 @@ struct AISettings: View {
 
     private enum Sheet: Identifiable {
         case account
+        case models
         case server(AIEndpoint?)
 
         var id: String {
             switch self {
             case .account: "account"
+            case .models: "models"
             case let .server(server): "server \(server?.id ?? "")"
             }
         }
@@ -58,11 +61,10 @@ struct AISettings: View {
                 .foregroundStyle(.secondary)
             }
             if settings[.usesAI], runtime.state == .ready {
-                Section {
-                    LabeledContent(tr("Default model")) { modelMenu }
-                }
+                modelSection
                 accountSection
                 serverSection
+                AIUsageSection(usage: usage)
                 Section {
                     LabeledContent(tr("Log")) {
                         Button(tr("Show Log")) { NSWorkspace.shared.open(service.log) }
@@ -75,6 +77,8 @@ struct AISettings: View {
         .sheet(item: $sheet) { sheet in
             switch sheet {
             case .account: AccountEditor(providers: availableProviders, service: service) { await reload() }
+            case .models:
+                AIModelBrowser(models: models, current: settings[.aiModel]) { settings[.aiModel] = $0.id }
             case let .server(server):
                 ServerEditor(server: server, service: service, reserved: Set(providers.map(\.id))) { await reload() }
             }
@@ -107,23 +111,23 @@ struct AISettings: View {
         }
     }
 
-    /// A list of all models can be very long, so it is divided by provider.
-    private var modelMenu: some View {
+    private var modelSection: some View {
         let current = settings[.aiModel]
-        return Menu(current.isEmpty ? tr("None") : current) {
-            Button(tr("None")) { settings[.aiModel] = "" }
-            Divider()
-            ForEach(Dictionary(grouping: models, by: \.provider).sorted { $0.key < $1.key }, id: \.key) { group in
-                Menu(group.key) {
-                    ForEach(group.value) { model in
-                        Toggle(model.name, isOn: Binding { model.id == current } set: { _ in
-                            settings[.aiModel] = model.id
-                        })
-                    }
-                }
+        let model = models.first { $0.id == current }
+        return Section {
+            LabeledContent {
+                if !current.isEmpty { Button(tr("Clear")) { settings[.aiModel] = "" } }
+                Button(tr("Choose…")) { sheet = .models }.disabled(models.isEmpty)
+            } label: {
+                Text(verbatim: model?.name ?? (current.isEmpty ? tr("None") : current))
+                if let model { Text(verbatim: model.id) }
             }
+            if let model { AIModelDetails(model: model) }
+        } header: {
+            Text(tr("Default Model"))
+        } footer: {
+            Text(tr("For requests that do not name a model.")).foregroundStyle(.secondary)
         }
-        .fixedSize()
     }
 
     private var availableProviders: [AIProvider] {
@@ -137,8 +141,11 @@ struct AISettings: View {
         Section {
             ForEach(accounts.providers, id: \.self) { id in
                 let name = providers.first { $0.id == id }?.name ?? id
-                LabeledContent(name) {
+                LabeledContent {
                     removeButton(name) { try accounts.setCredential(nil, for: id) }
+                } label: {
+                    Text(verbatim: name)
+                    Text(tr("\(models.count { $0.id.hasPrefix("\(id)/") }) models"))
                 }
             }
             Button(tr("Add Account…")) { sheet = .account }.disabled(providers.isEmpty)
@@ -159,6 +166,9 @@ struct AISettings: View {
                 } label: {
                     Text(verbatim: server.name)
                     Text(verbatim: server.baseURL)
+                    Text(verbatim: server.models.map(\.id).formatted(
+                        .list(type: .and, width: .narrow).locale(Localization.shared.locale),
+                    ))
                 }
             }
             Button(tr("Add Server…")) { sheet = .server(nil) }

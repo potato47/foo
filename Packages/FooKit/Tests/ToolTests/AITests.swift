@@ -65,6 +65,58 @@ struct AIAccountsTests {
     }
 }
 
+struct AIUsageTests {
+    private func event(_ type: String, _ model: String, cacheRead: Int = 0) -> String {
+        let message = #"{"role":"assistant","content":[{"type":"text","text":"secret"}],"provider":"p","model":"\#(model)","#
+            + #""usage":{"input":60,"output":5,"cacheRead":\#(cacheRead),"cacheWrite":20,"totalTokens":1,"#
+            + #""cost":{"input":1,"total":0.5}}}"#
+        return #"{"type":"\#(type)","reason":"x","\#(type == "done" ? "message" : "error")":\#(message)}"#
+    }
+
+    @Test func `adds up numbers and nothing else`() throws {
+        let folder = try TemporaryFolder()
+        let file = folder.url.appending(path: "AI/usage.json")
+        let usage = AIUsage(file: file)
+        #expect(usage.totals().isEmpty)
+        usage.record(event: #"{"type":"text_delta","delta":"secret"}"#)
+        usage.record(event: event("done", "a/b"))
+        usage.record(event: event("error", "a/b", cacheRead: 160))
+        usage.record(event: event("done", "c"))
+        for totals in [usage.totals(), AIUsage(file: file).totals()] {
+            #expect(totals.map(\.model) == ["p/a/b", "p/c"])
+            #expect(totals[0].total == .init(
+                requests: 2, tokens: .init(input: 120, output: 10, cacheRead: 160, cacheWrite: 40), cost: 1,
+            ))
+            #expect(totals[0].total.cacheHitRate == 0.5 && totals[1].total.cacheHitRate == 0)
+        }
+        #expect(try !String(contentsOf: file, encoding: .utf8).contains("secret"))
+        usage.clear()
+        #expect(AIUsage(file: file).totals().isEmpty)
+    }
+
+    @Test func `forgets what is older than 30 days`() throws {
+        let folder = try TemporaryFolder()
+        let usage = AIUsage(file: folder.url.appending(path: "usage.json"))
+        let now = Date.now
+        func daysAgo(_ days: Int) throws -> Date {
+            try #require(Calendar.current.date(byAdding: .day, value: -days, to: now))
+        }
+        try usage.record(event: event("done", "old"), now: daysAgo(30))
+        try usage.record(event: event("done", "new"), now: daysAgo(29))
+        #expect(usage.totals(now: now).map(\.model) == ["p/new"])
+    }
+
+    @Test func `sorts models by numbers that may be unknown`() {
+        let models = [2_000_000, nil, 8192].map { AIModel(id: "\($0 ?? 0)", name: "", provider: "", contextWindow: $0) }
+        #expect(models.sorted(using: KeyPathComparator(\.contextWindow)).map(\.id) == ["0", "8192", "2000000"])
+    }
+
+    @Test func `writes short numbers`() {
+        #expect([999, 8192, 128_000, 1_000_000, 1_048_576, 1_500_000].map(AIModel.format(tokens:))
+            == ["999", "8K", "128K", "1M", "1M", "1.5M"])
+    }
+}
+
 struct AIServiceTests {
     /// Speaks the language of the sidecar.
     private static let sidecar = #"""
@@ -197,7 +249,10 @@ struct AIServiceTests {
             release: .init(version: "1", url: URL(filePath: "/no/such/file"), sha256: "", size: 1, team: nil),
             folder: folder.url.appending(path: "Runtime"),
         )
-        let module = AIModule(settings: settings, runtime: runtime, service: service)
+        let module = AIModule(
+            settings: settings, runtime: runtime, service: service,
+            usage: AIUsage(file: folder.url.appending(path: "usage.json")),
+        )
         module.register(with: router, settings: settings)
 
         func send(timeout: Double? = nil, _ text: String = "secret") async throws {

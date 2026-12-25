@@ -45,6 +45,7 @@ make format   # SwiftFormat
 - 启用 AI、账户和服务器地址只能在设置窗口中修改。不要为此增加命令、接口或 `foo app config` 设置：能改地址的调用方可以拿到用户的 API key。
 - `foo ai stream` 和 `/v1/ai/*` 只接受白名单中的选项（[request.ts](sidecar/src/request.ts)）。不要加入 `headers`、`env`、`apiKey` 等能改变请求去向或身份的选项，也不要接受模型对象，原因同上。
 - 辅助程序只通过标准输入和输出与 Foo 通信，自己不监听端口。凭据保存在钥匙串中，辅助程序需要时才向 Foo 索取，不要写入文件、环境变量或日志。
+- 用量记录（`AIUsage`）只保存数字、日期和模型名称，不要加入调用方或对话的内容。
 - 辅助程序返回的错误信息用 `text("English", "中文")` 书写。
 
 ## 插件
