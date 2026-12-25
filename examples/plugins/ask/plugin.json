@@ -1,0 +1,17 @@
+{
+  "id": "ask",
+  "name": "提问",
+  "version": "1.0.0",
+  "symbol": "sparkles",
+  "command": ["node", "server.js"],
+  "permissions": ["ai"],
+  "page": { "path": "/", "width": 560, "height": 480 },
+  "interfaces": [
+    {
+      "name": "ask",
+      "path": "/api/ask",
+      "description": "向默认的 AI 模型提问",
+      "arguments": [{ "name": "question", "type": "string", "required": true, "description": "问题" }]
+    }
+  ]
+}

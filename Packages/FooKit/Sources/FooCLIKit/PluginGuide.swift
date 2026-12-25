@@ -123,6 +123,8 @@ enum PluginGuide {
       - `description`: also say here what an `array` or `object` contains.
       - `values`: a list of the only values that are allowed.
       - `default`: what the program uses when the argument is left out.
+    - `permissions`: what the program may do with `foo`. Only `["ai"]` is possible, see “AI models”. The user agrees to
+      it when turning the plugin on, and has to do so again when it changes. Leave it out if it is not needed.
     - Every `path` begins with a single `/`.
 
     ## The program
@@ -156,6 +158,27 @@ enum PluginGuide {
     - Foo has no time limit of its own. The caller can set one with `--timeout <seconds>`, and the request ends when
       the caller does. AI agents often stop a command after a few minutes, so for longer work start a job, return its
       id at once and offer a second interface for its state.
+
+    ## AI models
+
+    With `"permissions": ["ai"]`, the program can use the AI models that the user has set up in Foo. It needs no key
+    and no library. Foo adds two variables:
+
+    | Variable | Meaning |
+    |---|---|
+    | `FOO_CLI` | Path of `foo`. Do not rely on `foo` in the PATH. |
+    | `FOO_TOKEN` | Read by `foo` itself. New at each start, and only for `foo ai`. Never print it. |
+
+    - `$FOO_CLI ai ask -` reads a question from standard input and prints the answer while it is written.
+    - `$FOO_CLI ai stream` takes a whole conversation with tools as JSON and prints one event per line.
+      `foo ai stream -h` describes the format.
+    - Pass private text over standard input, because every program can see the arguments of another one.
+    - Leave the model out, so that the user can choose it. `$FOO_CLI ai models --json` lists the others.
+    - Exit status 1 means that the request has failed, 5 that Settings › Command Line is turned off. The reason is on
+      standard error, so show it. Kill `foo` to cancel a request.
+    - Requests may cost money. Send them only when the user has asked for something.
+
+    To test without Foo, set `FOO_CLI` to the path of `foo`. Your own token then has to allow “Use AI models”.
 
     ## Page
 
@@ -232,6 +255,8 @@ enum PluginGuide {
       - `description`：参数的说明。`array` 和 `object` 的内容也在这里写明。
       - `values`：列出所有允许的值。
       - `default`：省略这个参数时，程序使用的值。
+    - `permissions`：程序可以通过 `foo` 使用的功能，目前只有 `["ai"]`，见“AI 模型”。用户在启用插件时同意，更改后需要
+      重新启用。不需要时省略。
     - 所有 `path` 都以单个 `/` 开头。
 
     ## 程序
@@ -264,6 +289,26 @@ enum PluginGuide {
     - 不跟随重定向。要返回文件时，写入文件并返回路径。
     - Foo 本身不限时。调用方可以用 `--timeout <秒>` 限时，调用方退出时请求随之结束。AI 代理运行命令通常只等几分钟，
       更久的操作请作为任务启动，立即返回任务 id，再提供一个查询状态的接口。
+
+    ## AI 模型
+
+    写上 `"permissions": ["ai"]` 后，程序可以使用用户在 Foo 中设置的 AI 模型，不需要 API key，也不需要任何库。Foo 会
+    加上两个环境变量：
+
+    | 环境变量 | 含义 |
+    |---|---|
+    | `FOO_CLI` | `foo` 的路径。不要依赖 PATH 中的 `foo` |
+    | `FOO_TOKEN` | 由 `foo` 自己读取，每次启动都不同，只能用于 `foo ai`。不要输出它 |
+
+    - `$FOO_CLI ai ask -` 从标准输入读取问题，边生成边输出回答。
+    - `$FOO_CLI ai stream` 读取 JSON 格式的完整对话（可以包含工具），每行输出一个事件，格式见 `foo ai stream -h`。
+    - 隐私内容请通过标准输入传入，因为其他程序可以看到命令的参数。
+    - 不要指定模型，由用户选择默认模型。`$FOO_CLI ai models --json` 列出其他模型。
+    - 退出码 1 表示请求失败，5 表示“设置”›“命令行”已关闭。原因写在标准错误中，请显示给用户。结束 `foo` 进程即可取消
+      请求。
+    - 请求可能产生费用，只在用户需要时发送。
+
+    不经过 Foo 测试时，把 `FOO_CLI` 设为 `foo` 的路径，此时你自己的 token 需要有“使用 AI 模型”权限。
 
     ## 页面
 

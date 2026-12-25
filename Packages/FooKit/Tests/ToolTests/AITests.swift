@@ -199,6 +199,43 @@ struct AIServiceTests {
         #expect(environment["HTTPS_PROXY"] == "http://10.0.0.1:8080" && environment["HTTP_PROXY"] == nil)
         #expect(environment["NO_PROXY"] == "localhost,127.0.0.1,::1,.local,example.com")
     }
+
+    @Test func `is only for callers with the right, while it is turned on`() async throws {
+        let settings = try SettingsStore(defaults: #require(UserDefaults(suiteName: "foo-ai-\(UUID().uuidString)")))
+        let access = AccessControl(storage: MemoryStorage())
+        let audit = AuditLog(folder: folder.url.appending(path: "Audit"))
+        let router = RemoteRouter(access: access, audit: audit)
+        let runtime = BunRuntime(
+            release: .init(version: "1", url: URL(filePath: "/no/such/file"), sha256: "", size: 1, team: nil),
+            folder: folder.url.appending(path: "Runtime"),
+        )
+        let module = AIModule(settings: settings, runtime: runtime, service: service)
+        module.register(with: router, settings: settings)
+        let token = access.grant([.ai], toPlugin: "Asker")
+
+        func send(_ token: String?, timeout: Double? = nil, _ text: String = "secret") async throws {
+            let command = AIStreamCommand(request: #"{"model":"a/b","context":"\#(text)"}"#, timeout: timeout)
+            let request = try WireFormat.encoder().encode(RequestEnvelope(command, token: token))
+            _ = try await WireFormat.decoder()
+                .decode(ResponseEnvelope<Acknowledgement>.self, from: router.respond(to: request)).get()
+        }
+        await #expect { try await send(nil) } throws: { ($0 as? RemoteError)?.code == .notAllowed }
+        await #expect { try await send(token) } throws: { ($0 as? RemoteError)?.code == .failed }
+        #expect(!service.isRunning)
+        settings[.usesAI] = true
+        try await send(token)
+        await #expect { try await send(token, timeout: 0.2, "hang") } throws: { ($0 as? RemoteError)?.code == .failed }
+        access.withdraw(token)
+        await #expect { try await send(token) } throws: { ($0 as? RemoteError)?.code == .notAllowed }
+
+        audit.load()
+        #expect(audit.entries.map(\.credential) == [.none, .plugin, .plugin, .plugin, .invalid])
+        #expect(audit.entries[2].tokenName == "Asker" && audit.entries[2].detail == "a/b")
+        #expect(try !String(decoding: WireFormat.encoder().encode(audit.entries), as: UTF8.self).contains("secret"))
+        // `foo config` must not be able to turn it on.
+        #expect(settings.registeredNames == ["ai.model"])
+        await module.stop()
+    }
 }
 
 struct BunRuntimeTests {

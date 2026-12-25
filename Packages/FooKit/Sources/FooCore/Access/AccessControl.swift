@@ -13,8 +13,16 @@ public final class AccessControl {
     public enum Caller: Equatable {
         case withoutToken
         case token(AccessPolicy.Token)
+        /// The program of a plugin, with the rights that the user has agreed to.
+        case plugin(PluginGrant)
         /// The token is unknown or has been revoked.
         case invalid
+    }
+
+    /// What a plugin may do while its program runs.
+    public struct PluginGrant: Equatable {
+        let name: String
+        let scopes: Set<CommandScope>
     }
 
     public static let shared = AccessControl(storage: KeychainItem(
@@ -25,6 +33,8 @@ public final class AccessControl {
     /// Why the policy cannot be read. Until then, nobody may do anything.
     public private(set) var problem: String?
 
+    /// By token. They are not stored, so they end at the latest with Foo.
+    @ObservationIgnored private var plugins: [String: PluginGrant] = [:]
     @ObservationIgnored private let storage: any SecretStorage
     @ObservationIgnored private let logger = Logger(category: "access")
 
@@ -50,6 +60,7 @@ public final class AccessControl {
     public func caller(withToken text: String?) -> Caller {
         if problem != nil { load() }
         guard let text, !text.isEmpty else { return .withoutToken }
+        if let grant = plugins[text] { return .plugin(grant) }
         // Never treated like a caller without a token, which may do more.
         return policy.token(for: text).map(Caller.token) ?? .invalid
     }
@@ -59,6 +70,7 @@ public final class AccessControl {
         return switch caller {
         case .withoutToken: policy.scopesWithoutToken
         case let .token(token): token.scopes
+        case let .plugin(grant): grant.scopes
         case .invalid: []
         }
     }
@@ -79,9 +91,27 @@ public final class AccessControl {
                 "The token “\(token.name)” does not allow “\(scope.rawValue)”. Change it in Foo › Settings › Command Line.",
             ))
         }
+        if case let .plugin(grant) = caller {
+            throw FooError.notAllowed(tr(
+                "The plugin “\(grant.name)” does not name “\(scope.rawValue)” in “permissions” of its plugin.json.",
+            ))
+        }
         throw FooError.notAllowed(tr(
             "“\(scope.rawValue)” needs a token in FOO_TOKEN. Create one in Foo › Settings › Command Line.",
         ))
+    }
+
+    // MARK: Plugins
+
+    /// A token for one run of a plugin.
+    public func grant(_ scopes: Set<CommandScope>, toPlugin name: String) -> String {
+        let text = AccessPolicy.makeToken()
+        plugins[text] = PluginGrant(name: name, scopes: scopes)
+        return text
+    }
+
+    public func withdraw(_ token: String) {
+        plugins[token] = nil
     }
 
     // MARK: Changes

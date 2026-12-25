@@ -51,7 +51,7 @@ private struct AuditView: View {
             TableColumn(tr("Token")) { entry in
                 switch entry.credential {
                 case .none: Text(tr("None")).foregroundStyle(.secondary)
-                case .token: Text(verbatim: entry.tokenName ?? "–")
+                case .token, .plugin: Text(verbatim: entry.tokenName ?? "–")
                 case .invalid: Text(tr("Invalid")).foregroundStyle(.red)
                 }
             }

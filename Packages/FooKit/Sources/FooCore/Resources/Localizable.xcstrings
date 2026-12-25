@@ -122,6 +122,17 @@
         }
       }
     },
+    "The plugin “%@” does not name “%@” in “permissions” of its plugin.json." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "插件“%@”的 plugin.json 没有在“permissions”中声明“%@”。"
+          }
+        }
+      }
+    },
     "The request could not be read." : {
       "extractionState" : "manual",
       "localizations" : {

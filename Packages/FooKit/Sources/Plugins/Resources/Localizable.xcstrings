@@ -34,6 +34,17 @@
         }
       }
     },
+    "Cannot use AI models, because Settings › Command Line is turned off" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法使用 AI 模型，因为“设置 › 命令行”已关闭"
+          }
+        }
+      }
+    },
     "Folder" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -56,13 +67,24 @@
         }
       }
     },
-    "Its program or folder has changed. Turn it on again to allow this." : {
+    "It can also send requests to AI models with your accounts, which may cost money." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "插件的程序或文件夹已更改，请重新启用以允许运行。"
+            "value" : "它还可以使用你的账户向 AI 模型发送请求，可能产生费用。"
+          }
+        }
+      }
+    },
+    "Its program, folder or permissions have changed. Turn it on again to allow this." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "它的程序、文件夹或权限已更改，需要重新启用。"
           }
         }
       }
@@ -529,6 +551,17 @@
         }
       }
     },
+    "Uses AI models" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用 AI 模型"
+          }
+        }
+      }
+    },
     "plugin.json is not valid JSON." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -569,6 +602,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "缺少“%@”。"
+          }
+        }
+      }
+    },
+    "“%@” is not a permission for plugins. Possible: %@." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@”不是插件可以使用的权限，可用的有：%@。"
           }
         }
       }

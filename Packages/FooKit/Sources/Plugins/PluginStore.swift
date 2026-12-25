@@ -34,9 +34,12 @@ final class PluginStore {
     private struct Approval: Codable, Equatable {
         let command: [String]
         let folder: String
+        /// Nil when there are none.
+        let permissions: [String]?
 
         init(_ manifest: PluginManifest, _ folder: URL) {
             command = manifest.command
+            permissions = manifest.permissions.isEmpty ? nil : manifest.permissions.map(\.rawValue).sorted()
             self.folder = PluginStore.realPath(folder)
         }
     }
@@ -47,7 +50,7 @@ final class PluginStore {
     /// The plugins that wait for a new question.
     private(set) var changed: Set<String> = []
     static var changeNote: String {
-        tr("Its program or folder has changed. Turn it on again to allow this.")
+        tr("Its program, folder or permissions have changed. Turn it on again to allow this.")
     }
 
     /// Runs after plugins have come or gone.
@@ -55,6 +58,7 @@ final class PluginStore {
 
     @ObservationIgnored private let support: URL
     @ObservationIgnored private let timing: PluginService.Timing
+    @ObservationIgnored private let access: AccessControl
     @ObservationIgnored private let findPath: () async -> String
     @ObservationIgnored private var path: Task<String, Never>?
     @ObservationIgnored private var records: [String: Record] = [:]
@@ -66,10 +70,12 @@ final class PluginStore {
 
     init(
         support: URL = AppIdentity.current.supportDirectory, timing: PluginService.Timing = .init(),
+        access: AccessControl = .shared,
         path: @escaping () async -> String = { await PluginEnvironment.shellPath() },
     ) {
         self.support = support
         self.timing = timing
+        self.access = access
         self.findPath = path
         folder = support.appending(path: "Plugins", directoryHint: .isDirectory)
         if let data = try? Data(contentsOf: file) {
@@ -179,6 +185,10 @@ final class PluginStore {
             log: support.appending(path: "PluginLogs").appending(path: "\(id).log"),
             path: { [unowned self] in await shellPath() },
             choosePort: { [unowned self] in await choosePort(for: id) },
+            grant: { [access] in
+                manifest.permissions.isEmpty ? nil : access.grant(manifest.permissions, toPlugin: manifest.name)
+            },
+            withdraw: { [access] in access.withdraw($0) },
             didLaunch: { [unowned self] process in change(id) { $0.process = process } },
         ), timing: timing)
         services[id] = service

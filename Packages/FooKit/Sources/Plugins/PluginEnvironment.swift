@@ -8,8 +8,10 @@ nonisolated enum PluginEnvironment {
     static let defaultPath = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 
     /// A fixed list, so that nothing from the environment of Foo gets through.
-    static func variables(path: String, port: UInt16, secret: String, data: URL) -> [String: String] {
-        [
+    static func variables(
+        path: String, port: UInt16, secret: String, data: URL, token: String?,
+    ) -> [String: String] {
+        var variables = [
             "HOME": NSHomeDirectory(),
             "USER": NSUserName(),
             "LOGNAME": NSUserName(),
@@ -22,6 +24,13 @@ nonisolated enum PluginEnvironment {
             "FOO_PLUGIN_SECRET": secret,
             "FOO_PLUGIN_DATA": data.path(percentEncoded: false),
         ]
+        if let token {
+            variables["FOO_TOKEN"] = token
+            // The command in the PATH may be missing, or belong to another copy of Foo.
+            variables["FOO_CLI"] = Bundle.main.bundleURL.appending(path: "Contents/Helpers/foo")
+                .path(percentEncoded: false)
+        }
+        return variables
     }
 
     /// The program that a shell would run in this folder.

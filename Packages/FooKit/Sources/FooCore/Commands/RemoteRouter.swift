@@ -70,7 +70,11 @@ public final class RemoteRouter {
                 let command = try WireFormat.decoder().decode(RequestEnvelope<Command>.self, from: data).payload
                 detail = command.auditDetail
                 try access.check(command.scope, for: caller)
-                let tokenName: String? = if case let .token(token) = caller { token.name } else { nil }
+                let tokenName: String? = switch caller {
+                case let .token(token): token.name
+                case let .plugin(grant): grant.name
+                case .withoutToken, .invalid: nil
+                }
                 let rights = Access(tokenName: tokenName, scopes: access.scopes(of: caller))
                 let response = try await body(command, rights, send)
                 return Outcome(response: Self.encode(ResponseEnvelope(result: response)), detail: detail)
@@ -111,15 +115,16 @@ public final class RemoteRouter {
     private func record(
         _ header: RequestHeader, _ caller: AccessControl.Caller, _ outcome: Outcome, date: Date, duration: Duration,
     ) {
-        let credential: AuditEntry.Credential, token: AccessPolicy.Token?
+        let credential: AuditEntry.Credential, id: UUID?, name: String?
         switch caller {
-        case .withoutToken: (credential, token) = (.none, nil)
-        case let .token(known): (credential, token) = (.token, known)
-        case .invalid: (credential, token) = (.invalid, nil)
+        case .withoutToken: (credential, id, name) = (.none, nil, nil)
+        case let .token(token): (credential, id, name) = (.token, token.id, token.name)
+        case let .plugin(grant): (credential, id, name) = (.plugin, nil, grant.name)
+        case .invalid: (credential, id, name) = (.invalid, nil, nil)
         }
         audit.record(AuditEntry(
             id: UUID(), date: date, command: header.command, detail: outcome.detail,
-            credential: credential, tokenID: token?.id, tokenName: token?.name, caller: header.caller,
+            credential: credential, tokenID: id, tokenName: name, caller: header.caller,
             error: outcome.error, duration: duration / .seconds(1),
         ))
     }

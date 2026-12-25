@@ -5,7 +5,7 @@ import OSLog
 
 /// One call of the command line tool.
 public nonisolated struct AuditEntry: Codable, Identifiable, Equatable, Sendable {
-    public enum Credential: String, Codable, Sendable { case none, token, invalid }
+    public enum Credential: String, Codable, Sendable { case none, token, plugin, invalid }
 
     public let id: UUID
     /// When the request arrived.
@@ -15,6 +15,7 @@ public nonisolated struct AuditEntry: Codable, Identifiable, Equatable, Sendable
     public let credential: Credential
     public let tokenID: UUID?
     /// The name at that time, so that it is still known after the token is gone.
+    /// For a plugin, this is its own name.
     public let tokenName: String?
     public let caller: CallerInfo?
     /// Nil after a success.

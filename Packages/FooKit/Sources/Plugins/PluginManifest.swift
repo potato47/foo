@@ -29,6 +29,12 @@ struct PluginManifest: Equatable {
     let command: [String]
     let page: Page?
     let interfaces: [Interface]
+    /// What the program may do with `foo`, without a token of the user.
+    let permissions: Set<CommandScope>
+
+    /// The others are worth more than they seem, for example the ones for the
+    /// screen, and nobody has asked for them yet.
+    private static let possiblePermissions: [CommandScope] = [.ai]
 
     init(folder: URL) throws {
         let data: Data
@@ -72,6 +78,13 @@ struct PluginManifest: Equatable {
                 width: min(max(page.width ?? 900, 240), 4000), height: min(max(page.height ?? 640, 160), 4000),
             ))
         }
+        permissions = try Set((file.permissions ?? []).map { name in
+            guard let scope = Self.possiblePermissions.first(where: { $0.rawValue == name }) else {
+                let known = Self.possiblePermissions.map(\.rawValue).joined(separator: ", ")
+                throw FooError.invalid(tr("“\(name)” is not a permission for plugins. Possible: \(known)."))
+            }
+            return scope
+        })
         interfaces = try (file.interfaces ?? []).map { interface in
             guard interface.name.wholeMatch(of: /[a-z0-9]+([._\-][a-z0-9]+)*/) != nil else {
                 throw FooError.invalid(tr("“\(interface.name)” is not a valid name for an interface."))
@@ -170,6 +183,7 @@ struct PluginManifest: Equatable {
         let command: [String]
         let page: Page?
         let interfaces: [Interface]?
+        let permissions: [String]?
     }
 }
 

@@ -31,12 +31,16 @@ public nonisolated struct AccessPolicy: Codable, Equatable, Sendable {
     }
 
     mutating func addToken(name: String, scopes: Set<CommandScope>, now: Date) -> Token {
-        // The system generator is suitable for secrets. This is as good as 32 random bytes.
-        let characters = Array("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789")
-        let text = "foo_" + String((0 ..< 43).map { _ in characters.randomElement()! })
-        let token = Token(id: UUID(), name: name, text: text, created: now, allowed: Set(scopes.map(\.rawValue)))
+        let allowed = Set(scopes.map(\.rawValue))
+        let token = Token(id: UUID(), name: name, text: Self.makeToken(), created: now, allowed: allowed)
         tokens.append(token)
         return token
+    }
+
+    static func makeToken() -> String {
+        // The system generator is suitable for secrets. This is as good as 32 random bytes.
+        let characters = Array("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789")
+        return "foo_" + String((0 ..< 43).map { _ in characters.randomElement()! })
     }
 }
 

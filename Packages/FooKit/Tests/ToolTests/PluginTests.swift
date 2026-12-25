@@ -426,6 +426,46 @@ struct PluginStoreTests {
         await next.stop()
     }
 
+    @Test func `gives A token only to plugins that the user has agreed to`() async throws {
+        let access = AccessControl(storage: PluginsModuleTests.MemoryStorage())
+        let folder = support.url.appending(path: "Plugins/a")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        func write(_ permissions: [String]?) throws {
+            var file: [String: Any] = [
+                "id": "a",
+                "name": "A",
+                "command": ["sh", "-c", "echo ${FOO_TOKEN-none}; \(listen)"],
+            ]
+            file["permissions"] = permissions
+            try JSONSerialization.data(withJSONObject: file).write(to: folder.appending(path: "plugin.json"))
+        }
+        let store = PluginStore(support: support.url, timing: timing, access: access) { "/usr/bin:/bin" }
+        func tokens() -> [String] {
+            support.text("PluginLogs/a.log").split(separator: "\n").map(String.init).filter { !$0.hasPrefix("start") }
+        }
+
+        try write(nil)
+        store.reload()
+        let first = try enable("a", in: store)
+        try await wait { isRunning(first) }
+        #expect(tokens() == ["none"])
+
+        // The user has not agreed to this.
+        try write(["ai"])
+        store.reload()
+        #expect(store.services.isEmpty && store.changed == ["a"])
+        let service = try enable("a", in: store)
+        try await wait { isRunning(service) }
+        let token = try #require(tokens().last)
+        #expect(access.scopes(of: access.caller(withToken: token)) == [.ai])
+        await store.stop()
+        #expect(access.caller(withToken: token) == .invalid)
+
+        try write(["capture"])
+        store.reload()
+        #expect(store.installed.first?.problem?.contains("capture") == true)
+    }
+
     @Test func `follows changes in the folder`() async throws {
         try write("a", listen)
         try write("b", id: "b", listen)
@@ -572,7 +612,7 @@ struct PluginRequestTests {
 }
 
 struct PluginsModuleTests {
-    private final class MemoryStorage: SecretStorage {
+    fileprivate final class MemoryStorage: SecretStorage {
         var data: Data?
         func load() throws -> Data? {
             data
@@ -621,7 +661,9 @@ struct PluginsModuleTests {
             if id == "quiet" { file["page"] = [:] } else { file["interfaces"] = [["name": "add", "path": "/add"]] }
             try JSONSerialization.data(withJSONObject: file).write(to: folder.appending(path: "plugin.json"))
         }
-        store = PluginStore(support: support.url, timing: .init(poll: .milliseconds(10))) { "/usr/bin:/bin" }
+        store = PluginStore(support: support.url, timing: .init(poll: .milliseconds(10)), access: access) {
+            "/usr/bin:/bin"
+        }
         audit = AuditLog(folder: support.url.appending(path: "Audit"))
         router = RemoteRouter(access: access, audit: audit)
         module = PluginsModule(store: store) { [opened] manifest, _ in opened.plugins.append(manifest.id) }

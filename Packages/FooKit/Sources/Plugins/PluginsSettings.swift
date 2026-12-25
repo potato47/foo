@@ -9,6 +9,10 @@ struct PluginsSettings: View {
     /// because the question shows its name while it fades out.
     @State private var candidate: InstalledPlugin?
 
+    private static var aiNote: String {
+        tr("It can also send requests to AI models with your accounts, which may cost money.")
+    }
+
     var body: some View {
         Form {
             Section {
@@ -42,9 +46,11 @@ struct PluginsSettings: View {
             Button(tr("Turn On")) { store.setEnabled(true, plugin) }
             Button(tr("Cancel"), role: .cancel) {}
         } message: { plugin in
-            Text(tr(
+            let question = tr(
                 "Foo will run “\(plugin.manifest?.command.joined(separator: " ") ?? "")” in the background, as you. Turn on only plugins that you trust.",
-            ))
+            )
+            let usesAI = plugin.manifest?.permissions.contains(.ai) == true
+            Text(verbatim: usesAI ? "\(question)\n\n\(Self.aiNote)" : question)
         }
     }
 }
@@ -82,6 +88,7 @@ private struct PluginRow: View {
                     }
                 }
                 status.font(.callout)
+                if plugin.manifest?.permissions.contains(.ai) == true { aiStatus.font(.callout) }
             }
             .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 8)
@@ -103,6 +110,14 @@ private struct PluginRow: View {
         Binding { service != nil } set: { isOn in
             if isOn { turnOn() } else { store.setEnabled(false, plugin) }
         }
+    }
+
+    /// `foo` cannot reach Foo while the command line is turned off.
+    private var aiStatus: some View {
+        SettingsStore.shared[.allowsCommandLine]
+            ? Text(tr("Uses AI models")).foregroundStyle(.secondary)
+            : Text(tr("Cannot use AI models, because Settings › Command Line is turned off"))
+            .foregroundStyle(.orange)
     }
 
     @ViewBuilder private var status: some View {

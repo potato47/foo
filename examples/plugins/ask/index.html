@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="zh-Hans">
+  <head>
+    <meta charset="utf-8" />
+    <title>提问</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        font: 15px/1.6 system-ui;
+      }
+      body {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        box-sizing: border-box;
+        height: 100vh;
+        margin: 0;
+        padding: 16px;
+      }
+      output {
+        flex: 1;
+        overflow-y: auto;
+        white-space: pre-wrap;
+        user-select: text;
+      }
+      form {
+        display: flex;
+        gap: 8px;
+      }
+      input {
+        flex: 1;
+        min-width: 0;
+      }
+      input,
+      button {
+        padding: 6px 12px;
+        font: inherit;
+      }
+    </style>
+  </head>
+  <body>
+    <output id="answer"></output>
+    <form>
+      <input name="question" placeholder="问点什么" aria-label="问题" autofocus required />
+      <button>提问</button>
+    </form>
+    <script>
+      const answer = document.getElementById("answer");
+      const button = document.querySelector("button");
+      document.querySelector("form").onsubmit = async (event) => {
+        event.preventDefault();
+        const question = new FormData(event.target).get("question");
+        button.disabled = true;
+        answer.textContent = "";
+        try {
+          const response = await fetch("/api/stream", { method: "POST", body: JSON.stringify({ question }) });
+          const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+          for (let part; !(part = await reader.read()).done; ) answer.textContent += part.value;
+        } catch (error) {
+          answer.textContent += `\n${error.message}`;
+        }
+        button.disabled = false;
+      };
+    </script>
+  </body>
+</html>
