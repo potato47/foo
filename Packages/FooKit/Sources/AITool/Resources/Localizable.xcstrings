@@ -694,6 +694,17 @@
         }
       }
     },
+    "Show in Finder" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在访达中显示"
+          }
+        }
+      }
+    },
     "The address has to start with http:// or https://." : {
       "extractionState" : "manual",
       "localizations" : {

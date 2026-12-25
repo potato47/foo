@@ -66,6 +66,16 @@ struct AISettings: View {
                 serverSection
                 AIUsageSection(usage: usage)
                 Section {
+                    LabeledContent {
+                        Button(tr("Show in Finder")) {
+                            NSWorkspace.shared.activateFileViewerSelecting([runtime.program])
+                        }
+                    } label: {
+                        Text(verbatim: "Bun \(runtime.release.version)")
+                        let path = runtime.program.path(percentEncoded: false)
+                        Text(verbatim: (path as NSString).abbreviatingWithTildeInPath)
+                            .lineLimit(1).truncationMode(.middle).textSelection(.enabled).help(path)
+                    }
                     LabeledContent(tr("Log")) {
                         Button(tr("Show Log")) { NSWorkspace.shared.open(service.log) }
                     }

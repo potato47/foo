@@ -46,7 +46,7 @@ final class BunRuntime {
         if FileManager.default.isExecutableFile(atPath: program.path(percentEncoded: false)) { state = .ready }
     }
 
-    private var program: URL {
+    var program: URL {
         folder.appending(path: "bun-\(release.version)/bun")
     }
 
