@@ -4,20 +4,6 @@ import FooProtocol
 import Foundation
 import Testing
 
-private final class MemoryStorage: SecretStorage {
-    var data: Data?
-    var failure: FooError?
-
-    func load() throws -> Data? {
-        if let failure { throw failure }
-        return data
-    }
-
-    func save(_ data: Data) throws {
-        self.data = data
-    }
-}
-
 /// A folder that is deleted at the end of a test.
 private final class TemporaryFolder {
     let url = FileManager.default.temporaryDirectory.appending(path: "foo-ai-\(UUID().uuidString)")
@@ -200,7 +186,7 @@ struct AIServiceTests {
         #expect(environment["NO_PROXY"] == "localhost,127.0.0.1,::1,.local,example.com")
     }
 
-    @Test func `is only for callers with the right, while it is turned on`() async throws {
+    @Test func `works only while it is open and turned on`() async throws {
         let settings = try SettingsStore(defaults: #require(UserDefaults(suiteName: "foo-ai-\(UUID().uuidString)")))
         let access = AccessControl(storage: MemoryStorage())
         let audit = AuditLog(folder: folder.url.appending(path: "Audit"))
@@ -211,26 +197,21 @@ struct AIServiceTests {
         )
         let module = AIModule(settings: settings, runtime: runtime, service: service)
         module.register(with: router, settings: settings)
-        let token = access.grant([.ai], toPlugin: "Asker")
 
-        func send(_ token: String?, timeout: Double? = nil, _ text: String = "secret") async throws {
-            let command = AIStreamCommand(request: #"{"model":"a/b","context":"\#(text)"}"#, timeout: timeout)
-            let request = try WireFormat.encoder().encode(RequestEnvelope(command, token: token))
-            _ = try await WireFormat.decoder()
-                .decode(ResponseEnvelope<Acknowledgement>.self, from: router.respond(to: request)).get()
+        func send(timeout: Double? = nil, _ text: String = "secret") async throws {
+            let request = #"{"model":"a/b","context":"\#(text)"}"#
+            _ = try await router.send(AIStreamCommand(request: request, timeout: timeout))
         }
-        await #expect { try await send(nil) } throws: { ($0 as? RemoteError)?.code == .notAllowed }
-        await #expect { try await send(token) } throws: { ($0 as? RemoteError)?.code == .failed }
+        await #expect { try await send() } throws: { ($0 as? RemoteError)?.code == .notAllowed }
+        try access.set(.ai, isAllowed: true)
+        await #expect { try await send() } throws: { ($0 as? RemoteError)?.code == .failed }
         #expect(!service.isRunning)
         settings[.usesAI] = true
-        try await send(token)
-        await #expect { try await send(token, timeout: 0.2, "hang") } throws: { ($0 as? RemoteError)?.code == .failed }
-        access.withdraw(token)
-        await #expect { try await send(token) } throws: { ($0 as? RemoteError)?.code == .notAllowed }
+        try await send()
+        await #expect { try await send(timeout: 0.2, "hang") } throws: { ($0 as? RemoteError)?.code == .failed }
 
         audit.load()
-        #expect(audit.entries.map(\.credential) == [.none, .plugin, .plugin, .plugin, .invalid])
-        #expect(audit.entries[2].tokenName == "Asker" && audit.entries[2].detail == "a/b")
+        #expect(audit.entries.count == 4 && audit.entries[2].detail == "a/b")
         #expect(try !String(decoding: WireFormat.encoder().encode(audit.entries), as: UTF8.self).contains("secret"))
         // `foo config` must not be able to turn it on.
         #expect(settings.registeredNames == ["ai.model"])

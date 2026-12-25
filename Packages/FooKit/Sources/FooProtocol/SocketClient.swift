@@ -3,12 +3,10 @@ import Foundation
 /// Sends one request and waits for its answer.
 public struct SocketClient: Sendable {
     private let url: URL
-    private let token: String?
     private let caller: CallerInfo?
 
-    public init(url: URL, token: String? = nil, caller: CallerInfo? = nil) {
+    public init(url: URL, caller: CallerInfo? = nil) {
         self.url = url
-        self.token = token
         self.caller = caller
     }
 
@@ -17,22 +15,27 @@ public struct SocketClient: Sendable {
         _ command: Command, timeout: Duration? = nil,
     ) throws -> Command.Response {
         try withConnection(command, timeout: timeout) { descriptor in
-            let data = try Frame.read(from: descriptor)
-            return try WireFormat.decoder().decode(ResponseEnvelope<Command.Response>.self, from: data).get()
+            try Self.response(to: command, from: descriptor) { _ in }
         }
     }
 
-    /// Runs `onEvent` for everything that comes before the response.
+    /// Runs `onEvent` with the JSON of everything that comes before the response.
     public func send<Command: StreamingCommand>(
-        _ command: Command, onEvent: (Command.Event) throws -> Void,
+        _ command: Command, onEvent: (Data) throws -> Void,
     ) throws -> Command.Response {
         try withConnection(command, timeout: nil) { descriptor in
-            while true {
-                let message = try WireFormat.decoder().decode(
-                    StreamEnvelope<Command.Event, Command.Response>.self, from: Frame.read(from: descriptor),
-                )
-                if let response = try message.get() { return response }
-                if let event = message.event { try onEvent(event) }
+            try Self.response(to: command, from: descriptor, onEvent: onEvent)
+        }
+    }
+
+    private static func response<Command: RemoteCommand>(
+        to _: Command, from descriptor: Int32, onEvent: (Data) throws -> Void,
+    ) throws -> Command.Response {
+        while true {
+            switch try Reply(frame: Frame.read(from: descriptor)) {
+            case let .event(json): try onEvent(json)
+            case let .result(json): return try WireFormat.decoder().decode(Command.Response.self, from: json)
+            case let .failure(error): throw error
             }
         }
     }
@@ -44,8 +47,7 @@ public struct SocketClient: Sendable {
         defer { close(descriptor) }
         if let timeout { UnixSocket.setTimeout(timeout, of: descriptor) }
         do {
-            let request = RequestEnvelope(command, token: token, caller: caller)
-            try Frame.write(WireFormat.encoder().encode(request), to: descriptor)
+            try Frame.write(RequestHeader.request(command, caller: caller), to: descriptor)
             return try body(descriptor)
         } catch let Frame.Failure.tooLarge(size) {
             throw RemoteError(.invalidRequest, "The request or its answer is too large (\(size) bytes).")

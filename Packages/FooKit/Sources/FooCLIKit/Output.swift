@@ -39,7 +39,7 @@ extension AsyncParsableCommand {
             return try await body()
         } catch let error as RemoteError {
             if isJSON {
-                try Console.printJSON(ResponseEnvelope<Acknowledgement>(error: error))
+                try Console.printJSON(ErrorBody(error))
             } else if error.code != .cancelled {
                 Console.error(error.message)
             }

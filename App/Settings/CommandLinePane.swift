@@ -11,7 +11,7 @@ struct CommandLinePane: View {
             Section {
                 Toggle(isOn: settings.binding(.allowsCommandLine)) {
                     Text(tr("Allow control from the command line"))
-                    Text(tr("Programs you run can then use the commands you allow below."))
+                    Text(tr("Programs you run can then use the commands you turn on below."))
                 }
             }
             AccessSection()
@@ -58,10 +58,10 @@ struct CommandLinePane: View {
 
     private var examples: [(title: String, command: String)] {
         [
-            (tr("Copy an area"), "capture area --copy"),
-            (tr("Read text on the screen"), "ocr"),
-            (tr("Record for ten seconds"), "record start screen --duration 10"),
-            (tr("Convert a recording to GIF"), "export in.mp4 out.gif"),
+            (tr("Copy an area"), "tool screenshot area --copy"),
+            (tr("Read text on the screen"), "tool screenshot ocr"),
+            (tr("Record for ten seconds"), "tool recording start screen --duration 10"),
+            (tr("Convert a recording to GIF"), "tool recording export in.mp4 out.gif"),
             (tr("Ask a question from a script"), "ui confirm \"Continue?\""),
             (tr("Show all commands"), "--help"),
         ]

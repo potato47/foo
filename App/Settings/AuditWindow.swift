@@ -3,7 +3,7 @@ import FooProtocol
 import FooUI
 import SwiftUI
 
-/// Who has called the command line tool.
+/// Which programs have called Foo.
 enum AuditWindow {
     static func show() {
         AuditLog.shared.load()
@@ -27,7 +27,7 @@ private struct AuditView: View {
         log.entries.reversed().filter { entry in
             if showsOnlyDenied, entry.error != .notAllowed { return false }
             guard !search.isEmpty else { return true }
-            return [entry.command, entry.detail, entry.tokenName, entry.caller?.name, entry.caller?.executable]
+            return [entry.command, entry.detail, entry.caller?.name, entry.caller?.executable]
                 .contains { $0?.localizedCaseInsensitiveContains(search) == true }
         }
     }
@@ -48,14 +48,6 @@ private struct AuditView: View {
                 Text(verbatim: entry.caller?.name ?? "–").help(entry.caller?.executable ?? "")
             }
             .width(min: 80, ideal: 120)
-            TableColumn(tr("Token")) { entry in
-                switch entry.credential {
-                case .none: Text(tr("None")).foregroundStyle(.secondary)
-                case .token, .plugin: Text(verbatim: entry.tokenName ?? "–")
-                case .invalid: Text(tr("Invalid")).foregroundStyle(.red)
-                }
-            }
-            .width(min: 70, ideal: 110)
             TableColumn(tr("Command")) { Text(verbatim: $0.command).monospaced() }
                 .width(min: 90, ideal: 130)
             TableColumn(tr("Result")) { ResultLabel(error: $0.error) }

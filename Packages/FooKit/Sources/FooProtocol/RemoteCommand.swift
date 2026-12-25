@@ -1,35 +1,44 @@
 import Foundation
 
-/// A request the command line tool can send to the app.
+/// A request that another program can send to the app.
 ///
 /// Each tool declares its own commands. The transport knows only the name and
 /// never needs to change when a tool is added.
 public protocol RemoteCommand: Codable, Sendable {
     associatedtype Response: Codable & Sendable
-    static var name: String { get }
-    /// What the caller must be allowed to do. There is no default, so that
-    /// nobody forgets it. Nil only if every caller may send the command.
-    var scope: CommandScope? { get }
+    /// What the caller must be allowed to use.
+    static var module: APIModule { get }
+    /// The rest of the name, after the module.
+    static var action: String { get }
+    /// Only for commands that tell nothing about the user.
+    static var isAlwaysAllowed: Bool { get }
     /// What the list of calls shows besides the name. It is stored on disk, so
     /// it must not contain anything private, like text the user has entered.
     var auditDetail: String? { get }
 }
 
 public extension RemoteCommand {
+    /// Also the address in the API, with slashes instead of dots.
+    static var name: String {
+        "\(module.rawValue).\(action)"
+    }
+
+    static var isAlwaysAllowed: Bool {
+        false
+    }
+
     var auditDetail: String? {
         nil
     }
 }
 
-/// A command that sends something before its response, for example text while it
-/// is being written.
-public protocol StreamingCommand: RemoteCommand {
-    associatedtype Event: Codable & Sendable
-}
+/// A command that sends events before its response, for example text while it is
+/// being written. Each event is one JSON object, which Foo only passes on.
+public protocol StreamingCommand: RemoteCommand {}
 
 public enum WireFormat {
     /// Raised only when an old client and a new app could misunderstand each other.
-    public static let version = 1
+    public static let version = 2
 
     public static func encoder(pretty: Bool = false) -> JSONEncoder {
         let encoder = JSONEncoder()
@@ -45,69 +54,74 @@ public enum WireFormat {
     }
 }
 
-/// The part of a request that can be read before its command is known.
+/// The first line of a request from the command line tool. The command follows as
+/// JSON on the next line, so that it can be read once its type is known.
 public struct RequestHeader: Codable, Sendable {
     public let version: Int
     public let command: String
-    public let token: String?
     public let caller: CallerInfo?
-}
 
-public struct RequestEnvelope<Command: RemoteCommand>: Codable, Sendable {
-    public let version: Int
-    public let command: String
-    public let token: String?
-    public let caller: CallerInfo?
-    public let payload: Command
+    static func request(_ command: some RemoteCommand, caller: CallerInfo?) throws -> Data {
+        let encoder = WireFormat.encoder()
+        let header = Self(version: WireFormat.version, command: type(of: command).name, caller: caller)
+        return try encoder.encode(header) + Data("\n".utf8) + encoder.encode(command)
+    }
 
-    public init(_ payload: Command, token: String? = nil, caller: CallerInfo? = nil) {
-        self.version = WireFormat.version
-        self.command = Command.name
-        self.token = token
-        self.caller = caller
-        self.payload = payload
+    /// Also reads the header of a version with another format.
+    public static func split(_ request: Data) throws -> (header: Self, command: Data) {
+        let lines = request.split(separator: UInt8(ascii: "\n"), maxSplits: 1)
+        let header = try WireFormat.decoder().decode(Self.self, from: lines.first ?? Data())
+        return (header, lines.count > 1 ? lines[1] : Data())
     }
 }
 
-public struct ResponseEnvelope<Response: Codable & Sendable>: Codable, Sendable {
-    public let result: Response?
-    public let error: RemoteError?
+/// One message of an answer. Any number of events come first, and exactly one of
+/// the others at the end. Events and results are JSON.
+public enum Reply: Sendable, Equatable {
+    case event(Data)
+    case result(Data)
+    case failure(RemoteError)
 
-    public init(result: Response) {
-        self.result = result
-        self.error = nil
+    /// Written by hand, so that nothing has to read the JSON inside again.
+    public var frame: Data {
+        switch self {
+        case let .event(json): Self.wrap("event", json)
+        case let .result(json): Self.wrap("result", json)
+        case let .failure(error): ErrorBody(error).data
+        }
     }
 
-    public init(error: RemoteError) {
-        self.result = nil
+    public init(frame: Data) throws {
+        if let json = Self.unwrap("event", frame) {
+            self = .event(json)
+        } else if let json = Self.unwrap("result", frame) {
+            self = .result(json)
+        } else {
+            self = try .failure(WireFormat.decoder().decode(ErrorBody.self, from: frame).error)
+        }
+    }
+
+    private static func wrap(_ key: String, _ json: Data) -> Data {
+        Data("{\"\(key)\":".utf8) + json + Data("}".utf8)
+    }
+
+    private static func unwrap(_ key: String, _ frame: Data) -> Data? {
+        let start = Data("{\"\(key)\":".utf8)
+        return frame.starts(with: start) ? Data(frame.dropFirst(start.count).dropLast()) : nil
+    }
+}
+
+/// How a failure looks as JSON.
+public struct ErrorBody: Codable, Sendable {
+    public let error: RemoteError
+
+    public init(_ error: RemoteError) {
         self.error = error
     }
 
-    public func get() throws -> Response {
-        if let error { throw error }
-        guard let result else { throw RemoteError(.failed, "Empty response") }
-        return result
-    }
-}
-
-/// One message of the answer to a `StreamingCommand`. The last one has the shape
-/// of a `ResponseEnvelope`.
-public struct StreamEnvelope<Event: Codable & Sendable, Response: Codable & Sendable>: Codable, Sendable {
-    public let event: Event?
-    public let result: Response?
-    public let error: RemoteError?
-
-    public init(event: Event) {
-        self.event = event
-        self.result = nil
-        self.error = nil
-    }
-
-    /// The response, or nil if more messages follow.
-    public func get() throws -> Response? {
-        if let error { throw error }
-        guard event != nil || result != nil else { throw RemoteError(.failed, "Empty response") }
-        return result
+    public var data: Data {
+        // It contains only two texts, so encoding cannot fail.
+        try! WireFormat.encoder().encode(self)
     }
 }
 
@@ -119,7 +133,7 @@ public struct RemoteError: Error, Codable, Sendable, Equatable, LocalizedError {
         case permissionDenied
         case unavailable
         case invalidRequest
-        /// The caller has no valid token, or one that does not allow this.
+        /// The user has not opened this module to the caller.
         case notAllowed
     }
 

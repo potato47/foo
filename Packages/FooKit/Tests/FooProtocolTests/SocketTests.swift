@@ -5,20 +5,15 @@ import Testing
 
 private struct Echo: RemoteCommand {
     typealias Response = String
-    static let name = "echo"
+    static let module = APIModule.app
+    static let action = "echo"
     let text: String
-    var scope: CommandScope? {
-        nil
-    }
 }
 
 private struct Count: StreamingCommand {
     typealias Response = String
-    typealias Event = Int
-    static let name = "count"
-    var scope: CommandScope? {
-        nil
-    }
+    static let module = APIModule.app
+    static let action = "count"
 }
 
 struct SocketTests {
@@ -42,18 +37,19 @@ struct SocketTests {
 
     @Test func `answers requests`() async throws {
         try await withServer { data, _ in
-            let request = try! WireFormat.decoder().decode(RequestEnvelope<Echo>.self, from: data)
-            return try! WireFormat.encoder().encode(ResponseEnvelope(result: request.payload.text.uppercased()))
+            let (header, json) = try! RequestHeader.split(data)
+            let command = try! WireFormat.decoder().decode(Echo.self, from: json)
+            return Reply.result(Data("\"\(header.command) \(command.text.uppercased())\"".utf8)).frame
         } _: { client, _ in
             #expect(client.isReachable)
             let answer = try client.send(Echo(text: "hello 你好"))
-            #expect(answer == "HELLO 你好")
+            #expect(answer == "app.echo HELLO 你好")
         }
     }
 
     @Test func `passes errors on`() async throws {
         try await withServer { _, _ in
-            try! WireFormat.encoder().encode(ResponseEnvelope<String>(error: RemoteError(.cancelled, "No")))
+            Reply.failure(RemoteError(.cancelled, "No")).frame
         } _: { client, _ in
             #expect { try client.send(Echo(text: "")) } throws: { ($0 as? RemoteError)?.exitStatus == 3 }
         }
@@ -86,26 +82,26 @@ struct SocketTests {
     @Test func `sends events before the response`() async throws {
         try await withServer { _, send in
             for number in 1 ... 3 {
-                try? await send(WireFormat.encoder().encode(StreamEnvelope<Int, String>(event: number)))
+                try? await send(Reply.event(Data("\(number)".utf8)).frame)
             }
-            return try! WireFormat.encoder().encode(ResponseEnvelope(result: "done"))
+            return Reply.result(Data("\"done\"".utf8)).frame
         } _: { client, _ in
-            var numbers: [Int] = []
-            let answer = try client.send(Count()) { numbers.append($0) }
+            var numbers: [String] = []
+            let answer = try client.send(Count()) { numbers.append(String(decoding: $0, as: UTF8.self)) }
             #expect(answer == "done")
-            #expect(numbers == [1, 2, 3])
+            #expect(numbers == ["1", "2", "3"])
         }
     }
 
     @Test func `A stream can fail after some events`() async throws {
         try await withServer { _, send in
-            try? await send(WireFormat.encoder().encode(StreamEnvelope<Int, String>(event: 1)))
-            return try! WireFormat.encoder().encode(ResponseEnvelope<String>(error: RemoteError(.failed, "No")))
+            try? await send(Reply.event(Data("1".utf8)).frame)
+            return Reply.failure(RemoteError(.failed, "No")).frame
         } _: { client, _ in
-            var numbers: [Int] = []
-            let answer = Result { try client.send(Count()) { numbers.append($0) } }
+            var numbers: [String] = []
+            let answer = Result { try client.send(Count()) { numbers.append(String(decoding: $0, as: UTF8.self)) } }
             #expect { try answer.get() } throws: { $0 as? RemoteError == RemoteError(.failed, "No") }
-            #expect(numbers == [1])
+            #expect(numbers == ["1"])
         }
     }
 

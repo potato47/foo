@@ -3,104 +3,57 @@ import FooProtocol
 import Foundation
 import Testing
 
-private final class MemoryStorage: SecretStorage {
-    var data: Data?
-    var failure: FooError?
-
-    func load() throws -> Data? {
-        if let failure { throw failure }
-        return data
-    }
-
-    func save(_ data: Data) throws {
-        self.data = data
-        failure = nil
-    }
-}
-
 struct AccessControlTests {
     private let storage = MemoryStorage()
 
-    private func allows(_ access: AccessControl, _ scope: CommandScope?, _ token: String? = nil) -> Bool {
-        (try? access.check(scope, for: access.caller(withToken: token))) != nil
+    private func open(_ access: AccessControl) -> [APIModule] {
+        APIModule.allCases.filter { (try? access.check($0, for: .commandLine(nil))) != nil }
     }
 
-    @Test func `without A token only questions are allowed`() {
+    @Test func `sensitive modules are closed at first`() {
         let access = AccessControl(storage: storage)
-        for scope in CommandScope.builtIn {
-            #expect(allows(access, scope) == (scope == .ui))
-            // An empty variable is the same as none.
-            #expect(allows(access, scope, "") == (scope == .ui))
-        }
-        #expect(allows(access, nil))
+        #expect(open(access) == [.ui, .plugin, .app])
+        #expect(access.modules(for: .commandLine(nil)) == APIModule.defaults)
     }
 
-    @Test func `tokens are independent of each other`() throws {
+    @Test func `remembers each switch`() throws {
         let access = AccessControl(storage: storage)
-        let first = try access.addToken(name: "first", scopes: [.capture]).text
-        let second = try access.addToken(name: "second", scopes: [.list, .writeConfig]).text
-        #expect(first != second)
-        #expect(first.hasPrefix("foo_") && first.count == 47)
-        #expect(allows(access, .capture, first) && !allows(access, .list, first))
-        #expect(allows(access, .list, second) && !allows(access, .capture, second))
-        // A token replaces what is allowed without one.
-        #expect(!allows(access, .ui, first))
-        try access.setScopesWithoutToken([])
-        #expect(!allows(access, .ui))
-        #expect(allows(access, .capture, first))
+        try access.set(.screenshot, isAllowed: true)
+        try access.set(.app, isAllowed: false)
+        #expect(open(access) == [.screenshot, .ui, .plugin])
+        #expect(open(AccessControl(storage: storage)) == [.screenshot, .ui, .plugin])
     }
 
-    @Test func `A revoked token is worth less than none`() throws {
+    @Test func `keeps modules of A newer version`() throws {
+        storage.data = Data(#"{"allowed":["ui","tool.teleport"]}"#.utf8)
         let access = AccessControl(storage: storage)
-        let text = try access.addToken(name: "a", scopes: [.ui]).text
-        try access.revokeToken(#require(access.policy.tokens.first).id)
-        #expect(access.caller(withToken: text) == .invalid)
-        #expect(!allows(access, .ui, text) && !allows(access, nil, text))
-        #expect(allows(access, .ui))
-    }
-
-    @Test func `survives A restart`() throws {
-        let access = AccessControl(storage: storage)
-        let text = try access.addToken(name: "a", scopes: [.capture]).text
-        let id = try #require(access.policy.tokens.first).id
-        try access.updateToken(id, name: "b", scopes: [.readConfig])
-        let restarted = AccessControl(storage: storage)
-        #expect(restarted.policy.tokens.map(\.name) == ["b"])
-        // The settings can show it again.
-        #expect(restarted.policy.tokens.map(\.text) == [text])
-        #expect(allows(restarted, .readConfig, text) && !allows(restarted, .capture, text))
-    }
-
-    @Test func `keeps scopes of A newer version`() throws {
-        storage.data = Data(#"{"tokens":[],"allowedWithoutToken":["ui","teleport"]}"#.utf8)
-        let access = AccessControl(storage: storage)
-        #expect(access.policy.scopesWithoutToken == [.ui])
-        try access.setScopesWithoutToken([.list])
+        #expect(open(access) == [.ui])
+        try access.set(.ui, isAllowed: false)
+        try access.set(.recording, isAllowed: true)
         let stored = try String(decoding: #require(storage.data), as: UTF8.self)
-        #expect(stored.contains("teleport") && stored.contains("list") && !stored.contains("\"ui\""))
+        #expect(stored.contains("tool.teleport") && stored.contains("tool.recording") && !stored.contains("\"ui\""))
     }
 
     @Test func `nobody may do anything while the policy is unreadable`() throws {
-        let text = try AccessControl(storage: storage).addToken(name: "a", scopes: [.capture]).text
+        try AccessControl(storage: storage).set(.screenshot, isAllowed: true)
         storage.failure = .failed("locked")
         let access = AccessControl(storage: storage)
         #expect(access.problem == "locked")
-        #expect(!allows(access, .ui) && !allows(access, nil) && !allows(access, .capture, text))
-        #expect(access.scopes(of: .withoutToken) == [])
-        // Saving now would lose the token.
-        #expect(throws: FooError.self) { try access.setScopesWithoutToken([]) }
+        #expect(open(access).isEmpty && access.modules(for: .commandLine(nil)).isEmpty)
+        // Saving now would lose what the user has chosen.
+        #expect(throws: FooError.self) { try access.set(.ui, isAllowed: false) }
         // It works again as soon as the keychain does.
         storage.failure = nil
-        #expect(allows(access, .capture, text))
+        #expect(open(access).contains(.screenshot))
         #expect(access.problem == nil)
     }
 
     @Test func `can start again`() throws {
         storage.data = Data("nonsense".utf8)
         let access = AccessControl(storage: storage)
-        #expect(!allows(access, .ui))
+        #expect(open(access).isEmpty)
         try access.reset()
-        #expect(allows(access, .ui) && !allows(access, .capture))
+        #expect(open(access) == [.ui, .plugin, .app])
     }
 }
 
@@ -108,49 +61,68 @@ struct RemoteRouterTests {
     private let access = AccessControl(storage: MemoryStorage())
     private let folder = FileManager.default.temporaryDirectory.appending(path: "foo-tests-\(UUID().uuidString)")
 
-    private func send<Command: RemoteCommand>(
-        _ command: Command, to router: RemoteRouter, token: String? = nil,
-    ) async throws -> Command.Response {
-        let caller = CallerInfo(name: "tests", executable: "/x/tests", processID: 1)
-        let request = try WireFormat.encoder().encode(RequestEnvelope(command, token: token, caller: caller))
-        return try await WireFormat.decoder()
-            .decode(ResponseEnvelope<Command.Response>.self, from: router.respond(to: request)).get()
-    }
-
-    @Test func `runs only what is allowed`() async throws {
+    @Test func `runs only what is open`() async throws {
         let audit = AuditLog(folder: folder)
         defer { audit.clear(); try? FileManager.default.removeItem(at: folder) }
         audit.load()
         let router = RemoteRouter(access: access, audit: audit)
-        var pinned: [String] = [], names: [String?] = []
+        var pinned: [String] = [], callers: [RemoteCaller] = []
         router.handle(PinCommand.self) { command in
             pinned.append(command.path)
             return Acknowledgement()
         }
-        router.handle(HistoryCommand.self) { _, access in
-            names.append(access.tokenName)
-            #expect(access.scopes == [.pin, .history])
-            return []
+        router.handle(ShowPanelCommand.self) { _, caller in
+            callers.append(caller)
+            return Acknowledgement()
         }
-        let token = try access.addToken(name: "Script", scopes: [.pin, .history]).text
-
-        for wrong in [nil, "foo_wrong"] {
-            await #expect { try await send(PinCommand(path: "/a.png"), to: router, token: wrong) }
-                throws: { ($0 as? RemoteError)?.code == .notAllowed }
-        }
+        let caller = RemoteCaller.commandLine(.init(name: "tests", executable: "/x/tests", processID: 1))
+        await #expect { try await router.send(PinCommand(path: "/a.png"), from: caller) }
+            throws: { ($0 as? RemoteError)?.code == .notAllowed }
         #expect(pinned.isEmpty)
-        _ = try await send(PinCommand(path: "/b.png"), to: router, token: token)
-        _ = try await send(HistoryCommand(limit: 1), to: router, token: token)
-        #expect(pinned == ["/b.png"])
-        #expect(names == ["Script"])
+        try access.set(.screenshot, isAllowed: true)
+        _ = try await router.send(PinCommand(path: "/b.png"), from: caller)
+        _ = try await router.send(ShowPanelCommand(), from: caller)
+        #expect(pinned == ["/b.png"] && callers == [caller])
 
-        #expect(audit.entries.map(\.command) == ["pin", "pin", "pin", "history"])
-        #expect(audit.entries.map(\.credential) == [.none, .invalid, .token, .token])
-        #expect(audit.entries.map(\.error) == [.notAllowed, .notAllowed, nil, nil])
-        #expect(audit.entries.map(\.tokenName) == [nil, nil, "Script", "Script"])
+        #expect(audit.entries.map(\.command) == ["tool.screenshot.pin", "tool.screenshot.pin", "app.panel"])
+        #expect(audit.entries.map(\.error) == [.notAllowed, nil, nil])
         #expect(audit.entries.first?.detail == "/a.png")
         #expect(audit.entries.first?.caller?.name == "tests")
-        #expect(audit.lastUses.keys.map(\.self) == access.policy.tokens.map(\.id))
+    }
+
+    @Test func `status works when everything is closed`() async throws {
+        for module in APIModule.allCases {
+            try access.set(module, isAllowed: false)
+        }
+        let audit = AuditLog(folder: folder), router = RemoteRouter(access: access, audit: audit)
+        audit.load()
+        router.handle(StatusCommand.self) { [access] _, caller in
+            .init(
+                version: "1", processID: 1, permissions: [:], recording: .init(state: .idle, duration: 0),
+                modules: access.modules(for: caller).sorted(),
+            )
+        }
+        #expect(try await router.send(StatusCommand()).modules.isEmpty)
+        #expect(audit.entries.isEmpty)
+    }
+
+    @Test func `refuses what it does not understand`() async throws {
+        let audit = AuditLog(folder: folder), router = RemoteRouter(access: access, audit: audit)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        router.handle(OpenSettingsCommand.self) { _ in Acknowledgement() }
+        router.handle(PinCommand.self) { _ in Acknowledgement() }
+        func code(_ request: String) async throws -> RemoteError.Code? {
+            guard case let .failure(error) = try await Reply(frame: router.respond(toSocket: Data(request.utf8)))
+            else { return nil }
+            return error.code
+        }
+        #expect(try await code(#"{"command":"app.settings","version":2}"# + "\n{}") == nil)
+        #expect(try await code(#"{"command":"app.settings","version":1}"# + "\n{}") == .invalidRequest)
+        #expect(try await code(#"{"command":"app.nothing","version":2}"# + "\n{}") == .invalidRequest)
+        #expect(try await code(#"{"command":"app.settings","version":2}"#) == .invalidRequest)
+        #expect(try await code("nonsense") == .invalidRequest)
+        // It says nothing about the mistake before the module is open.
+        #expect(try await code(#"{"command":"tool.screenshot.pin","version":2}"# + "\n{}") == .notAllowed)
     }
 
     @Test func `never records questions and answers`() async throws {
@@ -158,7 +130,7 @@ struct RemoteRouterTests {
         defer { audit.clear(); try? FileManager.default.removeItem(at: folder) }
         let router = RemoteRouter(access: access, audit: audit)
         router.handle(InputCommand.self) { _ in .init(text: "the answer") }
-        let answer = try await send(InputCommand(question: Question("the question")), to: router)
+        let answer = try await router.send(InputCommand(question: Question("the question")))
         #expect(answer.text == "the answer")
         let file = try #require(FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
             .first)
@@ -175,8 +147,7 @@ struct AuditLogTests {
         // Dates are stored in whole seconds.
         let date = Date(timeIntervalSince1970: (Date.now.timeIntervalSince1970 - daysAgo * 86400).rounded(.down))
         return AuditEntry(
-            id: UUID(), date: date, command: command, detail: nil, credential: .none, tokenID: nil, tokenName: nil,
-            caller: nil, error: nil, duration: 0.5,
+            id: UUID(), date: date, command: command, detail: nil, caller: nil, error: nil, duration: 0.5,
         )
     }
 

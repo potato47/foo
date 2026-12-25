@@ -2,7 +2,8 @@
 # Drives a running build through its command line tool and checks the files it writes.
 # Usage: scripts/e2e.sh [path/to/Foo.app]
 #
-# Needs the Screen Recording permission, "cli.enabled" and a token in FOO_TOKEN that allows everything.
+# Needs the Screen Recording permission, and in Settings › Command Line everything turned on.
+# Without "foo ai", the checks of AI models are left out.
 # With the Accessibility permission, it presses the buttons of questions as well.
 # Only a test window of its own is captured.
 
@@ -17,7 +18,7 @@ typeset -a windows
 
 cleanup() {
     for pid in $windows; do kill $pid 2>/dev/null; done
-    for key value in ${(kv)saved}; do $foo config set $key $value >/dev/null; done
+    for key value in ${(kv)saved}; do $foo app config set $key $value >/dev/null; done
     rm -rf $dir
 }
 trap cleanup EXIT
@@ -65,63 +66,48 @@ wait $compiling || exit 1
 wait $compiling_panels || exit 1
 wait $compiling_press || exit 1
 wait $compiling_front || exit 1
-state=$($foo status --json)
-case $? in
-    0) ;;
-    6) print -u2 "The token in FOO_TOKEN is not valid."; exit 6 ;;
-    *) print -u2 "Foo does not answer. Start it and allow the command line tool."; exit 1 ;;
-esac
+state=$($foo app status --json)
+(( $? == 0 )) || { print -u2 "Foo does not answer. Start it and allow the command line tool."; exit 1 }
+modules=$(print -r -- $state | plutil -extract modules json -o - -)
 # The cleanup needs it as well, so this comes before anything is changed.
-for scope in capture record ocr list ui history export config.get config.set plugins; do
-    [[ $(print -r -- $state | plutil -extract access json -o - -) == *\"$scope\"* ]] || {
-        print -u2 "FOO_TOKEN must contain a token of this build that allows everything, but “$scope” is missing."
-        print -u2 "Create one in Settings › Command Line."
+for module in tool.screenshot tool.recording ui plugin app; do
+    [[ $modules == *\"$module\"* ]] || {
+        print -u2 "“foo ${module/./ }” is not open. Turn it on in Settings › Command Line."
         exit 6
     }
 done
 [[ $(print -r -- $state | plutil -extract permissions.screenRecording raw -) == true ]] || {
     print -u2 "Foo has no Screen Recording permission."; exit 4
 }
-scale=$($foo list displays --json | plutil -extract 0.scale raw -)
-saved[recording.countdown]=$($foo config get recording.countdown)
-$foo config set recording.countdown 0
+scale=$($foo tool screenshot displays --json | plutil -extract 0.scale raw -)
+saved[recording.countdown]=$($foo app config get recording.countdown)
+$foo app config set recording.countdown 0
 
 print "Arguments and settings"
 exits "unknown command" 64 $foo nonsense
-exits "bad rectangle" 64 $foo capture area --rect 1,2
-exits "stop without a recording" 1 $foo record stop
-exits "missing window" 64 $foo capture window --window 999999999 -o $dir/none.png
-exits "missing file" 64 $foo ocr $dir/none.png
-exits "unknown setting" 64 $foo config set no.such.setting 1
-exits "bad value" 64 $foo config set gif.fps abc
-saved[gif.fps]=$($foo config get gif.fps)
-$foo config set gif.fps 12
-is "setting is stored" "$($foo config get gif.fps)" 12
-$foo config set gif.fps $saved[gif.fps]
+exits "bad rectangle" 64 $foo tool screenshot area --rect 1,2
+exits "stop without a recording" 1 $foo tool recording stop
+exits "missing window" 64 $foo tool screenshot window --window 999999999 -o $dir/none.png
+exits "missing file" 64 $foo tool screenshot ocr $dir/none.png
+exits "unknown setting" 64 $foo app config set no.such.setting 1
+exits "bad value" 64 $foo app config set gif.fps abc
+saved[gif.fps]=$($foo app config get gif.fps)
+$foo app config set gif.fps 12
+is "setting is stored" "$($foo app config get gif.fps)" 12
+$foo app config set gif.fps $saved[gif.fps]
 
 print "Access"
-bare=(env -u FOO_TOKEN $foo)
-wrong=(env FOO_TOKEN=foo_wrong $foo)
-allowed=" $($bare status --json | plutil -extract access json -o - - | tr -d '[]\"' | tr , ' ') "
-exits "status needs no token" 0 $bare status
-if [[ $allowed != *" capture "* ]]; then
-    exits "screenshot without a token" 6 $bare capture screen -o $dir/denied.png
-    is "nothing is captured" "$(ls $dir/denied.png 2>/dev/null)" ""
-    is "hidden in the help" "$($bare -h | grep -c '^  capture ')" 0
-fi
-[[ $allowed == *" ui "* ]] && exits "question without a token" 1 $bare ui alert "e2e" --timeout 1
-is "help with the token" "$($foo -h | grep -c '^  capture ')" 1
-has "help of a hidden command" "$($bare capture -h)" "--rect"
-is "completions are complete" "$($bare --generate-completion-script fish | grep -c 'capture')" \
-    "$($foo --generate-completion-script fish | grep -c 'capture')"
-# An invalid token is not the same as none.
-exits "wrong token" 6 $wrong ui alert "e2e" --timeout 1
-exits "wrong token for status" 6 $wrong status
+exits "cannot open the command line" 64 $foo app config set cli.enabled true
+exits "cannot turn on AI models" 64 $foo app config set ai.enabled true
+is "help lists the tools" "$($foo -h | grep -c '^  tool ')" 1
+has "completions are complete" "$($foo --generate-completion-script fish)" "microphones"
+exits "old name of a command" 64 $foo capture area
 
 print "AI models"
-[[ $allowed != *" ai "* ]] && exits "model without a token" 6 $bare ai ask "e2e"
 # Only the user can add the server and allow it.
-if $foo ai models 2>/dev/null | grep -q ' e2e/test '; then
+if [[ $modules != *\"ai\"* ]]; then
+    exits "not open" 6 $foo ai ask "e2e"
+elif $foo ai models 2>/dev/null | grep -q ' e2e/test '; then
     bun $root/sidecar/test/server.ts 28711 $dir/server.log & windows+=($!)
     for _ in {1..50}; do nc -z 127.0.0.1 28711 2>/dev/null && break; sleep 0.1; done
     ask=($foo ai ask --model e2e/test)
@@ -149,17 +135,15 @@ if $foo ai models 2>/dev/null | grep -q ' e2e/test '; then
     print -r -- '{"model":"e2e/test","context":{"messages":['$user']},"options":{"headers":{}}}' > $dir/request.json
     exits "option that is not allowed" 64 sh -c "$foo ai stream < $dir/request.json"
 else
-    print "  skipped: in Settings › AI, add the server “e2e” (http://127.0.0.1:28711/v1, model “test”)," \
-        "and allow “ai” for this token"
+    print "  skipped: in Settings › AI, add the server “e2e” (http://127.0.0.1:28711/v1, model “test”)"
 fi
 
 print "Plugins"
 example=$root/examples/plugins/counter
-has "guide needs no token" "$($bare plugin guide)" FOO_PLUGIN_SECRET
-[[ $allowed != *" plugins "* ]] && exits "installing without a token" 6 $bare plugin install $example
+has "guide" "$($foo plugin guide)" FOO_PLUGIN_SECRET
 exits "folder without a plugin" 64 $foo plugin install $dir
 exits "restart of an unknown plugin" 64 $foo plugin restart no.such.plugin
-# Only the user can turn it on and allow it.
+# Only the user can turn it on.
 if $foo plugin status | grep -q '^counter  *running' && $foo plugin list | grep -q '^counter '; then
     exits "installing again" 0 $foo plugin install $example
     has "lists the arguments" "$($foo plugin list)" "by  integer"
@@ -170,12 +154,12 @@ if $foo plugin status | grep -q '^counter  *running' && $foo plugin list | grep 
         "$(print '{"by": -2}' | $foo plugin call counter add - | plutil -extract count raw -)" $count
     exits "arguments that the plugin refuses" 64 $foo plugin call counter add '{"by": "a"}'
     exits "unknown interface" 64 $foo plugin call counter nonsense
-    exits "window of an unknown plugin" 6 $bare plugin open no.such.plugin
+    exits "window of an unknown plugin" 64 $foo plugin open no.such.plugin
     exits "restart" 0 $foo plugin restart counter
     is "keeps its data" "$($foo plugin call counter get | plutil -extract count raw -)" $count
     has "log" "$($foo plugin log counter --lines 1)" "Listening on"
 else
-    print "  skipped the example: install $example, turn it on and allow it for this token"
+    print "  skipped the example: install $example, and turn it on"
 fi
 
 print "Questions"
@@ -233,49 +217,49 @@ fi
 
 print "Screenshots"
 open_window 60 120 500 400 30
-has "window is listed" "$($foo list windows)" $window
-output=$($foo capture window --window $window --no-shadow -o $dir/window.png)
+has "window is listed" "$($foo tool screenshot windows)" $window
+output=$($foo tool screenshot window --window $window --no-shadow -o $dir/window.png)
 is "prints the path" $output $dir/window.png
 inspect $dir/window.png
 is "window size" "$width×$height" "$((int(500 * scale)))×$((int(400 * scale)))"
-$foo capture area --rect 100,180,300,200 -o $dir/area.heic >/dev/null
+$foo tool screenshot area --rect 100,180,300,200 -o $dir/area.heic >/dev/null
 inspect $dir/area.heic
 is "area size" "$width×$height" "$((int(300 * scale)))×$((int(200 * scale)))"
 has "heic format" "$(file -b $dir/area.heic)" "HEIF"
-$foo capture window --window $window --format jpeg -o - > $dir/pipe.jpg
+$foo tool screenshot window --window $window --format jpeg -o - > $dir/pipe.jpg
 has "jpeg to standard output" "$(file -b $dir/pipe.jpg)" "JPEG"
-text=$($foo ocr $dir/window.png)
+text=$($foo tool screenshot ocr $dir/window.png)
 has "recognizes English" $text "Hello Foo"
 has "recognizes Chinese" $text "你好世界"
-has "recognizes standard input" "$($foo ocr - < $dir/window.png)" "Row 3"
-has "history" "$($foo history --limit 5)" $dir/area.heic
+has "recognizes standard input" "$($foo tool screenshot ocr - < $dir/window.png)" "Row 3"
+has "history" "$($foo tool screenshot history --limit 5)" $dir/area.heic
 
 print "Recordings"
 open_window 600 120 400 300 30 animate
-$foo record start window --window $window --system-audio -o $dir/video.mov >/dev/null
-has "status while recording" "$($foo record status)" "recording"
-exits "second recording" 1 $foo record start screen
+$foo tool recording start window --window $window --system-audio -o $dir/video.mov >/dev/null
+has "status while recording" "$($foo tool recording status)" "recording"
+exits "second recording" 1 $foo tool recording start screen
 sleep 2
-$foo record pause
+$foo tool recording pause
 sleep 2
-$foo record resume
+$foo tool recording resume
 sleep 2
-output=$($foo record stop)
+output=$($foo tool recording stop)
 is "prints the path of the recording" $output $dir/video.mov
 inspect $dir/video.mov
 is "video size" "$width×$height" "$((int(400 * scale)))×$((int(300 * scale)))"
 near "pause is left out" $seconds 4 0.8
 is "system audio" $audio 1
-$foo record start area --rect 620,180,200,100 --no-system-audio --duration 2 -o $dir/area.mp4 >/dev/null
+$foo tool recording start area --rect 620,180,200,100 --no-system-audio --duration 2 -o $dir/area.mp4 >/dev/null
 inspect $dir/area.mp4
 near "fixed duration" $seconds 2 0.4
 is "no audio" $audio 0
-$foo export $dir/video.mov $dir/clip.gif --from 1 --to 2 --fps 10 --width 200 >/dev/null
+$foo tool recording export $dir/video.mov $dir/clip.gif --from 1 --to 2 --fps 10 --width 200 >/dev/null
 inspect $dir/clip.gif
 is "GIF size" "$width×$height" "200×150"
 near "GIF frames" $frames 10 1
 near "GIF duration" $seconds 1 0.15
-$foo export $dir/video.mov $dir/clip.mp4 --from 1 --to 2.5 >/dev/null
+$foo tool recording export $dir/video.mov $dir/clip.mp4 --from 1 --to 2.5 >/dev/null
 inspect $dir/clip.mp4
 near "trimmed duration" $seconds 1.5 0.15
 
@@ -288,16 +272,16 @@ if $foo plugin list | grep -q '^counter  *-  '; then
     is "in front of other apps" "$($dir/front $app_pid)" $app_pid
     exits "opens again" 0 $foo plugin open counter
     # Foo leaves out its own windows, but not those of plugins.
-    line=$($foo list windows | grep -m1 计数器)
+    line=$($foo tool screenshot windows | grep -m1 计数器)
     frame=$(print -r -- $line | grep -oE -m1 -- '-?[0-9]+,-?[0-9]+,[0-9]+,[0-9]+')
-    $foo capture window --window ${line%% *} -o $dir/plugin.png >/dev/null
-    has "screenshot of the window" "$($foo ocr $dir/plugin.png)" 计数器
-    $foo capture area --rect $frame -o $dir/plugin-area.png >/dev/null
-    has "screenshot of the area" "$($foo ocr $dir/plugin-area.png)" 计数器
-    $foo record start area --rect $frame --no-system-audio --duration 1 -o $dir/plugin.mp4 >/dev/null
-    $foo export $dir/plugin.mp4 $dir/plugin.gif --fps 5 >/dev/null
+    $foo tool screenshot window --window ${line%% *} -o $dir/plugin.png >/dev/null
+    has "screenshot of the window" "$($foo tool screenshot ocr $dir/plugin.png)" 计数器
+    $foo tool screenshot area --rect $frame -o $dir/plugin-area.png >/dev/null
+    has "screenshot of the area" "$($foo tool screenshot ocr $dir/plugin-area.png)" 计数器
+    $foo tool recording start area --rect $frame --no-system-audio --duration 1 -o $dir/plugin.mp4 >/dev/null
+    $foo tool recording export $dir/plugin.mp4 $dir/plugin.gif --fps 5 >/dev/null
     # The few colors of a GIF make the last character hard to read.
-    has "recording of the area" "$($foo ocr $dir/plugin.gif)" 计数
+    has "recording of the area" "$($foo tool screenshot ocr $dir/plugin.gif)" 计数
 fi
 
 print

@@ -3,71 +3,50 @@ import FooProtocol
 import FooUI
 import SwiftUI
 
-/// Who may use the command line, and for what.
+/// Which modules the command line may use.
 struct AccessSection: View {
     @State private var access = AccessControl.shared
-    @State private var audit = AuditLog.shared
-    @State private var edited: AccessEditor.Subject?
     @State private var isConfirmingReset = false
 
     var body: some View {
-        Section {
-            if let problem = access.problem {
-                unreadable(problem)
-            } else {
-                row(tr("Without a token"), access.policy.scopesWithoutToken, subject: .withoutToken)
-                ForEach(access.policy.tokens) { token in
-                    row(token.name, token.scopes, details: [lastUse(of: token)], subject: .token(token))
-                }
-                LabeledContent {
-                    Button(tr("New Token…")) { edited = .new }
-                } label: {
-                    Text(tr("Give a program rights of its own"))
-                    Text(tr("Set the token as FOO_TOKEN in the environment of the program."))
-                }
+        if let problem = access.problem {
+            Section { unreadable(problem) }
+        } else {
+            Section(tr("Tools")) {
+                ForEach(APIModule.allCases.filter(\.isTool), id: \.self, content: row)
             }
+            Section {
+                ForEach(APIModule.allCases.filter { !$0.isTool }, id: \.self, content: row)
+            } header: {
+                Text(tr("Other Commands"))
+            } footer: {
+                Text(tr("This applies to every program you run. Plugins ask for what they use when you turn them on."))
+                    .foregroundStyle(.secondary)
+            }
+        }
+        Section {
             LabeledContent(tr("Who has used the command line")) {
                 Button(tr("Show Calls…")) { AuditWindow.show() }
             }
-        } header: {
-            Text(tr("Access"))
-        } footer: {
-            Text(
-                tr(
-                    "Other programs of yours can find a token. It keeps scripts within limits, but it does not stop malware.",
-                ),
-            )
-            .foregroundStyle(.secondary)
-        }
-        .onAppear(perform: audit.load)
-        .sheet(item: $edited) { AccessEditor(subject: $0) }
-    }
-
-    private func row(
-        _ title: String, _ scopes: Set<CommandScope>, details: [String] = [], subject: AccessEditor.Subject,
-    ) -> some View {
-        LabeledContent {
-            Button(tr("Edit…")) { edited = subject }
-                .accessibilityLabel(tr("Edit “\(title)”"))
-        } label: {
-            Text(verbatim: title)
-            Text(verbatim: ([Self.summary(of: scopes)] + details).joined(separator: "\n"))
         }
     }
 
-    private static func summary(of scopes: Set<CommandScope>) -> String {
-        if scopes.isEmpty { return tr("Nothing allowed") }
-        if scopes.isSuperset(of: CommandScope.current) { return tr("Everything allowed") }
-        return scopes.sorted().map(\.rawValue).joined(separator: ", ")
+    private func row(_ module: APIModule) -> some View {
+        Toggle(isOn: isAllowed(module)) {
+            Text(module.title)
+            Text(verbatim: module.commandLine).monospaced()
+            Text(module.note)
+        }
     }
 
-    private func lastUse(of token: AccessPolicy.Token) -> String {
-        guard let date = audit.lastUses[token.id] else {
-            let isNew = token.created > .now.addingTimeInterval(-Double(AuditLog.days) * 86400)
-            return isNew ? tr("Not used yet") : tr("Not used in the last \(AuditLog.days) days")
+    private func isAllowed(_ module: APIModule) -> Binding<Bool> {
+        Binding { access.policy.modules.contains(module) } set: { isAllowed in
+            attempt { try access.set(module, isAllowed: isAllowed) }
         }
-        let style = Date.FormatStyle(date: .abbreviated, time: .shortened, locale: Localization.shared.locale)
-        return tr("Last used \(date.formatted(style))")
+    }
+
+    private func attempt(_ body: () throws -> Void) {
+        do { try body() } catch { Toast.showError(error.localizedDescription) }
     }
 
     @ViewBuilder private func unreadable(_ problem: String) -> some View {
@@ -82,12 +61,44 @@ struct AccessSection: View {
             Button(tr("Reset…")) { isConfirmingReset = true }
         }
         .confirmationDialog(tr("Reset access to the command line?"), isPresented: $isConfirmingReset) {
-            Button(tr("Reset"), role: .destructive) {
-                do { try access.reset() } catch { Toast.showError(error.localizedDescription) }
-            }
+            Button(tr("Reset"), role: .destructive) { attempt(access.reset) }
             Button(tr("Cancel"), role: .cancel) {}
         } message: {
-            Text(tr("All tokens stop working. Programs that use them need new ones."))
+            Text(tr("Screenshots, recordings and AI models are turned off again."))
+        }
+    }
+}
+
+private extension APIModule {
+    var isTool: Bool {
+        switch self {
+        case .screenshot, .recording: true
+        case .ui, .ai, .plugin, .app: false
+        }
+    }
+
+    var title: String {
+        switch self {
+        case .screenshot: tr("Screenshots")
+        case .recording: tr("Recordings")
+        case .ui: tr("Questions")
+        case .ai: tr("AI Models")
+        case .plugin: tr("Plugins")
+        case .app: tr("Foo Itself")
+        }
+    }
+
+    /// What the user should know before turning it on.
+    var note: String {
+        switch self {
+        case .screenshot:
+            tr("Every program you run can then see the screen at any time. macOS does not ask again.")
+        case .recording:
+            tr("Every program you run can then record the screen and sound at any time. macOS does not ask again.")
+        case .ui: tr("Show messages and ask you something.")
+        case .ai: tr("With your accounts, which may cost money.")
+        case .plugin: tr("Call, install and restart plugins. New ones run only after you turn them on.")
+        case .app: tr("Read and change settings, but not this page, accounts or plugins.")
         }
     }
 }

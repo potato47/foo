@@ -20,7 +20,7 @@ struct PluginManifest: Equatable {
 
     static let fileName = "plugin.json"
 
-    /// Part of file names, settings and the rights of tokens.
+    /// Part of file names and settings.
     let id: String
     let name: String
     let version: String?
@@ -29,12 +29,12 @@ struct PluginManifest: Equatable {
     let command: [String]
     let page: Page?
     let interfaces: [Interface]
-    /// What the program may do with `foo`, without a token of the user.
-    let permissions: Set<CommandScope>
+    /// What the program uses of Foo.
+    let permissions: Set<APIModule>
 
     /// The others are worth more than they seem, for example the ones for the
     /// screen, and nobody has asked for them yet.
-    private static let possiblePermissions: [CommandScope] = [.ai]
+    private static let possiblePermissions: [APIModule] = [.ai]
 
     init(folder: URL) throws {
         let data: Data
@@ -79,11 +79,11 @@ struct PluginManifest: Equatable {
             ))
         }
         permissions = try Set((file.permissions ?? []).map { name in
-            guard let scope = Self.possiblePermissions.first(where: { $0.rawValue == name }) else {
+            guard let module = Self.possiblePermissions.first(where: { $0.rawValue == name }) else {
                 let known = Self.possiblePermissions.map(\.rawValue).joined(separator: ", ")
                 throw FooError.invalid(tr("“\(name)” is not a permission for plugins. Possible: \(known)."))
             }
-            return scope
+            return module
         })
         interfaces = try (file.interfaces ?? []).map { interface in
             guard interface.name.wholeMatch(of: /[a-z0-9]+([._\-][a-z0-9]+)*/) != nil else {

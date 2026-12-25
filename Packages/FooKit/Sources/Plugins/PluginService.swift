@@ -32,9 +32,6 @@ final class PluginService {
         let log: URL
         let path: () async -> String
         let choosePort: () async -> UInt16?
-        /// A token for one run, if the plugin has any permissions.
-        let grant: () -> String?
-        let withdraw: (String) -> Void
         let didLaunch: (ProcessIdentity?) -> Void
     }
 
@@ -149,14 +146,12 @@ final class PluginService {
         try prepareFiles()
 
         let endpoint = PluginEndpoint(port: port, secret: Self.makeSecret())
-        let token = host.grant()
-        defer { token.map(host.withdraw) }
         let process: SidecarProcess
         do {
             process = try SidecarProcess(.init(
                 executable: executable, arguments: Array(manifest.command.dropFirst()),
                 environment: PluginEnvironment.variables(
-                    path: path, port: port, secret: endpoint.secret, data: host.data, token: token,
+                    path: path, port: port, secret: endpoint.secret, data: host.data,
                 ),
                 folder: folder, output: host.log,
             ), grace: timing.grace)

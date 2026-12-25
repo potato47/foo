@@ -108,9 +108,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         settings.register(.appearance)
         settings.register(.accent)
         settings.register(.playsSounds)
-        settings.register(.allowsCommandLine)
+        // Not `allowsCommandLine`, so that nobody but the user can open the command line.
 
-        router.handle(StatusCommand.self) { [unowned self] _, access in
+        router.handle(StatusCommand.self) { [unowned self] _, caller in
             PermissionCenter.shared.refresh()
             let granted = PermissionCenter.shared.granted
             return .init(
@@ -121,8 +121,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     granted.contains($0),
                 ) }),
                 recording: recordings.status,
-                token: access.tokenName,
-                access: access.scopes.sorted(),
+                modules: AccessControl.shared.modules(for: caller).sorted(),
             )
         }
         router.handle(OpenSettingsCommand.self) { [unowned self] command in
@@ -152,10 +151,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         router.setListening(settings[.allowsCommandLine])
-        settings.observe(.allowsCommandLine) { [router] isAllowed in
-            // The answer to `foo config set cli.enabled false` is still sent.
-            Task { router.setListening(isAllowed) }
-        }
+        settings.observe(.allowsCommandLine) { [router] in router.setListening($0) }
     }
 
     private static func entry(_ name: String, in settings: SettingsStore) throws -> SettingEntry {

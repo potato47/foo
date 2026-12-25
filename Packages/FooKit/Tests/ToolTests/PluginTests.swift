@@ -426,29 +426,19 @@ struct PluginStoreTests {
         await next.stop()
     }
 
-    @Test func `gives A token only to plugins that the user has agreed to`() async throws {
-        let access = AccessControl(storage: PluginsModuleTests.MemoryStorage())
+    @Test func `asks again when the permissions change`() async throws {
         let folder = support.url.appending(path: "Plugins/a")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         func write(_ permissions: [String]?) throws {
-            var file: [String: Any] = [
-                "id": "a",
-                "name": "A",
-                "command": ["sh", "-c", "echo ${FOO_TOKEN-none}; \(listen)"],
-            ]
+            var file: [String: Any] = ["id": "a", "name": "A", "command": ["sh", "-c", listen]]
             file["permissions"] = permissions
             try JSONSerialization.data(withJSONObject: file).write(to: folder.appending(path: "plugin.json"))
         }
-        let store = PluginStore(support: support.url, timing: timing, access: access) { "/usr/bin:/bin" }
-        func tokens() -> [String] {
-            support.text("PluginLogs/a.log").split(separator: "\n").map(String.init).filter { !$0.hasPrefix("start") }
-        }
-
+        let store = store()
         try write(nil)
         store.reload()
         let first = try enable("a", in: store)
         try await wait { isRunning(first) }
-        #expect(tokens() == ["none"])
 
         // The user has not agreed to this.
         try write(["ai"])
@@ -456,10 +446,7 @@ struct PluginStoreTests {
         #expect(store.services.isEmpty && store.changed == ["a"])
         let service = try enable("a", in: store)
         try await wait { isRunning(service) }
-        let token = try #require(tokens().last)
-        #expect(access.scopes(of: access.caller(withToken: token)) == [.ai])
         await store.stop()
-        #expect(access.caller(withToken: token) == .invalid)
 
         try write(["capture"])
         store.reload()
@@ -612,17 +599,6 @@ struct PluginRequestTests {
 }
 
 struct PluginsModuleTests {
-    fileprivate final class MemoryStorage: SecretStorage {
-        var data: Data?
-        func load() throws -> Data? {
-            data
-        }
-
-        func save(_ data: Data) throws {
-            self.data = data
-        }
-    }
-
     /// Answers with the arguments, if the request contains the secret.
     private let echo = """
     use IO::Socket::INET;
@@ -661,7 +637,7 @@ struct PluginsModuleTests {
             if id == "quiet" { file["page"] = [:] } else { file["interfaces"] = [["name": "add", "path": "/add"]] }
             try JSONSerialization.data(withJSONObject: file).write(to: folder.appending(path: "plugin.json"))
         }
-        store = PluginStore(support: support.url, timing: .init(poll: .milliseconds(10)), access: access) {
+        store = PluginStore(support: support.url, timing: .init(poll: .milliseconds(10))) {
             "/usr/bin:/bin"
         }
         audit = AuditLog(folder: support.url.appending(path: "Audit"))
@@ -671,97 +647,72 @@ struct PluginsModuleTests {
         store.installed.forEach { store.setEnabled(true, $0) }
     }
 
-    private func send<Command: RemoteCommand>(_ command: Command, token: String?) async throws -> Command.Response {
-        let request = try WireFormat.encoder().encode(RequestEnvelope(command, token: token))
-        return try await WireFormat.decoder()
-            .decode(ResponseEnvelope<Command.Response>.self, from: router.respond(to: request)).get()
+    private func fails(_ command: some RemoteCommand, _ code: RemoteError.Code) async {
+        await #expect { try await router.send(command) } throws: { ($0 as? RemoteError)?.code == code }
     }
 
-    @Test func `each plugin is allowed on its own`() async throws {
-        let one = try access.addToken(name: "one", scopes: [.plugin("a")]).text
-        let everythingBuiltIn = try access.addToken(name: "all", scopes: Set(CommandScope.builtIn)).text
-        #expect(try await send(PluginListCommand(), token: one).map(\.id) == ["a"])
-        #expect(try await send(PluginListCommand(), token: everythingBuiltIn).isEmpty)
-        #expect(try await send(PluginListCommand(), token: nil).isEmpty)
+    @Test func `calls the interfaces of plugins that are turned on`() async throws {
+        #expect(try await router.send(PluginListCommand()).map(\.id) == ["a", "b", "quiet"])
 
         func call(_ plugin: String, _ interface: String = "add") -> PluginCallCommand {
             PluginCallCommand(plugin: plugin, interface: interface, arguments: #"{"by":"private"}"#, timeout: 20)
         }
-        #expect(try await send(call("a"), token: one).text == #"yes {"by":"private"}"#)
-        for (command, token) in [(call("b"), one), (call("a"), everythingBuiltIn), (call("a"), nil)] {
-            await #expect { try await send(command, token: token) }
-                throws: { ($0 as? RemoteError)?.code == .notAllowed }
-        }
-        for wrong in [
-            call("a", "remove"),
-            PluginCallCommand(plugin: "a", interface: "add", arguments: "{", timeout: 1),
-        ] {
-            await #expect { try await send(wrong, token: one) }
-                throws: { ($0 as? RemoteError)?.code == .invalidRequest }
-        }
+        #expect(try await router.send(call("a")).text == #"yes {"by":"private"}"#)
+        await fails(call("a", "remove"), .invalidRequest)
+        await fails(PluginCallCommand(plugin: "a", interface: "add", arguments: "{", timeout: 1), .invalidRequest)
+        try access.set(.plugin, isAllowed: false)
+        await fails(call("a"), .notAllowed)
+        await fails(PluginListCommand(), .notAllowed)
+        try access.set(.plugin, isAllowed: true)
         audit.load()
         let calls = audit.entries.filter { $0.command == "plugin.call" }
-        #expect(calls.count == 6 && calls.first?.detail == "a add")
+        #expect(calls.count == 4 && calls.first?.detail == "a add")
         #expect(try !String(decoding: WireFormat.encoder().encode(calls), as: UTF8.self).contains("private"))
 
-        // The right of the token stays, but there is nothing left to call.
         try store.setEnabled(false, #require(store.installed.first))
-        await #expect { try await send(call("a"), token: one) }
-            throws: { ($0 as? RemoteError)?.code == .invalidRequest }
+        await fails(call("a"), .invalidRequest)
         await module.stop()
     }
 
     @Test func `helps to write A plugin, but does not turn it on`() async throws {
-        let author = try access.addToken(name: "author", scopes: [.plugins]).text
         let project = try TemporaryFolder()
         func write(_ script: String) throws {
             let file: [String: Any] = ["id": "new", "name": "New", "command": ["sh", "run.sh"]]
             try JSONSerialization.data(withJSONObject: file).write(to: project.url.appending(path: "plugin.json"))
             try Data(script.utf8).write(to: project.url.appending(path: "run.sh"))
         }
-        func fails(_ command: some RemoteCommand, _ code: RemoteError.Code, _ token: String?) async {
-            await #expect { try await send(command, token: token) } throws: { ($0 as? RemoteError)?.code == code }
-        }
         let install = PluginInstallCommand(path: project.url.path(percentEncoded: false))
         let restart = PluginRestartCommand(plugin: "new")
         try write("echo first; exec /usr/bin/nc -lk 127.0.0.1 $PORT")
-        await fails(install, .notAllowed, nil)
-        #expect(try await send(install, token: author).state == .off)
-        await fails(restart, .invalidRequest, author)
-        await fails(PluginLogCommand(plugin: "new", lines: 1), .invalidRequest, author)
+        #expect(try await router.send(install).state == .off)
+        await fails(restart, .invalidRequest)
+        await fails(PluginLogCommand(plugin: "new", lines: 1), .invalidRequest)
         #expect(store.services["new"] == nil)
 
         // What only the user can do.
         try store.setEnabled(true, #require(store.installed.first { $0.id == "new" }))
-        #expect(try await send(restart, token: author).state == .running)
+        #expect(try await router.send(restart).state == .running)
         try write("echo second; echo third; exit 3")
-        await #expect { try await send(restart, token: author) }
+        await #expect { try await router.send(restart) }
             throws: { ($0 as? RemoteError)?.message.contains("3") == true }
-        #expect(try await send(PluginLogCommand(plugin: "new", lines: 2), token: author).text == "second\nthird")
+        #expect(try await router.send(PluginLogCommand(plugin: "new", lines: 2)).text == "second\nthird")
 
         try Data("{".utf8).write(to: project.url.appending(path: "plugin.json"))
-        let states = try await send(PluginStatusCommand(), token: author)
+        let states = try await router.send(PluginStatusCommand())
         let new = try #require(states.first { $0.id == "new" })
         #expect(new.state == .invalid && new.problem != nil)
-        await fails(install, .invalidRequest, author)
+        await fails(install, .invalidRequest)
         await module.stop()
     }
 
-    @Test func `opens only the page of A plugin that is allowed`() async throws {
-        let token = try access.addToken(name: "open", scopes: [.plugin("a"), .plugin("quiet")]).text
-        func fails(_ plugin: String, _ token: String?, _ code: RemoteError.Code) async {
-            await #expect { try await send(PluginOpenCommand(plugin: plugin), token: token) }
-                throws: { ($0 as? RemoteError)?.code == code }
-        }
-        await fails("quiet", nil, .notAllowed)
-        await fails("b", token, .notAllowed)
-        await fails("a", token, .invalidRequest)
+    @Test func `opens the page of A plugin`() async throws {
+        await fails(PluginOpenCommand(plugin: "a"), .invalidRequest)
         #expect(opened.plugins.isEmpty)
-        _ = try await send(PluginOpenCommand(plugin: "quiet"), token: token)
+        _ = try await router.send(PluginOpenCommand(plugin: "quiet"))
         #expect(opened.plugins == ["quiet"])
 
         try store.setEnabled(false, #require(store.installed.first { $0.id == "quiet" }))
-        await fails("quiet", token, .invalidRequest)
+        await fails(PluginOpenCommand(plugin: "quiet"), .invalidRequest)
         #expect(opened.plugins == ["quiet"])
         await module.stop()
     }

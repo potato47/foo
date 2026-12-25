@@ -59,7 +59,10 @@ public enum ImageFormat: String, Codable, Sendable, CaseIterable {
 // MARK: - App
 
 public struct StatusCommand: RemoteCommand {
-    public static let name = "status"
+    public static let module = APIModule.app
+    public static let action = "status"
+    /// Otherwise nobody could find out what is allowed.
+    public static let isAlwaysAllowed = true
 
     public struct Response: Codable, Sendable {
         public let version: String
@@ -67,53 +70,40 @@ public struct StatusCommand: RemoteCommand {
         /// Permission name to whether it is granted.
         public let permissions: [String: Bool]
         public let recording: RecordingStatus
-        /// The name of the caller's token. Nil without one.
-        public let token: String?
-        /// What the caller may do.
-        public let access: [CommandScope]
+        /// What the caller may use.
+        public let modules: [APIModule]
 
         public init(
             version: String, processID: Int32, permissions: [String: Bool], recording: RecordingStatus,
-            token: String?, access: [CommandScope],
+            modules: [APIModule],
         ) {
             self.version = version
             self.processID = processID
             self.permissions = permissions
             self.recording = recording
-            self.token = token
-            self.access = access
+            self.modules = modules
         }
     }
 
     public init() {}
-
-    public var scope: CommandScope? {
-        nil
-    }
 }
 
 public struct OpenSettingsCommand: RemoteCommand {
     public typealias Response = Acknowledgement
-    public static let name = "settings.open"
+    public static let module = APIModule.app
+    public static let action = "settings"
     /// The page that was open last when nil.
     public let page: String?
     public init(page: String?) {
         self.page = page
     }
-
-    public var scope: CommandScope? {
-        .settings
-    }
 }
 
 public struct ShowPanelCommand: RemoteCommand {
     public typealias Response = Acknowledgement
-    public static let name = "panel.show"
+    public static let module = APIModule.app
+    public static let action = "panel"
     public init() {}
-
-    public var scope: CommandScope? {
-        .panel
-    }
 }
 
 public struct SettingEntry: Codable, Sendable, Equatable {
@@ -133,15 +123,12 @@ public struct SettingEntry: Codable, Sendable, Equatable {
 
 public struct ConfigGetCommand: RemoteCommand {
     public typealias Response = [SettingEntry]
-    public static let name = "config.get"
+    public static let module = APIModule.app
+    public static let action = "config.get"
     /// All settings when nil.
     public let key: String?
     public init(key: String?) {
         self.key = key
-    }
-
-    public var scope: CommandScope? {
-        .readConfig
     }
 
     public var auditDetail: String? {
@@ -151,17 +138,14 @@ public struct ConfigGetCommand: RemoteCommand {
 
 public struct ConfigSetCommand: RemoteCommand {
     public typealias Response = SettingEntry
-    public static let name = "config.set"
+    public static let module = APIModule.app
+    public static let action = "config.set"
     public let key: String
     /// Restores the default when nil.
     public let value: String?
     public init(key: String, value: String?) {
         self.key = key
         self.value = value
-    }
-
-    public var scope: CommandScope? {
-        .writeConfig
     }
 
     public var auditDetail: String? {
@@ -213,48 +197,47 @@ public struct MicrophoneInfo: Codable, Sendable, Equatable {
     }
 }
 
-public struct ListDisplaysCommand: RemoteCommand {
+public struct ListDisplaysCommand<Tool: APITool>: RemoteCommand {
     public typealias Response = [DisplayInfo]
-    public static let name = "list.displays"
-    public init() {}
-
-    public var scope: CommandScope? {
-        .list
+    public static var module: APIModule {
+        Tool.module
     }
+
+    public static var action: String {
+        "displays"
+    }
+
+    public init() {}
 }
 
-public struct ListWindowsCommand: RemoteCommand {
+public struct ListWindowsCommand<Tool: APITool>: RemoteCommand {
     public typealias Response = [WindowInfo]
-    public static let name = "list.windows"
-    public init() {}
-
-    public var scope: CommandScope? {
-        .list
+    public static var module: APIModule {
+        Tool.module
     }
+
+    public static var action: String {
+        "windows"
+    }
+
+    public init() {}
 }
 
 public struct ListMicrophonesCommand: RemoteCommand {
     public typealias Response = [MicrophoneInfo]
-    public static let name = "list.microphones"
+    public static let module = APIModule.recording
+    public static let action = "microphones"
     public init() {}
-
-    public var scope: CommandScope? {
-        .list
-    }
 }
 
 public struct HistoryEntry: Codable, Sendable, Equatable {
-    public enum Kind: String, Codable, Sendable { case screenshot, recording }
-
-    public let kind: Kind
     public let path: String
     public let date: Date
     public let width: Int
     public let height: Int
     public let duration: Double?
 
-    public init(kind: Kind, path: String, date: Date, width: Int, height: Int, duration: Double?) {
-        self.kind = kind
+    public init(path: String, date: Date, width: Int, height: Int, duration: Double?) {
         self.path = path
         self.date = date
         self.width = width
@@ -263,23 +246,28 @@ public struct HistoryEntry: Codable, Sendable, Equatable {
     }
 }
 
-public struct HistoryCommand: RemoteCommand {
+/// The latest files of one tool.
+public struct HistoryCommand<Tool: APITool>: RemoteCommand {
     public typealias Response = [HistoryEntry]
-    public static let name = "history"
+    public static var module: APIModule {
+        Tool.module
+    }
+
+    public static var action: String {
+        "history"
+    }
+
     public let limit: Int
     public init(limit: Int) {
         self.limit = limit
-    }
-
-    public var scope: CommandScope? {
-        .history
     }
 }
 
 // MARK: - Screenshots
 
 public struct CaptureCommand: RemoteCommand {
-    public static let name = "capture"
+    public static let module = APIModule.screenshot
+    public static let action = "capture"
 
     public enum Target: Codable, Sendable, Equatable {
         /// The user selects an area.
@@ -328,10 +316,6 @@ public struct CaptureCommand: RemoteCommand {
         self.target = target
     }
 
-    public var scope: CommandScope? {
-        .capture
-    }
-
     public var auditDetail: String? {
         let area = switch target {
         case .selectArea: "area"
@@ -364,15 +348,12 @@ public struct RecognizedText: Codable, Sendable, Equatable {
 
 public struct RecognizeTextCommand: RemoteCommand {
     public typealias Response = RecognizedText
-    public static let name = "ocr"
+    public static let module = APIModule.screenshot
+    public static let action = "ocr"
     /// The user selects an area when nil.
     public let path: String?
     public init(path: String?) {
         self.path = path
-    }
-
-    public var scope: CommandScope? {
-        .ocr
     }
 
     public var auditDetail: String? {
@@ -382,14 +363,11 @@ public struct RecognizeTextCommand: RemoteCommand {
 
 public struct PinCommand: RemoteCommand {
     public typealias Response = Acknowledgement
-    public static let name = "pin"
+    public static let module = APIModule.screenshot
+    public static let action = "pin"
     public let path: String
     public init(path: String) {
         self.path = path
-    }
-
-    public var scope: CommandScope? {
-        .pin
     }
 
     public var auditDetail: String? {
@@ -398,7 +376,8 @@ public struct PinCommand: RemoteCommand {
 }
 
 public struct PickColorCommand: RemoteCommand {
-    public static let name = "color"
+    public static let module = APIModule.screenshot
+    public static let action = "color"
 
     public struct Response: Codable, Sendable, Equatable {
         /// The color in the user's preferred format.
@@ -413,10 +392,6 @@ public struct PickColorCommand: RemoteCommand {
     }
 
     public init() {}
-
-    public var scope: CommandScope? {
-        .color
-    }
 }
 
 // MARK: - User interface for other programs
@@ -439,7 +414,8 @@ public struct Question: Codable, Sendable, Equatable {
 }
 
 public struct ConfirmCommand: RemoteCommand {
-    public static let name = "ui.confirm"
+    public static let module = APIModule.ui
+    public static let action = "confirm"
 
     public struct Response: Codable, Sendable, Equatable {
         /// The title of the button.
@@ -461,14 +437,11 @@ public struct ConfirmCommand: RemoteCommand {
     public init(question: Question) {
         self.question = question
     }
-
-    public var scope: CommandScope? {
-        .ui
-    }
 }
 
 public struct InputCommand: RemoteCommand {
-    public static let name = "ui.input"
+    public static let module = APIModule.ui
+    public static let action = "input"
 
     public enum Style: String, Codable, Sendable { case line, multiline, secure }
 
@@ -487,14 +460,11 @@ public struct InputCommand: RemoteCommand {
     public init(question: Question) {
         self.question = question
     }
-
-    public var scope: CommandScope? {
-        .ui
-    }
 }
 
 public struct ChooseCommand: RemoteCommand {
-    public static let name = "ui.choose"
+    public static let module = APIModule.ui
+    public static let action = "choose"
 
     public struct Response: Codable, Sendable, Equatable {
         /// In the order of the choices.
@@ -512,10 +482,6 @@ public struct ChooseCommand: RemoteCommand {
     public init(question: Question, choices: [String]) {
         self.question = question
         self.choices = choices
-    }
-
-    public var scope: CommandScope? {
-        .ui
     }
 }
 
@@ -580,17 +546,14 @@ public struct PluginInfo: Codable, Sendable, Equatable {
 
 public struct PluginListCommand: RemoteCommand {
     public typealias Response = [PluginInfo]
-    public static let name = "plugin.list"
+    public static let module = APIModule.plugin
+    public static let action = "list"
     public init() {}
-
-    /// The answer contains only what the caller may use anyway.
-    public var scope: CommandScope? {
-        nil
-    }
 }
 
 public struct PluginCallCommand: RemoteCommand {
-    public static let name = "plugin.call"
+    public static let module = APIModule.plugin
+    public static let action = "call"
 
     public struct Response: Codable, Sendable, Equatable {
         /// What the plugin has answered, usually JSON.
@@ -614,10 +577,6 @@ public struct PluginCallCommand: RemoteCommand {
         self.timeout = timeout
     }
 
-    public var scope: CommandScope? {
-        .plugin(plugin)
-    }
-
     public var auditDetail: String? {
         "\(plugin) \(interface)"
     }
@@ -626,14 +585,11 @@ public struct PluginCallCommand: RemoteCommand {
 /// Shows the window with the page of a plugin.
 public struct PluginOpenCommand: RemoteCommand {
     public typealias Response = Acknowledgement
-    public static let name = "plugin.open"
+    public static let module = APIModule.plugin
+    public static let action = "open"
     public let plugin: String
     public init(plugin: String) {
         self.plugin = plugin
-    }
-
-    public var scope: CommandScope? {
-        .plugin(plugin)
     }
 
     public var auditDetail: String? {
@@ -672,25 +628,19 @@ public struct PluginStatus: Codable, Sendable, Equatable {
 
 public struct PluginStatusCommand: RemoteCommand {
     public typealias Response = [PluginStatus]
-    public static let name = "plugin.status"
+    public static let module = APIModule.plugin
+    public static let action = "status"
     public init() {}
-
-    public var scope: CommandScope? {
-        .plugins
-    }
 }
 
 /// Adds a folder to the plugins. It does not run before the user turns it on.
 public struct PluginInstallCommand: RemoteCommand {
     public typealias Response = PluginStatus
-    public static let name = "plugin.install"
+    public static let module = APIModule.plugin
+    public static let action = "install"
     public let path: String
     public init(path: String) {
         self.path = path
-    }
-
-    public var scope: CommandScope? {
-        .plugins
     }
 
     public var auditDetail: String? {
@@ -701,14 +651,11 @@ public struct PluginInstallCommand: RemoteCommand {
 /// Starts a plugin again that the user has turned on.
 public struct PluginRestartCommand: RemoteCommand {
     public typealias Response = PluginStatus
-    public static let name = "plugin.restart"
+    public static let module = APIModule.plugin
+    public static let action = "restart"
     public let plugin: String
     public init(plugin: String) {
         self.plugin = plugin
-    }
-
-    public var scope: CommandScope? {
-        .plugins
     }
 
     public var auditDetail: String? {
@@ -717,7 +664,8 @@ public struct PluginRestartCommand: RemoteCommand {
 }
 
 public struct PluginLogCommand: RemoteCommand {
-    public static let name = "plugin.log"
+    public static let module = APIModule.plugin
+    public static let action = "log"
 
     public struct Response: Codable, Sendable, Equatable {
         public let text: String
@@ -732,10 +680,6 @@ public struct PluginLogCommand: RemoteCommand {
     public init(plugin: String, lines: Int) {
         self.plugin = plugin
         self.lines = lines
-    }
-
-    public var scope: CommandScope? {
-        .plugins
     }
 
     public var auditDetail: String? {
@@ -761,7 +705,8 @@ public struct RecordingStatus: Codable, Sendable, Equatable {
 
 public struct RecordStartCommand: RemoteCommand {
     public typealias Response = RecordingResult
-    public static let name = "record.start"
+    public static let module = APIModule.recording
+    public static let action = "start"
 
     public enum Target: Codable, Sendable, Equatable {
         case selectArea
@@ -786,10 +731,6 @@ public struct RecordStartCommand: RemoteCommand {
 
     public init(target: Target) {
         self.target = target
-    }
-
-    public var scope: CommandScope? {
-        .record
     }
 
     public var auditDetail: String? {
@@ -817,28 +758,45 @@ public struct RecordingResult: Codable, Sendable, Equatable {
     }
 }
 
-public struct RecordControlCommand: RemoteCommand {
+public struct PauseRecordingCommand: RemoteCommand {
     public typealias Response = RecordingResult
-    public static let name = "record.control"
+    public static let module = APIModule.recording
+    public static let action = "pause"
+    public init() {}
+}
 
-    public enum Action: String, Codable, Sendable { case pause, resume, stop, discard, status }
+public struct ResumeRecordingCommand: RemoteCommand {
+    public typealias Response = RecordingResult
+    public static let module = APIModule.recording
+    public static let action = "resume"
+    public init() {}
+}
 
-    public let action: Action
-    public init(action: Action) {
-        self.action = action
-    }
+public struct StopRecordingCommand: RemoteCommand {
+    public typealias Response = RecordingResult
+    public static let module = APIModule.recording
+    public static let action = "stop"
+    public init() {}
+}
 
-    public var scope: CommandScope? {
-        .record
-    }
+public struct DiscardRecordingCommand: RemoteCommand {
+    public typealias Response = RecordingResult
+    public static let module = APIModule.recording
+    public static let action = "discard"
+    public init() {}
+}
 
-    public var auditDetail: String? {
-        action.rawValue
-    }
+/// Changes nothing. The state is `idle` when nothing is recorded.
+public struct RecordingStatusCommand: RemoteCommand {
+    public typealias Response = RecordingResult
+    public static let module = APIModule.recording
+    public static let action = "status"
+    public init() {}
 }
 
 public struct ExportCommand: RemoteCommand {
-    public static let name = "export"
+    public static let module = APIModule.recording
+    public static let action = "export"
 
     public struct Response: Codable, Sendable, Equatable {
         public let path: String
@@ -863,10 +821,6 @@ public struct ExportCommand: RemoteCommand {
     public init(input: String, output: String) {
         self.input = input
         self.output = output
-    }
-
-    public var scope: CommandScope? {
-        .export
     }
 
     public var auditDetail: String? {
@@ -902,7 +856,8 @@ public struct AIModel: Codable, Sendable, Equatable, Identifiable {
 }
 
 public struct AIModelsCommand: RemoteCommand {
-    public static let name = "ai.models"
+    public static let module = APIModule.ai
+    public static let action = "models"
 
     public struct Response: Codable, Sendable, Equatable {
         public let models: [AIModel]
@@ -916,17 +871,13 @@ public struct AIModelsCommand: RemoteCommand {
     }
 
     public init() {}
-
-    public var scope: CommandScope? {
-        .ai
-    }
 }
 
 /// Sends a conversation to a model. Each event is one JSON object of pi-ai.
 public struct AIStreamCommand: StreamingCommand {
-    public typealias Event = String
     public typealias Response = Acknowledgement
-    public static let name = "ai.stream"
+    public static let module = APIModule.ai
+    public static let action = "stream"
 
     /// JSON with `model`, `context` and `options`. The sidecar checks it.
     public let request: String
@@ -936,10 +887,6 @@ public struct AIStreamCommand: StreamingCommand {
     public init(request: String, timeout: Double?) {
         self.request = request
         self.timeout = timeout
-    }
-
-    public var scope: CommandScope? {
-        .ai
     }
 
     /// Only something that can be the name of a model, because a caller may

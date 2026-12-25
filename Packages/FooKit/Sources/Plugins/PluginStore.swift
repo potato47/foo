@@ -58,7 +58,6 @@ final class PluginStore {
 
     @ObservationIgnored private let support: URL
     @ObservationIgnored private let timing: PluginService.Timing
-    @ObservationIgnored private let access: AccessControl
     @ObservationIgnored private let findPath: () async -> String
     @ObservationIgnored private var path: Task<String, Never>?
     @ObservationIgnored private var records: [String: Record] = [:]
@@ -70,12 +69,10 @@ final class PluginStore {
 
     init(
         support: URL = AppIdentity.current.supportDirectory, timing: PluginService.Timing = .init(),
-        access: AccessControl = .shared,
         path: @escaping () async -> String = { await PluginEnvironment.shellPath() },
     ) {
         self.support = support
         self.timing = timing
-        self.access = access
         self.findPath = path
         folder = support.appending(path: "Plugins", directoryHint: .isDirectory)
         if let data = try? Data(contentsOf: file) {
@@ -185,10 +182,6 @@ final class PluginStore {
             log: support.appending(path: "PluginLogs").appending(path: "\(id).log"),
             path: { [unowned self] in await shellPath() },
             choosePort: { [unowned self] in await choosePort(for: id) },
-            grant: { [access] in
-                manifest.permissions.isEmpty ? nil : access.grant(manifest.permissions, toPlugin: manifest.name)
-            },
-            withdraw: { [access] in access.withdraw($0) },
             didLaunch: { [unowned self] process in change(id) { $0.process = process } },
         ), timing: timing)
         services[id] = service

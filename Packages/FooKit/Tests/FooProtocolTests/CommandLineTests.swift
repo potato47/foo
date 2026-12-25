@@ -6,17 +6,19 @@ import Testing
 
 struct CommandLineTests {
     @Test(arguments: [
-        ["capture", "area", "--rect", "0,0,10,10", "--copy"], ["capture", "window", "--window", "7", "--no-shadow"],
-        ["capture", "screen", "-o", "-", "--format", "heic"], ["record", "start"], [
-            "record",
-            "start",
-            "area",
-            "--keys",
-        ],
-        ["record", "pause"], ["export", "a.mp4", "b.gif", "--from", "1", "--fps", "15"], ["ocr"], ["ocr", "-"],
-        ["pin", "a.png"], ["color", "--json"], ["list", "windows"], ["history", "--limit", "3"], ["config", "get"],
-        ["config", "set", "general.language", "en"], ["config", "reset", "general.language"], ["settings", "about"],
-        ["panel"], ["status"],
+        ["tool", "screenshot", "area", "--rect", "0,0,10,10", "--copy"],
+        ["tool", "screenshot", "window", "--window", "7", "--no-shadow"],
+        ["tool", "screenshot", "screen", "-o", "-", "--format", "heic"], ["tool", "screenshot", "scroll"],
+        ["tool", "screenshot", "ocr"], ["tool", "screenshot", "ocr", "-"], ["tool", "screenshot", "pin", "a.png"],
+        ["tool", "screenshot", "color", "--json"], ["tool", "screenshot", "windows"],
+        ["tool", "screenshot", "history", "--limit", "3"],
+        ["tool", "recording", "start"], ["tool", "recording", "start", "area", "--keys"],
+        ["tool", "recording", "pause"], ["tool", "recording", "status"], ["tool", "recording", "displays"],
+        ["tool", "recording", "microphones"], ["tool", "recording", "history"],
+        ["tool", "recording", "export", "a.mp4", "b.gif", "--from", "1", "--fps", "15"],
+        ["app", "config", "get"], ["app", "config", "set", "general.language", "en"],
+        ["app", "config", "reset", "general.language"], ["app", "settings", "about"], ["app", "panel"],
+        ["app", "status"],
         ["ui", "alert", "Done", "--button", "Fine", "--timeout", "2.5"], ["ui", "confirm", "Sure?"],
         ["ui", "confirm", "Sure?", "--button", "a", "--button", "b", "--cancel-button", "c", "--destructive"],
         ["ui", "input", "Name", "--default", "x", "--placeholder", "y", "--detail", "z", "--multiline"],
@@ -32,15 +34,13 @@ struct CommandLineTests {
     }
 
     @Test(arguments: [
-        ["capture"], ["capture", "moon"], ["capture", "screen", "--rect", "0,0,1,1"], [
-            "capture",
-            "area",
-            "--window",
-            "1",
-        ],
-        ["capture", "screen", "-o", "-", "--json"], ["capture", "screen", "--delay", "-1"],
-        ["record", "start", "screen", "-o", "a.gif"], ["record", "start", "--duration", "0"], ["config", "set", "x"],
-        ["search"], ["search", "wx"],
+        ["tool", "screenshot", "moon"], ["tool", "screenshot", "screen", "--rect", "0,0,1,1"],
+        ["tool", "screenshot", "area", "--window", "1"],
+        ["tool", "screenshot", "screen", "-o", "-", "--json"], ["tool", "screenshot", "screen", "--delay", "-1"],
+        ["tool", "recording", "start", "screen", "-o", "a.gif"], ["tool", "recording", "start", "--duration", "0"],
+        ["app", "config", "set", "x"],
+        // The names before 0.4.
+        ["search"], ["capture", "area"], ["record", "start"], ["ocr"], ["list", "windows"], ["history"], ["status"],
         ["ui", "confirm"], ["ui", "alert", " "], ["ui", "alert", "x", "--timeout", "0"],
         ["ui", "alert", "x", "--button", ""], ["ui", "confirm", "x", "--button", "a", "--button", "a"],
         ["ui", "confirm", "x", "--button", "a", "--cancel-button", "a"],
@@ -116,9 +116,9 @@ struct CommandLineTests {
     }
 
     @Test func `reads the events of A model`() throws {
-        #expect(try AIEvent(#"{"type":"text_delta","contentIndex":0,"delta":"你好"}"#) == .text("你好"))
-        #expect(try AIEvent(#"{"type":"thinking_delta","contentIndex":0,"delta":"Hm"}"#) == .other)
-        #expect(try AIEvent(#"{"type":"done","message":{"a":1}}"#) == .done(.object(["a": .integer(1)])))
+        #expect(try AIEvent(Data(#"{"type":"text_delta","contentIndex":0,"delta":"你好"}"#.utf8)) == .text("你好"))
+        #expect(try AIEvent(Data(#"{"type":"thinking_delta","contentIndex":0,"delta":"Hm"}"#.utf8)) == .other)
+        #expect(try AIEvent(Data(#"{"type":"done","message":{"a":1}}"#.utf8)) == .done(.object(["a": .integer(1)])))
     }
 
     @Test func `makes paths absolute`() {

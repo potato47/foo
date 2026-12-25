@@ -6,7 +6,8 @@ import FooUI
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// The recent captures in the panel, and `foo history`.
+/// The recent captures in the panel, and what the tools for the
+/// screen have in common on the command line.
 public final class LibraryModule: FooModule {
     public let id = "library"
     public let commands: [FooCommand] = []
@@ -28,9 +29,33 @@ public final class LibraryModule: FooModule {
         settings.register(.historyDays)
         settings.register(.showsThumbnail)
         settings.register(.fileNameTemplate)
-        router.handle(HistoryCommand.self) { command in
+        registerLists(of: ScreenshotAPI.self, .screenshot, with: router)
+        registerLists(of: RecordingAPI.self, .recording, with: router)
+    }
+
+    /// What each tool that captures the screen offers.
+    private func registerLists<Tool: APITool>(
+        of _: Tool.Type, _ kind: CaptureItem.Kind, with router: RemoteRouter,
+    ) {
+        router.handle(ListWindowsCommand<Tool>.self) { _ in
+            try await PermissionCenter.shared.require(.screenRecording)
+            return ScreenContent.visibleWindows(including: NSWindow.windowsInCaptures).map {
+                WindowInfo(id: $0.id, app: $0.app, title: $0.title, frame: ScreenRect($0.frame))
+            }
+        }
+        router.handle(ListDisplaysCommand<Tool>.self) { _ in
+            let mainHeight = NSScreen.screens[0].frame.height
+            return NSScreen.screens.enumerated().map { index, screen in
+                DisplayInfo(
+                    id: screen.displayID, name: screen.localizedName,
+                    frame: ScreenRect(DisplayGeometry.flip(screen.frame, mainHeight: mainHeight)),
+                    scale: screen.backingScaleFactor, isMain: index == 0,
+                )
+            }
+        }
+        router.handle(HistoryCommand<Tool>.self) { command in
             CaptureLibrary.shared.prune()
-            return CaptureLibrary.shared.items.prefix(max(0, command.limit)).map(\.entry)
+            return CaptureLibrary.shared.items.filter { $0.kind == kind }.prefix(max(0, command.limit)).map(\.entry)
         }
     }
 }

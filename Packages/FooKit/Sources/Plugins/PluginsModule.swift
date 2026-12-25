@@ -54,8 +54,8 @@ public final class PluginsModule: FooModule {
 
     // MARK: Command line
 
-    /// The plugins that other programs can call or open, for the rights of tokens.
-    public var available: [PluginInfo] {
+    /// The plugins that other programs can call or open.
+    var available: [PluginInfo] {
         store.enabled.filter { !$0.interfaces.isEmpty || $0.page != nil }.map { manifest in
             PluginInfo(
                 id: manifest.id, name: manifest.name, version: manifest.version,
@@ -68,9 +68,7 @@ public final class PluginsModule: FooModule {
     }
 
     public func register(with router: RemoteRouter, settings _: SettingsStore) {
-        router.handle(PluginListCommand.self) { [unowned self] _, access in
-            available.filter { access.scopes.contains(.plugin($0.id)) }
-        }
+        router.handle(PluginListCommand.self) { [unowned self] _ in available }
         router.handle(PluginCallCommand.self) { [unowned self] command in
             try await PluginCallCommand.Response(text: call(command))
         }

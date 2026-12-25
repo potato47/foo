@@ -3,20 +3,13 @@ import Foundation
 import Observation
 import OSLog
 
-/// One call of the command line tool.
+/// One call of another program.
 public nonisolated struct AuditEntry: Codable, Identifiable, Equatable, Sendable {
-    public enum Credential: String, Codable, Sendable { case none, token, plugin, invalid }
-
     public let id: UUID
     /// When the request arrived.
     public let date: Date
     public let command: String
     public let detail: String?
-    public let credential: Credential
-    public let tokenID: UUID?
-    /// The name at that time, so that it is still known after the token is gone.
-    /// For a plugin, this is its own name.
-    public let tokenName: String?
     public let caller: CallerInfo?
     /// Nil after a success.
     public let error: RemoteError.Code?
@@ -24,7 +17,7 @@ public nonisolated struct AuditEntry: Codable, Identifiable, Equatable, Sendable
     public let duration: Double
 }
 
-/// Remembers who has called the command line tool, only on this Mac.
+/// Remembers who has called Foo, only on this Mac.
 ///
 /// There is one file for each day with one JSON object per line, so that a call
 /// only appends to a file, and other tools can read it.
@@ -87,13 +80,6 @@ public final class AuditLog {
         }
         entries = []
         currentFile = nil
-    }
-
-    /// The last call with each token that is still in the list.
-    public var lastUses: [UUID: Date] {
-        entries.reduce(into: [:]) { dates, entry in
-            if let id = entry.tokenID { dates[id] = entry.date }
-        }
     }
 
     // MARK: Files

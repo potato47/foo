@@ -142,7 +142,20 @@ public final class RecordingModule: FooModule {
 
         router.handle(ListMicrophonesCommand.self) { _ in ScreenContent.microphones() }
         router.handle(RecordStartCommand.self) { [self] in try await start($0) }
-        router.handle(RecordControlCommand.self) { [self] in try await control($0.action) }
+        router.handle(PauseRecordingCommand.self) { [self] _ in
+            try await controller.pause()
+            return status(of: nil)
+        }
+        router.handle(ResumeRecordingCommand.self) { [self] _ in
+            try await controller.resume()
+            return status(of: nil)
+        }
+        router.handle(StopRecordingCommand.self) { [self] _ in try await status(of: controller.stop()) }
+        router.handle(DiscardRecordingCommand.self) { [self] _ in
+            try await controller.discard()
+            return status(of: nil)
+        }
+        router.handle(RecordingStatusCommand.self) { [self] _ in status(of: nil) }
         router.handle(ExportCommand.self) { [self] in try await export($0) }
     }
 
@@ -177,22 +190,15 @@ public final class RecordingModule: FooModule {
             try await controller.stop()
         }
         defer { timer.cancel() }
-        return try await result(controller.waitUntilFinished())
+        return try await status(of: controller.waitUntilFinished())
     }
 
-    private func result(_ item: CaptureItem) -> RecordingResult {
-        RecordingResult(path: item.url.path(percentEncoded: false), state: .idle, duration: item.duration ?? 0)
-    }
-
-    private func control(_ action: RecordControlCommand.Action) async throws -> RecordingResult {
-        switch action {
-        case .pause: try await controller.pause()
-        case .resume: try await controller.resume()
-        case .stop: return try await result(controller.stop())
-        case .discard: try await controller.discard()
-        case .status: break
+    /// The state now, or a finished file.
+    private func status(of item: CaptureItem?) -> RecordingResult {
+        guard let item else {
+            return RecordingResult(path: nil, state: controller.state, duration: controller.duration)
         }
-        return RecordingResult(path: nil, state: controller.state, duration: controller.duration)
+        return RecordingResult(path: item.url.path(percentEncoded: false), state: .idle, duration: item.duration ?? 0)
     }
 
     private func export(_ command: ExportCommand) async throws -> ExportCommand.Response {

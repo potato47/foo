@@ -272,22 +272,6 @@ public final class ScreenshotModule: FooModule {
             return Acknowledgement()
         }
         router.handle(RecognizeTextCommand.self) { [self] in try await recognizeText(in: $0.path) }
-        router.handle(ListWindowsCommand.self) { _ in
-            try await PermissionCenter.shared.require(.screenRecording)
-            return ScreenContent.visibleWindows(including: NSWindow.windowsInCaptures).map {
-                WindowInfo(id: $0.id, app: $0.app, title: $0.title, frame: ScreenRect($0.frame))
-            }
-        }
-        router.handle(ListDisplaysCommand.self) { _ in
-            let mainHeight = NSScreen.screens[0].frame.height
-            return NSScreen.screens.enumerated().map { index, screen in
-                DisplayInfo(
-                    id: screen.displayID, name: screen.localizedName,
-                    frame: ScreenRect(DisplayGeometry.flip(screen.frame, mainHeight: mainHeight)),
-                    scale: screen.backingScaleFactor, isMain: index == 0,
-                )
-            }
-        }
     }
 
     /// Reads the text in an image file, or in an area the user selects.

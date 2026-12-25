@@ -173,7 +173,7 @@ struct AI: AsyncParsableCommand {
         func run() async throws {
             let request = try AIRequest.string(AIRequest.standardInput(), name: "-")
             try await stream(request, timeout: limit.timeout, asJSON: false) { event in
-                FileHandle.standardOutput.write(Data((event + "\n").utf8))
+                FileHandle.standardOutput.write(event + Data("\n".utf8))
             }
         }
     }
@@ -209,7 +209,7 @@ private extension AsyncParsableCommand {
     /// `atEnd` runs before an error is printed as well.
     func stream(
         _ request: String, timeout: Double?, asJSON isJSON: Bool,
-        onEvent: (String) throws -> Void, atEnd: () -> Void = {},
+        onEvent: (Data) throws -> Void, atEnd: () -> Void = {},
     ) async throws {
         // The app would only see a broken message.
         guard request.utf8.count < Frame.maximumLength * 3 / 4 else {
@@ -233,13 +233,13 @@ enum AIEvent: Equatable {
     case done(JSONValue)
     case other
 
-    init(_ json: String) throws {
+    init(_ json: Data) throws {
         struct Event: Decodable {
             let type: String
             let delta: String?
             let message: JSONValue?
         }
-        let event = try JSONDecoder().decode(Event.self, from: Data(json.utf8))
+        let event = try JSONDecoder().decode(Event.self, from: json)
         self = switch (event.type, event.delta, event.message) {
         case let ("text_delta", delta?, _): .text(delta)
         case let ("done", _, message?): .done(message)

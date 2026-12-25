@@ -7,9 +7,11 @@ import Foundation
 /// Always shown, because everybody may read how to write one.
 struct Plugin: AsyncParsableCommand {
     static let commands = CommandList(
-        .init(List.self), .init(forPlugins: Call.self), .init(forPlugins: Open.self), .init(Guide.self),
-        .init(Install.self, .plugins),
-        .init(Status.self, .plugins), .init(Restart.self, .plugins), .init(Log.self, .plugins),
+        .init(List.self, .plugin), .init(Call.self, .plugin), .init(Open.self, .plugin), .init(Guide.self),
+        .init(Install.self, .plugin), .init(Status.self, .plugin), .init(Restart.self, .plugin), .init(
+            Log.self,
+            .plugin,
+        ),
     )
 
     static var configuration: CommandConfiguration {
@@ -17,7 +19,7 @@ struct Plugin: AsyncParsableCommand {
             abstract: text("Call and write plugins.", "调用和编写插件。"),
             discussion: text(
                 """
-                Only the user can turn a plugin on, in Foo › Settings › Plugins. Each one has to be allowed separately.
+                Only the user can turn a plugin on, in Foo › Settings › Plugins.
                 To write a plugin, begin with `foo plugin guide`.
 
                   foo plugin list
@@ -26,7 +28,7 @@ struct Plugin: AsyncParsableCommand {
                   foo plugin install ./counter
                 """,
                 """
-                插件只能由用户在 Foo ›“设置”›“插件”中启用，每个插件需要单独授权。
+                插件只能由用户在 Foo ›“设置”›“插件”中启用。
                 编写插件请先阅读 `foo plugin guide`。
 
                   foo plugin list
@@ -41,15 +43,15 @@ struct Plugin: AsyncParsableCommand {
 
     struct List: FooSubcommand {
         static let configuration = CommandConfiguration(abstract: text(
-            "List the plugins that you may use, with their interfaces and arguments.",
-            "列出当前可以使用的插件、接口和参数。",
+            "List the plugins that are turned on, with their interfaces and arguments.",
+            "列出已启用的插件、接口和参数。",
         ))
         @OptionGroup var options: GlobalOptions
         func run() async throws {
             try await send(PluginListCommand()) { plugins in
                 if plugins.isEmpty { Console.note(text(
-                    "There is no plugin that you may use. See Foo › Settings › Command Line.",
-                    "没有可以使用的插件，见 Foo ›“设置”›“命令行”。",
+                    "No plugin is turned on. See Foo › Settings › Plugins.",
+                    "没有启用的插件，见 Foo ›“设置”›“插件”。",
                 )) }
                 return plugins.isEmpty ? nil : Self.describe(plugins)
             }
@@ -90,7 +92,7 @@ struct Plugin: AsyncParsableCommand {
             abstract: text("Call an interface of a plugin and print its answer.", "调用插件的一个接口，并输出它的回答。"),
             discussion: text(
                 "Exit status: 0 success, 1 the plugin failed, 6 not allowed, 64 the plugin does not accept the arguments.",
-                "退出码：0 成功，1 插件出错，6 未获授权，64 插件不接受这些参数。",
+                "退出码：0 成功，1 插件出错，6 未开放，64 插件不接受这些参数。",
             ),
         )
 

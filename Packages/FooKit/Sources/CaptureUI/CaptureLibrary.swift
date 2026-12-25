@@ -7,8 +7,10 @@ import OSLog
 
 /// A screenshot or recording in the history.
 public nonisolated struct CaptureItem: Codable, Identifiable, Equatable, Sendable {
+    public enum Kind: String, Codable, Sendable { case screenshot, recording }
+
     public let id: UUID
-    public let kind: HistoryEntry.Kind
+    public let kind: Kind
     public let url: URL
     public let date: Date
     public let width: Int
@@ -19,7 +21,7 @@ public nonisolated struct CaptureItem: Codable, Identifiable, Equatable, Sendabl
 
     public var entry: HistoryEntry {
         HistoryEntry(
-            kind: kind, path: url.path(percentEncoded: false), date: date,
+            path: url.path(percentEncoded: false), date: date,
             width: width, height: height, duration: duration,
         )
     }
@@ -61,7 +63,7 @@ public final class CaptureLibrary {
 
     @discardableResult
     public func add(
-        kind: HistoryEntry.Kind, url: URL, width: Int, height: Int, duration: Double? = nil, isTemporary: Bool,
+        kind: CaptureItem.Kind, url: URL, width: Int, height: Int, duration: Double? = nil, isTemporary: Bool,
     ) -> CaptureItem {
         let item = CaptureItem(
             id: UUID(), kind: kind, url: url, date: .now, width: width, height: height,

@@ -122,17 +122,6 @@
         }
       }
     },
-    "The plugin “%@” does not name “%@” in “permissions” of its plugin.json." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "插件“%@”的 plugin.json 没有在“permissions”中声明“%@”。"
-          }
-        }
-      }
-    },
     "The request could not be read." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -140,28 +129,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "无法读取请求。"
-          }
-        }
-      }
-    },
-    "The token in FOO_TOKEN is not valid. It may have been revoked." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "FOO_TOKEN 中的 token 无效，可能已被撤销。"
-          }
-        }
-      }
-    },
-    "The token “%@” does not allow “%@”. Change it in Foo › Settings › Command Line." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "token“%@”无权使用“%@”。可在 Foo ›“设置”›“命令行”中修改。"
           }
         }
       }
@@ -177,13 +144,13 @@
         }
       }
     },
-    "“%@” needs a token in FOO_TOKEN. Create one in Foo › Settings › Command Line." : {
+    "“%@” is not open to the command line. Only the user can turn it on, in Foo › Settings › Command Line." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "使用“%@”需要在 FOO_TOKEN 中提供 token。请在 Foo ›“设置”›“命令行”中创建。"
+            "value" : "“%@”未对命令行开放。只能由用户在 Foo ›“设置”›“命令行”中打开。"
           }
         }
       }

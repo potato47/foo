@@ -89,10 +89,12 @@ public final class AIModule: FooModule {
             try checkIsOn()
             return try await .init(models: service.models(), defaultModel: defaultModel)
         }
-        router.handle(AIStreamCommand.self) { [unowned self] command, send in
+        router.handle(AIStreamCommand.self) { [unowned self] command, emit in
             try checkIsOn()
             try await withTimeLimit(command.timeout) { [self] in
-                try await service.stream(command.request, defaultModel: defaultModel, onEvent: send)
+                try await service.stream(command.request, defaultModel: defaultModel) { event in
+                    try await emit(Data(event.utf8))
+                }
             }
             return Acknowledgement()
         }

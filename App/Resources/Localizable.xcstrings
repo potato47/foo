@@ -59,6 +59,17 @@
         }
       }
     },
+    "AI Models" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI 模型"
+          }
+        }
+      }
+    },
     "About" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -92,17 +103,6 @@
         }
       }
     },
-    "Access" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "访问权限"
-          }
-        }
-      }
-    },
     "After you turn on screen recording, macOS may ask you to reopen Foo." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -114,17 +114,6 @@
         }
       }
     },
-    "All tokens stop working. Programs that use them need new ones." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "所有 token 都会失效，使用它们的程序需要换成新的。"
-          }
-        }
-      }
-    },
     "Allow control from the command line" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -132,17 +121,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "允许通过命令行控制"
-          }
-        }
-      }
-    },
-    "Allow everything" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "允许全部"
           }
         }
       }
@@ -165,17 +143,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "允许…"
-          }
-        }
-      }
-    },
-    "Also without asking you first." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "可以不经你确认直接进行。"
           }
         }
       }
@@ -257,17 +224,6 @@
         }
       }
     },
-    "Ask you questions" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "向你提问"
-          }
-        }
-      }
-    },
     "Auto" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -286,6 +242,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "蓝色"
+          }
+        }
+      }
+    },
+    "Call, install and restart plugins. New ones run only after you turn them on." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "调用、安装和重启插件。新插件由你启用后才会运行。"
           }
         }
       }
@@ -330,17 +297,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "截取区域、窗口或整个屏幕。"
-          }
-        }
-      }
-    },
-    "Change settings" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "修改设置"
           }
         }
       }
@@ -488,28 +444,6 @@
         }
       }
     },
-    "Convert videos" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "转换视频"
-          }
-        }
-      }
-    },
-    "Copied" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已拷贝"
-          }
-        }
-      }
-    },
     "Copy" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -543,17 +477,6 @@
         }
       }
     },
-    "Create" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "创建"
-          }
-        }
-      }
-    },
     "Cut" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -572,17 +495,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "深色"
-          }
-        }
-      }
-    },
-    "Data and Control" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "数据与控制"
           }
         }
       }
@@ -620,17 +532,6 @@
         }
       }
     },
-    "Done" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "完成"
-          }
-        }
-      }
-    },
     "Edit" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -642,46 +543,24 @@
         }
       }
     },
-    "Edit Token" : {
+    "Every program you run can then record the screen and sound at any time. macOS does not ask again." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "编辑 Token"
+            "value" : "你运行的任何程序都能随时录制屏幕和声音，macOS 不会再询问。"
           }
         }
       }
     },
-    "Edit “%@”" : {
+    "Every program you run can then see the screen at any time. macOS does not ask again." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "编辑“%@”"
-          }
-        }
-      }
-    },
-    "Edit…" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "编辑…"
-          }
-        }
-      }
-    },
-    "Everything allowed" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "允许全部"
+            "value" : "你运行的任何程序都能随时看到屏幕，macOS 不会再询问。"
           }
         }
       }
@@ -730,6 +609,17 @@
         }
       }
     },
+    "Foo Itself" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Foo 本身"
+          }
+        }
+      }
+    },
     "Foo cannot read who may use the command line, so nobody can." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -759,17 +649,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "开始使用"
-          }
-        }
-      }
-    },
-    "Give a program rights of its own" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "为某个程序单独授权"
           }
         }
       }
@@ -818,17 +697,6 @@
         }
       }
     },
-    "Hide Token" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "隐藏 token"
-          }
-        }
-      }
-    },
     "Install" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -840,17 +708,6 @@
         }
       }
     },
-    "Install and restart plugins" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "安装和重新启动插件"
-          }
-        }
-      }
-    },
     "Installed in %@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -858,17 +715,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已安装到 %@"
-          }
-        }
-      }
-    },
-    "Invalid" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "无效"
           }
         }
       }
@@ -939,17 +785,6 @@
         }
       }
     },
-    "Last used %@" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "上次使用：%@"
-          }
-        }
-      }
-    },
     "Light" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -957,17 +792,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "浅色"
-          }
-        }
-      }
-    },
-    "List windows, displays and microphones" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "列出窗口、显示器和麦克风"
           }
         }
       }
@@ -994,50 +818,6 @@
         }
       }
     },
-    "Name" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "名称"
-          }
-        }
-      }
-    },
-    "New Token" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "新建 Token"
-          }
-        }
-      }
-    },
-    "New Token…" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "新建 Token…"
-          }
-        }
-      }
-    },
-    "New plugins run only after you turn them on." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "新插件在你启用后才会运行。"
-          }
-        }
-      }
-    },
     "No Calls" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1049,17 +829,6 @@
         }
       }
     },
-    "None" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "无"
-          }
-        }
-      }
-    },
     "Not installed" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1067,39 +836,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "未安装"
-          }
-        }
-      }
-    },
-    "Not used in the last %lld days" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "最近 %lld 天未使用"
-          }
-        }
-      }
-    },
-    "Not used yet" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "尚未使用"
-          }
-        }
-      }
-    },
-    "Nothing allowed" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "不允许任何命令"
           }
         }
       }
@@ -1137,28 +873,6 @@
         }
       }
     },
-    "Open the panel" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "打开面板"
-          }
-        }
-      }
-    },
-    "Open the settings window" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "打开设置窗口"
-          }
-        }
-      }
-    },
     "Orange" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1170,13 +884,13 @@
         }
       }
     },
-    "Other programs of yours can find a token. It keeps scripts within limits, but it does not stop malware." : {
+    "Other Commands" : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "以你的身份运行的其他程序能够读到 token。它用来约束脚本，无法阻止恶意软件。"
+            "value" : "其他命令"
           }
         }
       }
@@ -1225,28 +939,6 @@
         }
       }
     },
-    "Pick a color" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "取色"
-          }
-        }
-      }
-    },
-    "Pin images to the screen" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "把图片贴到屏幕上"
-          }
-        }
-      }
-    },
     "Pink" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1291,24 +983,13 @@
         }
       }
     },
-    "Programs that use this token can no longer call Foo." : {
+    "Programs you run can then use the commands you turn on below." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "使用此 token 的程序将无法再调用 Foo。"
-          }
-        }
-      }
-    },
-    "Programs you run can then use the commands you allow below." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "启用后，你运行的程序可以使用下方允许的命令。"
+            "value" : "打开后，你运行的程序可以使用下面开放的命令。"
           }
         }
       }
@@ -1324,6 +1005,17 @@
         }
       }
     },
+    "Questions" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "提问"
+          }
+        }
+      }
+    },
     "Quit Foo" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1335,13 +1027,13 @@
         }
       }
     },
-    "Read settings" : {
+    "Read and change settings, but not this page, accounts or plugins." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "读取设置"
+            "value" : "读取和修改设置，但不包括本页、账户和插件的开关。"
           }
         }
       }
@@ -1379,17 +1071,6 @@
         }
       }
     },
-    "Recognize text" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "识别文字"
-          }
-        }
-      }
-    },
     "Recognizes the text in an area you select." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1412,13 +1093,13 @@
         }
       }
     },
-    "Record the screen and sound" : {
+    "Recordings" : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "录制屏幕和声音"
+            "value" : "录屏"
           }
         }
       }
@@ -1500,39 +1181,6 @@
         }
       }
     },
-    "Revoke" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "撤销"
-          }
-        }
-      }
-    },
-    "Revoke “%@”?" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "撤销“%@”？"
-          }
-        }
-      }
-    },
-    "Revoke…" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "撤销…"
-          }
-        }
-      }
-    },
     "Same as macOS" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1544,17 +1192,6 @@
         }
       }
     },
-    "Save" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "保存"
-          }
-        }
-      }
-    },
     "Screen" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1562,17 +1199,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "屏幕"
-          }
-        }
-      }
-    },
-    "Screen Contents" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "屏幕内容"
           }
         }
       }
@@ -1632,6 +1258,17 @@
         }
       }
     },
+    "Screenshots, recordings and AI models are turned off again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "截图、录屏和 AI 模型会恢复为关闭。"
+          }
+        }
+      }
+    },
     "Scrolling" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1654,17 +1291,6 @@
         }
       }
     },
-    "See recent screenshots and recordings" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "查看最近的截图和录屏"
-          }
-        }
-      }
-    },
     "Select All" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1672,28 +1298,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "全选"
-          }
-        }
-      }
-    },
-    "Set it as FOO_TOKEN in the environment of the program that calls Foo." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在调用 Foo 的程序的环境变量中，把它设为 FOO_TOKEN。"
-          }
-        }
-      }
-    },
-    "Set the token as FOO_TOKEN in the environment of the program." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在该程序的环境变量中，把 token 设为 FOO_TOKEN。"
           }
         }
       }
@@ -1753,17 +1357,6 @@
         }
       }
     },
-    "Show Token" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "显示 token"
-          }
-        }
-      }
-    },
     "Show all commands" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1786,13 +1379,13 @@
         }
       }
     },
-    "Showing Something" : {
+    "Show messages and ask you something." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "显示界面"
+            "value" : "显示提醒，向你提问。"
           }
         }
       }
@@ -1852,17 +1445,6 @@
         }
       }
     },
-    "Take screenshots" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "截图"
-          }
-        }
-      }
-    },
     "The folder must be in your PATH. Completions for fish are installed as well." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1885,17 +1467,6 @@
         }
       }
     },
-    "The program that uses it" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "使用它的程序"
-          }
-        }
-      }
-    },
     "There is no setting named “%@”." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1903,6 +1474,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "没有名为“%@”的设置。"
+          }
+        }
+      }
+    },
+    "This applies to every program you run. Plugins ask for what they use when you turn them on." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "对你运行的所有程序生效。插件使用的功能在启用插件时单独确认。"
           }
         }
       }
@@ -1929,35 +1511,13 @@
         }
       }
     },
-    "To see it again later, edit the token." : {
+    "Tools" : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "以后可以在编辑该 token 时再次查看。"
-          }
-        }
-      }
-    },
-    "Token" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Token"
-          }
-        }
-      }
-    },
-    "Token for “%@”" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "“%@”的 token"
+            "value" : "工具"
           }
         }
       }
@@ -2024,17 +1584,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "更新到 Foo %@…"
-          }
-        }
-      }
-    },
-    "Use AI models" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "使用 AI 模型"
           }
         }
       }
@@ -2112,17 +1661,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "使用你的账户，可能产生费用。"
-          }
-        }
-      }
-    },
-    "Without a token" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "不带 token"
           }
         }
       }
