@@ -99,6 +99,8 @@ final class BunRuntime {
         let progress = Task {
             while !Task.isCancelled {
                 try await Task.sleep(for: .milliseconds(200))
+                // The time may be up just before the end. The state must then stay what it is.
+                try Task.checkCancellation()
                 state = .downloading(observer.fraction)
             }
         }
