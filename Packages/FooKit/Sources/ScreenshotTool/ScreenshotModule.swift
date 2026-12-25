@@ -299,8 +299,9 @@ public final class ScreenshotModule: FooModule {
     }
 
     private func readImage(_ path: String) throws -> CapturedImage {
+        let url = try URL(remotePath: path)
         do {
-            return try ImageFile.read(URL(filePath: path))
+            return try ImageFile.read(url)
         } catch {
             throw FooError.invalid(tr("“\(path)” is not an image Foo can read."))
         }
@@ -308,6 +309,7 @@ public final class ScreenshotModule: FooModule {
 
     private func capture(_ command: CaptureCommand) async throws -> CaptureCommand.Response {
         guard (0 ... 3600).contains(command.delay) else { throw FooError.invalid(tr("The delay is out of range.")) }
+        let output = try command.output.map { try URL(remotePath: $0) }
         try await prepare(delay: Int(command.delay.rounded(.up)))
         var (image, app) = try await takeImage(command)
         if command.annotates, command.target != .selectArea {
@@ -320,12 +322,11 @@ public final class ScreenshotModule: FooModule {
 
         var path: String?
         let isUsedOtherwise = command.copies || command.pins || command.recognizesText
-        if command.isTransient, let output = command.output {
-            try await ImageOutput.write(image, to: URL(filePath: output), format: command.format ?? .png)
-            path = output
-        } else if command.output != nil || !isUsedOtherwise {
-            let url = command.output.map { URL(filePath: $0) }
-            let item = try await ImageOutput.save(image, to: url, format: command.format, app: app)
+        if command.isTransient, let output {
+            try await ImageOutput.write(image, to: output, format: command.format ?? .png)
+            path = command.output
+        } else if output != nil || !isUsedOtherwise {
+            let item = try await ImageOutput.save(image, to: output, format: command.format, app: app)
             path = item.url.path(percentEncoded: false)
         }
         return .init(path: path, width: image.image.width, height: image.image.height, text: text)

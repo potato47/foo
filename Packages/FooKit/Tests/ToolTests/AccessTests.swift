@@ -48,6 +48,16 @@ struct AccessControlTests {
         #expect(access.problem == nil)
     }
 
+    /// The switches are for programs that nobody has asked about.
+    @Test func `plugins have rights of their own`() {
+        storage.failure = .failed("locked")
+        let access = AccessControl(storage: storage)
+        let plugin = RemoteCaller.plugin(.init(id: "a", name: "A", modules: [.screenshot]))
+        #expect(access.modules(for: plugin) == [.screenshot])
+        #expect(throws: Never.self) { try access.check(.screenshot, for: plugin) }
+        #expect { try access.check(.ui, for: plugin) } throws: { ($0 as? FooError)?.code == .notAllowed }
+    }
+
     @Test func `can start again`() throws {
         storage.data = Data("nonsense".utf8)
         let access = AccessControl(storage: storage)
@@ -147,7 +157,7 @@ struct AuditLogTests {
         // Dates are stored in whole seconds.
         let date = Date(timeIntervalSince1970: (Date.now.timeIntervalSince1970 - daysAgo * 86400).rounded(.down))
         return AuditEntry(
-            id: UUID(), date: date, command: command, detail: nil, caller: nil, error: nil, duration: 0.5,
+            id: UUID(), date: date, command: command, detail: nil, caller: nil, plugin: nil, error: nil, duration: 0.5,
         )
     }
 

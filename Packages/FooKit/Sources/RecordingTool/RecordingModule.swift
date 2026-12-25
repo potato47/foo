@@ -162,7 +162,7 @@ public final class RecordingModule: FooModule {
     private func start(_ command: RecordStartCommand) async throws -> RecordingResult {
         var options = options()
         options.target = command.target
-        options.output = command.output.map { URL(filePath: $0) }
+        options.output = try command.output.map { try URL(remotePath: $0) }
         // Scripts expect the recording to run when the command returns.
         options.countdown = 0
         if let value = command.framesPerSecond {
@@ -202,7 +202,7 @@ public final class RecordingModule: FooModule {
     }
 
     private func export(_ command: ExportCommand) async throws -> ExportCommand.Response {
-        let input = URL(filePath: command.input), output = URL(filePath: command.output)
+        let input = try URL(remotePath: command.input), output = try URL(remotePath: command.output)
         guard input.standardizedFileURL != output.standardizedFileURL else {
             throw FooError.invalid(tr("The input and output must be different files."))
         }

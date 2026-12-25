@@ -27,7 +27,7 @@ private struct AuditView: View {
         log.entries.reversed().filter { entry in
             if showsOnlyDenied, entry.error != .notAllowed { return false }
             guard !search.isEmpty else { return true }
-            return [entry.command, entry.detail, entry.caller?.name, entry.caller?.executable]
+            return [entry.command, entry.detail, entry.plugin, entry.caller?.name, entry.caller?.executable]
                 .contains { $0?.localizedCaseInsensitiveContains(search) == true }
         }
     }
@@ -45,7 +45,8 @@ private struct AuditView: View {
             }
             .width(min: 110, ideal: 130, max: 180)
             TableColumn(tr("Program")) { entry in
-                Text(verbatim: entry.caller?.name ?? "–").help(entry.caller?.executable ?? "")
+                Text(verbatim: entry.plugin ?? entry.caller?.name ?? "–")
+                    .help(entry.plugin == nil ? entry.caller?.executable ?? "" : tr("Plugin"))
             }
             .width(min: 80, ideal: 120)
             TableColumn(tr("Command")) { Text(verbatim: $0.command).monospaced() }

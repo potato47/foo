@@ -87,7 +87,7 @@ public final class PluginsModule: FooModule {
             return store.installed.map(status)
         }
         router.handle(PluginInstallCommand.self) { [unowned self] command in
-            try status(store.install(URL(filePath: command.path)))
+            try status(store.install(URL(remotePath: command.path)))
         }
         router.handle(PluginRestartCommand.self) { [unowned self] in try await restart($0.plugin) }
         router.handle(PluginLogCommand.self) { [unowned self] command in

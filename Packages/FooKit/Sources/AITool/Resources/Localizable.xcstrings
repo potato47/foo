@@ -430,6 +430,17 @@
         }
       }
     },
+    "The model did not send an answer." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "模型没有返回回答。"
+          }
+        }
+      }
+    },
     "The models can read images" : {
       "extractionState" : "manual",
       "localizations" : {

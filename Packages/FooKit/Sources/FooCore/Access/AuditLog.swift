@@ -10,7 +10,10 @@ public nonisolated struct AuditEntry: Codable, Identifiable, Equatable, Sendable
     public let date: Date
     public let command: String
     public let detail: String?
+    /// The program that has run the command line tool.
     public let caller: CallerInfo?
+    /// The name of a plugin that has used the API.
+    public let plugin: String?
     /// Nil after a success.
     public let error: RemoteError.Code?
     /// In seconds.

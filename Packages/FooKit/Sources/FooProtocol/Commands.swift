@@ -1068,6 +1068,28 @@ public struct AIStreamCommand: StreamingCommand {
     }
 }
 
+/// The same, but waits for the end of the answer.
+public struct AICompleteCommand: RemoteCommand {
+    /// The message of the model, in the format of pi-ai.
+    public typealias Response = JSONValue
+    public static let module = APIModule.ai
+    public static let action = "complete"
+
+    public let request: AIRequest
+
+    public init(json: Data) throws {
+        request = try AIRequest(json: json)
+    }
+
+    public func json() -> Data {
+        request.json
+    }
+
+    public var auditDetail: String? {
+        request.auditDetail
+    }
+}
+
 /// JSON with `model`, `context`, `options` and `timeout`.
 ///
 /// It stays as it is, because the order of the members of a tool means something

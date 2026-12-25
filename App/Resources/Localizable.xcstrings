@@ -961,6 +961,17 @@
         }
       }
     },
+    "Plugin" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "插件"
+          }
+        }
+      }
+    },
     "Plugins" : {
       "extractionState" : "manual",
       "localizations" : {

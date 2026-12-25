@@ -211,8 +211,13 @@ struct AIServiceTests {
         try await send()
         await #expect { try await send(timeout: 0.2, "hang") } throws: { ($0 as? RemoteError)?.code == .failed }
 
+        // Everything at once, for those who do not want to read events.
+        let request = Data(#"{"model":"a/b"}"#.utf8)
+        await #expect { try await router.send(AICompleteCommand(json: request)) }
+            throws: { ($0 as? RemoteError)?.code == .failed }
+
         audit.load()
-        #expect(audit.entries.count == 4 && audit.entries[2].detail == "a/b")
+        #expect(audit.entries.count == 5 && audit.entries[2].detail == "a/b")
         #expect(try !String(decoding: WireFormat.encoder().encode(audit.entries), as: UTF8.self).contains("secret"))
         // `foo config` must not be able to turn it on.
         #expect(settings.registeredNames == ["ai.model"])

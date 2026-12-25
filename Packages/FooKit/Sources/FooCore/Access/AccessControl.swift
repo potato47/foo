@@ -7,6 +7,8 @@ import OSLog
 public nonisolated enum RemoteCaller: Equatable, Sendable {
     /// Any program that the user runs. What it says about itself is only a hint.
     case commandLine(CallerInfo?)
+    /// The program of a plugin, with what the user has agreed to.
+    case plugin(PluginCaller)
 }
 
 /// Decides what callers may use.
@@ -14,6 +16,8 @@ public nonisolated enum RemoteCaller: Equatable, Sendable {
 /// For the command line there is one switch for each module. All programs are
 /// treated the same, because those that can run `foo` could also read each
 /// other's secrets.
+///
+/// Plugins have rights of their own. Their switches do not depend on this one.
 ///
 /// Only the settings window changes it. A command for this would let every
 /// caller give itself more rights.
@@ -53,6 +57,7 @@ public final class AccessControl {
     public func modules(for caller: RemoteCaller) -> Set<APIModule> {
         switch caller {
         case .commandLine: problem == nil ? policy.modules : []
+        case let .plugin(plugin): plugin.modules
         }
     }
 
@@ -69,6 +74,12 @@ public final class AccessControl {
             guard policy.modules.contains(module) else {
                 throw FooError.notAllowed(tr(
                     "“\(module.commandLine)” is not open to the command line. Only the user can turn it on, in Foo › Settings › Command Line.",
+                ))
+            }
+        case let .plugin(plugin):
+            guard plugin.modules.contains(module) else {
+                throw FooError.notAllowed(tr(
+                    "The plugin “\(plugin.name)” does not name “\(module.rawValue)” in “permissions” of its plugin.json.",
                 ))
             }
         }

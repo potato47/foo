@@ -23,6 +23,28 @@
         }
       }
     },
+    "Every address needs POST." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "所有地址都需要使用 POST。"
+          }
+        }
+      }
+    },
+    "Foo cannot open a port for plugins." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Foo 无法为插件打开端口。"
+          }
+        }
+      }
+    },
     "Foo cannot read who may use the command line. See Foo › Settings › Command Line." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -122,6 +144,17 @@
         }
       }
     },
+    "The plugin “%@” does not name “%@” in “permissions” of its plugin.json." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "插件“%@”没有在 plugin.json 的“permissions”中声明“%@”。"
+          }
+        }
+      }
+    },
     "The request could not be read." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -144,6 +177,39 @@
         }
       }
     },
+    "The request is too large." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请求过大。"
+          }
+        }
+      }
+    },
+    "The request needs “Content-Length”." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请求需要“Content-Length”。"
+          }
+        }
+      }
+    },
+    "There is no such address. See “foo plugin guide”." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有这个地址，见“foo plugin guide”。"
+          }
+        }
+      }
+    },
     "This version of Foo does not support “%@”." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -151,6 +217,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "当前版本的 Foo 不支持“%@”。"
+          }
+        }
+      }
+    },
+    "Websites cannot call Foo. Call it from the program of the plugin." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "网页不能调用 Foo，请从插件的程序中调用。"
           }
         }
       }
@@ -188,6 +265,17 @@
         }
       }
     },
+    "“%@” is not an absolute path." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@”不是绝对路径。"
+          }
+        }
+      }
+    },
     "“%@” is not open to the command line. Only the user can turn it on, in Foo › Settings › Command Line." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -195,6 +283,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "“%@”未对命令行开放。只能由用户在 Foo ›“设置”›“命令行”中打开。"
+          }
+        }
+      }
+    },
+    "“Authorization” must be “Bearer” and the token in FOO_TOKEN." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“Authorization”必须是“Bearer”加上 FOO_TOKEN 中的 token。"
           }
         }
       }

@@ -72,6 +72,10 @@ public final class RemoteRouter {
         }
     }
 
+    func handles(_ name: String) -> Bool {
+        handlers[name] != nil
+    }
+
     // MARK: Requests
 
     /// The command is JSON. Returns the only message that is not an event.
@@ -98,11 +102,12 @@ public final class RemoteRouter {
         }
         // Sent for every page of help, and it changes nothing.
         if name != StatusCommand.name || failure != nil {
-            let info: CallerInfo? = switch caller {
-            case let .commandLine(info): info
+            let (info, plugin): (CallerInfo?, String?) = switch caller {
+            case let .commandLine(info): (info, nil)
+            case let .plugin(plugin): (nil, plugin.name)
             }
             audit.record(AuditEntry(
-                id: UUID(), date: date, command: name, detail: detail, caller: info,
+                id: UUID(), date: date, command: name, detail: detail, caller: info, plugin: plugin,
                 error: failure?.code, duration: start.duration(to: .now) / .seconds(1),
             ))
         }

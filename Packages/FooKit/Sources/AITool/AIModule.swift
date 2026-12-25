@@ -90,16 +90,27 @@ public final class AIModule: FooModule {
             return try await .init(models: service.models(), defaultModel: defaultModel)
         }
         router.handle(AIStreamCommand.self) { [unowned self] command, emit in
-            try checkIsOn()
-            try await withTimeLimit(command.request.timeout) { [self] in
-                try await service.stream(
-                    String(decoding: command.request.json, as: UTF8.self),
-                    defaultModel: defaultModel,
-                ) { event in
-                    try await emit(Data(event.utf8))
-                }
-            }
+            try await stream(command.request) { try await emit(Data($0.utf8)) }
             return Acknowledgement()
+        }
+        router.handle(AICompleteCommand.self) { [unowned self] command in
+            var last = ""
+            try await stream(command.request) { last = $0 }
+            struct Done: Decodable { let message: JSONValue }
+            // Anything else would have been an error.
+            guard let done = try? JSONDecoder().decode(Done.self, from: Data(last.utf8)) else {
+                throw FooError.failed(tr("The model did not send an answer."))
+            }
+            return done.message
+        }
+    }
+
+    private func stream(_ request: AIRequest, onEvent: @escaping (String) async throws -> Void) async throws {
+        try checkIsOn()
+        try await withTimeLimit(request.timeout) { [self] in
+            try await service.stream(
+                String(decoding: request.json, as: UTF8.self), defaultModel: defaultModel, onEvent: onEvent,
+            )
         }
     }
 
