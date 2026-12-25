@@ -30,27 +30,31 @@ make format   # SwiftFormat
 - Swift 以外的代码优先使用 TypeScript 和 Bun，例如辅助程序和插件示例，由 `make test` 检查类型。
 - 界面文字写成 `tr("English")`，并补上简体中文翻译；`foo` 命令的文字用 `text("English", "中文")`。
 
-## 命令行
+## 命令行与 HTTP 接口
 
-- 供其他程序调用的界面都放在 `foo ui <种类>` 下，由 `RemoteUI` 模块实现，不另开顶层命令。
-- 每个请求用 `scope` 声明所需的权限。是否允许只由 `RemoteRouter` 判断，`foo -h` 隐藏命令只是为了简洁。
-- 授权和 token 只能在设置窗口中修改。不要为此增加命令或 `foo config` 设置，否则调用方可以给自己提权。
-- `auditDetail` 会写入调用记录，不要包含用户的内容，例如提问、回答、搜索词、识别出的文字、设置的值、与 AI 模型的对话，以及插件的参数和结果。
+- 命令、接口地址和权限是同一棵树：`tool.screenshot.capture` 属于 `tool.screenshot`，即 `foo tool screenshot` 和 `POST /v1/tool/screenshot/capture`。每个请求用 `module` 和 `action` 声明，只属于一个模块。
+- 内置工具放在 `foo tool <工具>` 下，供其他程序调用的界面放在 `foo ui <种类>` 下（由 `RemoteUI` 实现），不另开顶层命令。
+- 命令行只按模块开关，对所有程序一视同仁，不区分调用方。插件只能使用 `permissions` 中的模块，与命令行的开关无关。是否允许只由 `RemoteRouter` 判断，`foo -h` 隐藏命令只是为了简洁。
+- 命令行的总开关和模块开关只能在设置窗口中修改。不要为此增加命令、接口或 `foo app config` 设置，否则调用方可以给自己提权。能看到屏幕、录音或产生费用的新模块默认关闭。
+- 请求的 JSON 是公开的格式。省略的字段取默认值，取值由应用检查，不要只在命令行中检查，因为插件不经过命令行。增加或修改接口时，同时更新 `foo plugin guide` 中的 TypeScript 类型。
+- HTTP 接口只监听 `127.0.0.1`，只在需要它的插件运行时打开；先检查 token 再读取正文，拒绝带 `Origin` 的请求。不要增加 CORS 头，否则网页可以调用。
+- `auditDetail` 会写入调用记录，不要包含用户的内容，例如提问、回答、识别出的文字、设置的值、与 AI 模型的对话，以及插件的参数和结果。
 
 ## AI 模型
 
-- 启用 AI、账户和服务器地址只能在设置窗口中修改。不要为此增加命令或 `foo config` 设置：能改地址的调用方可以拿到用户的 API key。
-- `foo ai stream` 只接受白名单中的选项（[request.ts](sidecar/src/request.ts)）。不要加入 `headers`、`env`、`apiKey` 等能改变请求去向或身份的选项，也不要接受模型对象，原因同上。
-- 辅助程序只通过标准输入和输出与 Foo 通信，不监听端口。凭据保存在钥匙串中，辅助程序需要时才向 Foo 索取，不要写入文件、环境变量或日志。
+- 启用 AI、账户和服务器地址只能在设置窗口中修改。不要为此增加命令、接口或 `foo app config` 设置：能改地址的调用方可以拿到用户的 API key。
+- `foo ai stream` 和 `/v1/ai/*` 只接受白名单中的选项（[request.ts](sidecar/src/request.ts)）。不要加入 `headers`、`env`、`apiKey` 等能改变请求去向或身份的选项，也不要接受模型对象，原因同上。
+- 辅助程序只通过标准输入和输出与 Foo 通信，自己不监听端口。凭据保存在钥匙串中，辅助程序需要时才向 Foo 索取，不要写入文件、环境变量或日志。
 - 辅助程序返回的错误信息用 `text("English", "中文")` 书写。
 
 ## 插件
 
 - 插件的程序、用户的 shell 和 AI 辅助程序都通过 `SidecarProcess` 启动，不要改用 `Process`：普通子进程会获得 Foo 的录屏、麦克风等系统权限。
-- 启用插件只能在设置窗口中操作。不要为此增加命令或 `foo config` 设置，否则调用方可以让 Foo 运行任意程序。`foo plugin install` 只添加，不启用；用户同意的是特定的 `command`、`permissions` 和文件夹，其中之一改变后要重新询问。
+- 启用插件只能在设置窗口中操作。不要为此增加命令、接口或 `foo app config` 设置，否则调用方可以让 Foo 运行任意程序。`foo plugin install` 只添加，不启用；用户同意的是特定的 `command`、`permissions` 和文件夹，其中之一改变后要重新询问。
 - 插件的约定（`plugin.json`、环境变量、接口、页面）改变时，同时更新 `foo plugin guide`（[PluginGuide.swift](Packages/FooKit/Sources/FooCLIKit/PluginGuide.swift)，中英文两份）、README 和示例。
-- 每个插件有自己的权限 `plugin:<id>`，不要合并成一个，否则新插件会自动授予已有的 token。
-- `permissions` 中的权限由 Foo 在每次启动插件时以临时 token 授予，只存在内存中。增加可用的权限时，要在启用时的确认框中说明它的影响。
+- 用户的同意保存在钥匙串中，不要移到文件或 `UserDefaults`：其他程序可以改写它们，悄悄启用有截图权限的插件。
+- `permissions` 可以包含所有模块。增加模块时，在 [PluginPermission.swift](Packages/FooKit/Sources/Plugins/PluginPermission.swift) 中说明它允许插件做什么，这段文字会显示在启用时的确认框中。
+- 插件的 token 由 `PluginAPI` 在每次启动时生成，只存在内存中，不要写入文件或日志。插件提问时，面板上显示插件自己的名称，不接受它填写的来源。
 
 ## 提交日志
 
@@ -59,7 +63,7 @@ make format   # SwiftFormat
 破坏性变更在冒号前加 `!`，并在末尾用 `BREAKING CHANGE: …` 说明影响：
 
 ```
-feat(cli)!: limit commands by caller
+feat(launcher)!: remove `foo search`
 
-BREAKING CHANGE: without a token, only `foo ui` and `foo status` are allowed.
+BREAKING CHANGE: `foo search` is gone. Use `open -a` to start an app.
 ```
