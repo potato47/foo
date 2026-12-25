@@ -180,7 +180,9 @@ test("passes tool calls on and reports errors", async () => {
     fauxAssistantMessage([fauxText("Let me see"), fauxToolCall("weather", { city: "北京" }, { id: "t1" })], {
       stopReason: "toolUse",
     }),
-    fauxAssistantMessage("", { stopReason: "error", errorMessage: "Overloaded" }),
+    ...["Overloaded", "prompt is too long: 9 tokens > 8 maximum", "Your credit balance is too low"].map((errorMessage) =>
+      fauxAssistantMessage("", { stopReason: "error", errorMessage }),
+    ),
   ]);
   const model = `faux/${faux.getModel().id}`;
   await foo.request("stream", { request: ask("Weather?", { model }) });
@@ -189,7 +191,10 @@ test("passes tool calls on and reports errors", async () => {
   await expect(foo.request("stream", { request: ask("Again", { model }) })).rejects.toMatchObject({
     code: "failed",
     message: "Overloaded",
+    reason: "temporary",
   });
+  await expect(foo.request("stream", { request: ask("Long", { model }) })).rejects.toMatchObject({ reason: "contextOverflow" });
+  await expect(foo.request("stream", { request: ask("Poor", { model }) })).rejects.toMatchObject({ reason: undefined });
 });
 
 test("explains what is missing", async () => {

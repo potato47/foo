@@ -68,6 +68,8 @@ enum PluginGuide {
     static let api = #"""
     const { FOO_URL, FOO_TOKEN } = process.env;
 
+    const problem = ({ message, ...rest }: Failure["error"]) => Object.assign(new Error(message), rest);
+
     async function request(path: string, body: unknown, signal?: AbortSignal) {
       const response = await fetch(FOO_URL + path, {
         method: "POST",
@@ -77,7 +79,7 @@ enum PluginGuide {
       });
       if (response.ok) return response;
       const { error } = (await response.json()) as Failure;
-      throw Object.assign(new Error(error.message), { code: error.code });
+      throw problem(error);
     }
 
     /** For example: `const { text } = await foo("/ui/input", { message: "Name" });` */
@@ -94,7 +96,7 @@ enum PluginGuide {
         rest = lines.pop()!;
         for (const line of lines) {
           const event = JSON.parse(line) as AIEvent | Failure;
-          if ("error" in event && "code" in event.error) throw new Error(event.error.message);
+          if ("error" in event && "code" in event.error) throw problem(event.error);
           yield event as AIEvent;
         }
       }
@@ -105,6 +107,8 @@ enum PluginGuide {
         /** Status 400, 401 or 403, 403, 409, 500 and 503. */
         code: "invalidRequest" | "notAllowed" | "permissionDenied" | "cancelled" | "failed" | "unavailable";
         message: string;
+        /** Only for AI models. Without it, the same request would most likely fail again. */
+        reason?: "contextOverflow" | "temporary";
       };
     }
 
@@ -240,6 +244,8 @@ enum PluginGuide {
     type AIEvent =
       | { type: "text_delta" | "thinking_delta" | "toolcall_delta"; contentIndex: number; delta: string }
       | { type: "done"; reason: AIMessage["stopReason"]; message: AIMessage }
+      /** What there is of the answer. A Failure follows as the last line. */
+      | { type: "error"; reason: "error" | "aborted"; error: AIMessage }
       | { type: "start" | "text_start" | "text_end" | "thinking_start" | "thinking_end" | "toolcall_start" | "toolcall_end" };
     """#
 

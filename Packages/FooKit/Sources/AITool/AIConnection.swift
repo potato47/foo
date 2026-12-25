@@ -24,6 +24,7 @@ final class AIConnection {
         struct Failure: Decodable {
             let code: RemoteError.Code
             let message: String
+            let reason: RemoteError.Reason?
         }
 
         let id: Int
@@ -133,7 +134,7 @@ final class AIConnection {
             pending[header.id]?.yield(.event(event))
         } else if let continuation = pending.removeValue(forKey: header.id) {
             if let error = header.error {
-                continuation.finish(throwing: RemoteError(error.code, error.message))
+                continuation.finish(throwing: RemoteError(error.code, error.message, reason: error.reason))
             } else {
                 continuation.yield(.result(line))
                 continuation.finish()

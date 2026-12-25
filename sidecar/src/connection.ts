@@ -3,6 +3,8 @@ export class Failure extends Error {
   constructor(
     readonly code: "invalidRequest" | "failed" | "cancelled",
     message: string,
+    /** What the caller can do about it. */
+    readonly reason?: "contextOverflow" | "temporary",
   ) {
     super(message);
   }
@@ -76,7 +78,7 @@ export class Connection {
     } else if (message.event === undefined) {
       const pending = this.pending.get(message.id);
       this.pending.delete(message.id);
-      if (message.error) pending?.reject(new Failure(message.error.code, message.error.message));
+      if (message.error) pending?.reject(new Failure(message.error.code, message.error.message, message.error.reason));
       else pending?.resolve(message.result);
     }
   }
@@ -93,7 +95,8 @@ export class Connection {
     } catch (error) {
       const code = controller.signal.aborted ? "cancelled" : error instanceof Failure ? error.code : "failed";
       const message = error instanceof Error ? error.message : String(error);
-      await this.send({ id, error: { code, message } });
+      const reason = code === "failed" && error instanceof Failure ? error.reason : undefined;
+      await this.send({ id, error: { code, message, reason } });
     } finally {
       this.running.delete(id);
     }

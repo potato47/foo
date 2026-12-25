@@ -6,7 +6,9 @@ import {
   type Provider,
 } from "@earendil-works/pi-ai/models";
 import { builtinProviders } from "@earendil-works/pi-ai/providers/all";
-import type { Api, AssistantMessageEvent, Model } from "@earendil-works/pi-ai";
+import { isContextOverflow } from "@earendil-works/pi-ai/utils/overflow";
+import { isRetryableAssistantError } from "@earendil-works/pi-ai/utils/retry";
+import type { Api, AssistantMessage, AssistantMessageEvent, Model } from "@earendil-works/pi-ai";
 import { type Connection, Failure, type Methods } from "./connection";
 import { KeychainCredentials } from "./credentials";
 import { containsImage, parseRequest } from "./request";
@@ -92,7 +94,11 @@ export function createService(foo: Pick<Connection, "request">, builtin: Provide
       for await (const event of stream) {
         await emit(JSON.stringify(publicEvent(event)));
         if (event.type === "error") {
-          throw new Failure("failed", event.error.errorMessage || text("The provider reported an error.", "服务商报告了错误。"));
+          throw new Failure(
+            "failed",
+            event.error.errorMessage || text("The provider reported an error.", "服务商报告了错误。"),
+            reason(event.error),
+          );
         }
       }
     },
@@ -121,6 +127,13 @@ async function findModel(models: MutableModels, provider: string, id: string): P
     );
   }
   return model;
+}
+
+/** Providers only send a text, and the library knows what they write. */
+function reason(message: AssistantMessage): Failure["reason"] {
+  // Some of these look like a limit of requests as well, but the same request would fail again.
+  if (isContextOverflow(message)) return "contextOverflow";
+  return isRetryableAssistantError(message) ? "temporary" : undefined;
 }
 
 /**

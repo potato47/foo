@@ -3,7 +3,7 @@
  *
  *   bun sidecar/test/server.ts [port] [log]
  *
- * Writes "closed" to the log when a client leaves before the answer is complete.
+ * Fails when the message is "too long" or "overloaded". Writes "closed" to the log when a client leaves before the answer is complete.
  */
 import { appendFileSync } from "node:fs";
 
@@ -23,6 +23,10 @@ Bun.serve({
     const text = parts.flatMap((part) => (part.type === "text" ? [part.text] : [])).join("|");
     const images = parts.filter((part) => part.type === "image_url").length;
     request.signal.addEventListener("abort", () => log && appendFileSync(log, "closed\n"));
+
+    // What vLLM and OpenAI write.
+    const failure = { "too long": "This model's maximum context length is 8192 tokens.", overloaded: "The server is overloaded." }[text];
+    if (failure) return Response.json({ error: { message: failure } }, { status: 400 });
 
     async function* answer() {
       if (tools && role === "user") {

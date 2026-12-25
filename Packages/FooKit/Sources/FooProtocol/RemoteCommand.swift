@@ -133,7 +133,7 @@ public struct ErrorBody: Codable, Sendable {
     }
 
     public var data: Data {
-        // It contains only two texts, so encoding cannot fail.
+        // It contains only texts, so encoding cannot fail.
         try! WireFormat.encoder().encode(self)
     }
 }
@@ -150,12 +150,23 @@ public struct RemoteError: Error, Codable, Sendable, Equatable, LocalizedError {
         case notAllowed
     }
 
+    /// What a caller can do about a failure of an AI model. Without one, the same
+    /// request would most likely fail again.
+    public enum Reason: String, Codable, Sendable {
+        /// The conversation is too long for the model.
+        case contextOverflow
+        /// Too many requests, or a problem of the provider. It may work a little later.
+        case temporary
+    }
+
     public let code: Code
     public let message: String
+    public let reason: Reason?
 
-    public init(_ code: Code, _ message: String) {
+    public init(_ code: Code, _ message: String, reason: Reason? = nil) {
         self.code = code
         self.message = message
+        self.reason = reason
     }
 
     public var errorDescription: String? {

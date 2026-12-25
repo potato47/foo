@@ -83,7 +83,7 @@ struct AIServiceTests {
         } elsif ($line =~ /crash/) {
             exit 3;
         } elsif ($line =~ /wrong/) {
-            print qq({"id":$id,"error":{"code":"invalidRequest","message":"Wrong"}}\n);
+            print qq({"id":$id,"error":{"code":"invalidRequest","message":"Wrong","reason":"temporary"}}\n);
             next;
         } elsif ($line =~ /"method":"stream"/) {
             print qq({"id":$id,"event":"one"}\n);
@@ -147,7 +147,9 @@ struct AIServiceTests {
     }
 
     @Test func `passes errors on and starts again after A crash`() async throws {
-        await #expect { try await stream("wrong") } throws: { ($0 as? RemoteError)?.code == .invalidRequest }
+        await #expect { try await stream("wrong") } throws: {
+            $0 as? RemoteError == RemoteError(.invalidRequest, "Wrong", reason: .temporary)
+        }
         await #expect(throws: FooError.self) { try await stream("crash") }
         try await wait { !service.isRunning }
         #expect(try await stream("a").count == 2)
