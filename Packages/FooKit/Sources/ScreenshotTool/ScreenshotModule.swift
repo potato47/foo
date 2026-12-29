@@ -61,7 +61,7 @@ public final class ScreenshotModule: FooModule {
         case .copy:
             try await deliver(image, copies: true, saves: false, app: selection.window?.app)
         case .save:
-            try await deliver(image, copies: false, saves: true, app: selection.window?.app)
+            try await deliverToChosenLocation(image, app: selection.window?.app)
         case .pin:
             pin(image, over: selection.rect)
         case .recognizeText:
@@ -147,6 +147,18 @@ public final class ScreenshotModule: FooModule {
         }
     }
 
+    /// Asks where to save the image. If the user cancels, it stays in the history,
+    /// because its marks would be lost otherwise.
+    private func deliverToChosenLocation(_ image: CapturedImage, app: String?) async throws {
+        Self.playSound()
+        guard let url = await ImageOutput.chooseURL(app: app) else {
+            return try await showThumbnail(for: ImageOutput.keepTemporarily(image, app: app), image: image)
+        }
+        let item = try await ImageOutput.save(image, to: url)
+        await showThumbnail(for: item, image: image)
+        if !settings[.showsThumbnail] { showSaved(item) }
+    }
+
     private func showThumbnail(for item: CaptureItem, image: CapturedImage) async {
         var actions = [
             CaptureThumbnail.Action(tr("Copy"), symbol: "doc.on.doc") {
@@ -156,7 +168,9 @@ public final class ScreenshotModule: FooModule {
             CaptureThumbnail.Action(tr("Pin to Screen"), symbol: "pin") { [self] in pin(image) },
         ]
         if item.isTemporary {
-            actions.append(.init(tr("Save"), symbol: "square.and.arrow.down") { [self] in save(image) })
+            actions.append(.init(tr("Save…"), symbol: "square.and.arrow.down") { [self] in
+                Task { await save(image) }
+            })
         } else {
             actions.append(.init(tr("Show in Finder"), symbol: "folder") {
                 NSWorkspace.shared.activateFileViewerSelecting([item.url])
@@ -165,15 +179,21 @@ public final class ScreenshotModule: FooModule {
         await CaptureThumbnail.show(item, actions: actions) { [self] in edit(image, title: item.url.lastPathComponent) }
     }
 
-    private func save(_ image: CapturedImage) {
-        Task {
-            do {
-                let item = try await ImageOutput.save(image)
-                Toast.show(tr("Saved to “\(item.url.deletingLastPathComponent().lastPathComponent)”"))
-            } catch {
-                Toast.showError(error.localizedDescription)
-            }
+    /// Asks where to save the image. Returns whether it was saved.
+    @discardableResult
+    private func save(_ image: CapturedImage, over window: NSWindow? = nil) async -> Bool {
+        guard let url = await ImageOutput.chooseURL(over: window) else { return false }
+        do {
+            try await showSaved(ImageOutput.save(image, to: url))
+            return true
+        } catch {
+            Toast.showError(error.localizedDescription)
+            return false
         }
+    }
+
+    private func showSaved(_ item: CaptureItem) {
+        Toast.show(tr("Saved to “\(item.url.deletingLastPathComponent().lastPathComponent)”"))
     }
 
     private func edit(_ image: CapturedImage, title: String) {
@@ -182,7 +202,7 @@ public final class ScreenshotModule: FooModule {
                 ImageOutput.copy(image)
                 Toast.show(tr("Screenshot copied"))
             },
-            save: { [self] in save($0) },
+            save: { [self] in await save($0, over: $1) },
             pin: { [self] in pin($0) },
         ))
     }
@@ -404,7 +424,15 @@ public final class ScreenshotModule: FooModule {
             var result: CapturedImage?
             let finish = { (image: CapturedImage) in result = image }
             AnnotationEditor.open(
-                image, title: tr("Screenshot"), actions: .init(copy: finish, save: finish, pin: finish),
+                image, title: tr("Screenshot"), actions: .init(
+                    copy: finish,
+                    // The caller decides where the file goes.
+                    save: { image, _ in
+                        finish(image)
+                        return true
+                    },
+                    pin: finish,
+                ),
             ) {
                 if let result {
                     continuation.resume(returning: result)

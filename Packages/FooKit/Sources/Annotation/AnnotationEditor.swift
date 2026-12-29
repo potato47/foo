@@ -8,12 +8,14 @@ import SwiftUI
 public enum AnnotationEditor {
     public struct Actions {
         public var copy: (CapturedImage) -> Void
-        public var save: (CapturedImage) -> Void
+        /// May ask in a sheet on the window. The editor stays open if this
+        /// returns false, so that the marks are not lost.
+        public var save: (CapturedImage, NSWindow?) async -> Bool
         public var pin: (CapturedImage) -> Void
 
         public init(
             copy: @escaping (CapturedImage) -> Void,
-            save: @escaping (CapturedImage) -> Void,
+            save: @escaping (CapturedImage, NSWindow?) async -> Bool,
             pin: @escaping (CapturedImage) -> Void,
         ) {
             self.copy = copy
@@ -52,6 +54,7 @@ private struct AnnotationEditorView: View {
     let canvas: AnnotationCanvas
     let actions: AnnotationEditor.Actions
     let close: () -> Void
+    @State private var isSaving = false
 
     var body: some View {
         CanvasScrollView(canvas: canvas, contentSize: document.image.size)
@@ -86,9 +89,10 @@ private struct AnnotationEditorView: View {
                 ToolbarItemGroup(placement: .primaryAction) {
                     Button(tr("Pin"), systemImage: "pin") { finish(actions.pin) }
                         .help(tr("Pin to Screen"))
-                    Button(tr("Save"), systemImage: "square.and.arrow.down") { finish(actions.save) }
+                    Button(tr("Save…"), systemImage: "square.and.arrow.down", action: save)
                         .keyboardShortcut("s")
-                        .help(tr("Save"))
+                        .disabled(isSaving)
+                        .help(tr("Save…"))
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(tr("Copy"), systemImage: "doc.on.doc") { finish(actions.copy) }
@@ -102,6 +106,15 @@ private struct AnnotationEditorView: View {
         canvas.endTextEditing()
         action(document.render())
         close()
+    }
+
+    private func save() {
+        canvas.endTextEditing()
+        isSaving = true
+        Task {
+            if await actions.save(document.render(), canvas.window) { close() }
+            isSaving = false
+        }
     }
 }
 

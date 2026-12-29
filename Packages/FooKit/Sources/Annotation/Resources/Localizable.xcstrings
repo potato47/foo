@@ -265,13 +265,13 @@
         }
       }
     },
-    "Save" : {
+    "Save…" : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "保存"
+            "value" : "保存…"
           }
         }
       }

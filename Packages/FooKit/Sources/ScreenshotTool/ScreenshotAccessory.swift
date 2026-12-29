@@ -115,7 +115,7 @@ private struct ScreenshotToolbar: View {
                     .disabled(document.hasChanges)
                     separator
                     ToolbarIcon(tr("Cancel"), symbol: "xmark", action: cancel)
-                    ToolbarIcon("\(tr("Save"))  ⌘S", symbol: "square.and.arrow.down") { perform(.save) }
+                    ToolbarIcon("\(tr("Save…"))  ⌘S", symbol: "square.and.arrow.down") { perform(.save) }
                     ToolbarIcon("\(tr("Copy"))  ↩", symbol: "checkmark", isOn: true) { perform(.copy) }
                 }
                 .padding(6)

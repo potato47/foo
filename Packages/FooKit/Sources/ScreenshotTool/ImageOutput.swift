@@ -23,6 +23,39 @@ enum ImageOutput {
         NSPasteboard.general.setString(text, forType: .string)
     }
 
+    /// Asks where to save an image, starting with the folder, name and format
+    /// from the settings. Returns nil if the user cancels.
+    static func chooseURL(app: String? = nil, over window: NSWindow? = nil) async -> URL? {
+        let settings = SettingsStore.shared
+        let format = settings[.screenshotFormat]
+        let folder = settings.folder(.screenshotFolder)
+        // The panel opens somewhere else if the folder does not exist yet.
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = ImageFormat.allCases.map(\.contentType)
+        panel.showsContentTypes = true
+        panel.currentContentType = format.contentType
+        panel.canCreateDirectories = true
+        panel.isExtensionHidden = false
+        panel.directoryURL = folder
+        panel.nameFieldStringValue = FileNaming.availableURL(
+            in: folder, name: name(app: app), fileExtension: format.fileExtension,
+        ).lastPathComponent
+
+        let response: NSApplication.ModalResponse
+        if let window {
+            response = await panel.beginSheetModal(for: window)
+        } else {
+            // Foo is usually in the background here, and pins float above
+            // normal windows.
+            NSApp.activate()
+            panel.level = .modalPanel
+            response = await panel.begin()
+        }
+        return response == .OK ? panel.url : nil
+    }
+
     /// Writes to the folder from the settings, or to `url`, and adds the file
     /// to the history.
     @discardableResult
