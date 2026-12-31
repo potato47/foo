@@ -45,7 +45,7 @@ public final class CommandRegistry {
     }
 
     private func registerSettings() {
-        for command in commands where known.insert(command.id).inserted {
+        for command in commands where command.isLasting && known.insert(command.id).inserted {
             settings.register(command.hotKeySetting)
             settings.observe(command.hotKeySetting) { [unowned self] _ in updateHotKeys() }
         }
@@ -88,7 +88,7 @@ public final class CommandRegistry {
     }
 
     public func resetHotKeys() {
-        for command in commands {
+        for command in commands where command.isLasting {
             settings.set(nil, forName: command.hotKeySetting.name)
         }
     }
@@ -99,7 +99,7 @@ public final class CommandRegistry {
         suspendHotKeys()
         var owners: [HotKey: String] = [:]
         var problems: [String: HotKeyProblem] = [:]
-        for command in commands {
+        for command in commands where command.isLasting {
             guard let hotKey = hotKey(for: command) else { continue }
             if let owner = owners[hotKey] {
                 problems[command.id] = .usedByCommand(owner)

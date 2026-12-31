@@ -144,7 +144,11 @@ fi
 
 print "Plugins"
 example=$root/examples/plugins/counter
-has "guide" "$($foo plugin guide)" FOO_PLUGIN_SECRET
+has "guide" "$($foo plugin guide)" "foo.ready()"
+has "types" "$($foo plugin types)" "export interface Foo"
+has "lists what a plugin registers" "$($foo plugin try $example 2>/dev/null)" '"name":"by"'
+is "tries an interface" "$($foo plugin try $example '{"by": 3}' --call add 2>/dev/null | plutil -extract count raw -)" 3
+exits "tries an unknown command" 64 $foo plugin try $example --run nonsense
 exits "folder without a plugin" 64 $foo plugin install $dir
 exits "restart of an unknown plugin" 64 $foo plugin restart no.such.plugin
 # Only the user can turn it on.
@@ -158,31 +162,26 @@ if $foo plugin status | grep -q '^counter  *running' && $foo plugin list | grep 
         "$(print '{"by": -2}' | $foo plugin call counter add - | plutil -extract count raw -)" $count
     exits "arguments that the plugin refuses" 64 $foo plugin call counter add '{"by": "a"}'
     exits "unknown interface" 64 $foo plugin call counter nonsense
-    exits "window of an unknown plugin" 64 $foo plugin open no.such.plugin
-    exits "unknown view" 64 $foo plugin open counter nonsense
-    exits "view that has no icon" 64 $foo plugin menubar counter main --title 1
+    exits "arguments that the plugin does not know" 64 $foo plugin call counter add '{"to": 1}'
+    exits "command of an unknown plugin" 64 $foo plugin run no.such.plugin open
+    exits "unknown command of a plugin" 64 $foo plugin run counter nonsense
     exits "restart" 0 $foo plugin restart counter
     is "keeps its data" "$($foo plugin call counter get | plutil -extract count raw -)" $count
-    has "log" "$($foo plugin log counter --lines 1)" "Listening on"
+    has "log" "$($foo plugin log counter --lines 1)" "Counting from"
 else
     print "  skipped the example: install $example, and turn it on"
 fi
 
 timer=$root/examples/plugins/timer
-if $foo plugin status | grep -q '^timer  *on '; then
-    has "runs a command" "$($foo plugin run timer now)" "$(date +%Y-%m-%d)"
-    exits "unknown command of a plugin" 64 $foo plugin run timer nonsense
-    has "lists a view in the menu bar" "$($foo plugin list --json | tr -d ' \n')" '"menubar":"panel"'
-    exits "changes an icon" 0 $foo plugin menubar timer main --title e2e --symbol bell
-    exits "unknown symbol" 64 $foo plugin menubar timer main --symbol no.such.symbol
-    exits "title that is too long" 64 $foo plugin menubar timer main --title $(printf 'x%.0s' {1..41})
-    exits "restores the icon" 0 $foo plugin menubar timer main
-    exits "restart without a service" 0 $foo plugin restart timer
+if $foo plugin status | grep -q '^timer  *running'; then
+    # The user has the date in the clipboard only when they start it themselves.
+    is "command that copies" "$($foo plugin run timer now | cut -c1-10)" "$(date +%Y-%m-%d)"
+    exits "restart with an icon" 0 $foo plugin restart timer
 else
-    print "  skipped a plugin without a service: install $timer, and turn it on"
+    print "  skipped the menu bar: install $timer, and turn it on"
 fi
 
-# Through the API of Foo. Never with the default model of the user, which may cost money.
+# Never with the default model of the user, which may cost money.
 if $foo plugin status | grep -q '^ask  *running' && [[ -n ${ask:-} ]]; then
     is "plugin uses a model" \
         "$($foo plugin call ask ask '{"question": "你好", "model": "e2e/test"}' | plutil -extract answer raw -)" \
@@ -298,17 +297,17 @@ inspect $dir/clip.mp4
 near "trimmed duration" $seconds 1.5 0.15
 
 # Last, because the window stays open and would cover the others.
-if $foo plugin list | grep -q '^open  *counter  *main'; then
+if $foo plugin list | grep -q '^run  *counter  *open'; then
     print "Plugin window"
     # The test windows float, and may be at the same place.
     for pid in $windows; do kill $pid 2>/dev/null; done
     # macOS then brings the app before them to the front, which may take a moment.
     sleep 1
-    exits "opens" 0 $foo plugin open counter main
+    exits "opens" 0 $foo plugin run counter open
     sleep 1
     # Its page stops while the window is covered by another app.
     is "in front of other apps" "$($dir/front $app_pid)" $app_pid
-    exits "opens again" 0 $foo plugin open counter
+    exits "opens again" 0 $foo plugin run counter open
     # Foo leaves out its own windows, but not those of plugins.
     line=$($foo tool screenshot windows | grep -m1 计数器)
     frame=$(print -r -- $line | grep -oE -m1 -- '-?[0-9]+,-?[0-9]+,[0-9]+,[0-9]+')

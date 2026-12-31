@@ -44,24 +44,12 @@
         [...document.querySelectorAll("[id]")].map((element) => [element.id, element]),
       );
 
-      // Foo gives this only to the page itself.
-      async function foo(path, body) {
-        const response = await fetch(window.foo.url + path, {
-          method: "POST",
-          headers: { Authorization: `Bearer ${window.foo.token}` },
-          body: JSON.stringify(body),
-        });
-        const answer = await response.json();
-        if (!response.ok) throw new Error(answer.error.message);
-        return answer;
-      }
-
       minutes.value = localStorage.minutes ?? 25;
 
       // Either the time when it ends, or what is left while it does not run.
       // Survives a restart of Foo.
       let state = JSON.parse(localStorage.state ?? "null") ?? { left: minutes.value * 60_000 };
-      let shown;
+      let shown = null;
 
       function set(next) {
         state = next;
@@ -78,7 +66,7 @@
         const left = Math.max(0, state.end ? state.end - Date.now() : state.left);
         if (state.end && left === 0) {
           set({ left: minutes.value * 60_000 });
-          foo("/ui/confirm", { message: "时间到", canCancel: false }).catch(() => {});
+          foo.invoke("done").catch(() => {});
           return;
         }
         const seconds = Math.ceil(left / 1000);
@@ -90,7 +78,7 @@
         const title = state.end ? text : undefined;
         if (title === shown) return;
         shown = title;
-        foo("/plugin/menubar", { plugin: "timer", view: "main", title }).catch(console.error);
+        foo.invoke("title", { title }).catch(console.error);
       }
 
       toggle.onclick = () =>
@@ -101,7 +89,6 @@
         set({ left: minutes.value * 60_000 });
       };
 
-      foo("/plugin/menubar", { plugin: "timer", view: "main" }).catch(console.error);
       update();
       // More often than every second, because timers are not exact while the page is hidden.
       setInterval(update, 500);

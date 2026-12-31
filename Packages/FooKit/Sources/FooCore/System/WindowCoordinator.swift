@@ -43,12 +43,22 @@ public final class WindowCoordinator: NSObject, NSWindowDelegate {
         window.orderFrontRegardless()
     }
 
+    /// Takes a window from the screen that `track` may show again. Foo leaves the
+    /// Dock with the last one.
+    public func hide(_ window: NSWindow) {
+        window.orderOut(nil)
+        closeHandlers[ObjectIdentifier(window)] = nil
+        updateDock()
+    }
+
     public func windowWillClose(_ notification: Notification) {
         guard let window = notification.object as? NSWindow else { return }
         closeHandlers.removeValue(forKey: ObjectIdentifier(window))?()
-        if closeHandlers.isEmpty {
-            NSApp.setActivationPolicy(.accessory)
-        }
+        updateDock()
+    }
+
+    private func updateDock() {
+        if closeHandlers.isEmpty { NSApp.setActivationPolicy(.accessory) }
     }
 }
 

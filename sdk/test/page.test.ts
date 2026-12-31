@@ -7,7 +7,7 @@ const server = Bun.serve({
   port: 0,
   async fetch(request) {
     if (request.headers.get("authorization") !== "Bearer token") return new Response(null, { status: 401 });
-    const body = await request.json();
+    const body = (await request.json()) as any;
     const { pathname } = new URL(request.url);
     if (pathname === "/_foo/invoke") return Response.json({ invoked: body });
     if (pathname === "/_foo/v1/ui/input") return Response.json({ text: body.message });

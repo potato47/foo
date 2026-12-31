@@ -1,14 +1,13 @@
 import AppKit
 import FooCore
-import FooProtocol
 import FooUI
 
-/// What the user has chosen for one view. It is the same the next time the view
-/// opens.
+/// What the user has chosen for one window or icon. It is the same the next time
+/// it opens.
 final class PluginViewOptions {
     private let pinned: SettingKey<Bool>
     private let appearance: SettingKey<Appearance>
-    private let menubar: String
+    private let form: SettingKey<Form>
     private let settings: SettingsStore
 
     weak var window: NSWindow? {
@@ -18,17 +17,26 @@ final class PluginViewOptions {
     init(_ id: PluginViewID, settings: SettingsStore = .shared) {
         pinned = .init("\(id.name).pinned", default: false)
         appearance = .init("\(id.name).appearance", default: .system)
-        menubar = "\(id.name).menubar"
+        form = .init("\(id.name).form", default: .automatic)
         self.settings = settings
     }
 
-    /// What the icon shows. The plugin decides until the user has chosen.
-    func menubar(default form: PluginInfo.View.MenuBar) -> PluginInfo.View.MenuBar {
-        settings[SettingKey(menubar, default: form)]
+    private enum Form: String, SettingValue, CaseIterable {
+        case automatic, panel, window
     }
 
-    func setMenubar(_ form: PluginInfo.View.MenuBar, default standard: PluginInfo.View.MenuBar) {
-        settings[SettingKey(menubar, default: standard)] = form
+    /// Whether the view of an icon is in a window. The plugin decides until the
+    /// user has chosen.
+    func isDetached(default standard: Bool) -> Bool {
+        switch settings[form] {
+        case .automatic: standard
+        case .panel: false
+        case .window: true
+        }
+    }
+
+    func setDetached(_ isDetached: Bool) {
+        settings[form] = isDetached ? .window : .panel
     }
 
     /// Whether the window stays above those of other apps, or the panel stays open.
@@ -56,16 +64,15 @@ final class PluginViewOptions {
         window.appearance = settings[appearance].nsAppearance
         // The panel is always on top while it is open. Its owner asks for the choice.
         if window is FloatingPanel { return }
-        window.level = isPinned ? .floating : .normal
+        let floating = window as? PluginFloatingWindow
+        window.level = isPinned ? .floating : floating?.standardLevel ?? .normal
         // Mission Control and full screen leave out floating windows by default.
-        window.collectionBehavior = window is PluginIconWindow
-            // It comes to the user, who has clicked its icon.
+        window.collectionBehavior = floating != nil
+            // It comes to the user, who has just asked for it.
             ? [.managed, .participatesInCycle, .moveToActiveSpace, .fullScreenAuxiliary]
             : [.managed, .participatesInCycle, .fullScreenPrimary]
     }
 }
-
-extension PluginInfo.View.MenuBar: SettingValue {}
 
 extension NSAppearance {
     var isDark: Bool {

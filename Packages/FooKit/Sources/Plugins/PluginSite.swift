@@ -4,7 +4,7 @@ import Foundation
 import UniformTypeIdentifiers
 import WebKit
 
-/// The files of a plugin that Foo shows itself, without a service.
+/// The files of a plugin that Foo shows itself, without a server.
 struct PluginFiles: Equatable {
     /// Only what is inside of this folder can be loaded.
     let root: URL
@@ -24,10 +24,13 @@ struct PluginFiles: Equatable {
 /// Answers the requests of a page that comes from files.
 ///
 /// It has an address of its own, `foo-plugin://<plugin>/`, so nothing listens on
-/// a port. Below `/_foo/v1` are the addresses that a service finds at `FOO_URL`.
+/// a port. Below `/_foo` is what `sdk/src/page.ts` uses.
 final class PluginSite {
     nonisolated static let scheme = "foo-plugin"
+    /// The commands of Foo.
     nonisolated static let apiPath = "/_foo/v1"
+    /// Runs a function of the program.
+    nonisolated static let invokePath = "/_foo/invoke"
 
     struct Response: Equatable {
         let status: Int
@@ -35,29 +38,33 @@ final class PluginSite {
         let body: Data
     }
 
-    private let api: PluginAPI
+    private let store: PluginStore
     private var files: PluginFiles?
     private var access: PluginAPI.PageAccess?
 
-    init(api: PluginAPI) {
-        self.api = api
+    init(store: PluginStore) {
+        self.store = store
     }
 
     /// Nil when the plugin is turned off. Its page can then do nothing more.
     func show(_ files: PluginFiles?) {
         self.files = files
-        access = files.map { api.pageAccess(for: $0.permissions, ofPlugin: $0.plugin, name: $0.name) }
+        access = files.map { store.api.pageAccess(for: $0.permissions, ofPlugin: $0.plugin, name: $0.name) }
     }
 
-    /// Tells the page how to reach Foo. Only the page itself must see this, and
-    /// not the frames in it, which may belong to other websites.
+    /// Creates `window.foo`. Only the page itself must see the token, and not the
+    /// frames in it, which may belong to other websites.
     var script: WKUserScript? {
-        access.map { access in
-            WKUserScript(
-                source: "window.foo = Object.freeze({ url: '\(Self.apiPath)', token: '\(access.token)' });",
-                injectionTime: .atDocumentStart, forMainFrameOnly: true,
-            )
-        }
+        guard let files, let access, let sdk = PluginSDK.page(in: store.sdk) else { return nil }
+        return WKUserScript(
+            source: """
+            (() => {
+              const FOO_PAGE = { url: "\(Self.scheme)://\(files.plugin)", token: "\(access.token)" };
+              \(sdk)
+            })();
+            """,
+            injectionTime: .atDocumentStart, forMainFrameOnly: true,
+        )
     }
 
     // MARK: Requests
@@ -68,11 +75,23 @@ final class PluginSite {
         guard let files, let access, let url = request.url, url.host() == files.plugin else {
             return Self.problem(403, "Forbidden")
         }
-        let path = url.path(percentEncoded: false)
+        let path = url.path(percentEncoded: false), body = request.httpBody ?? Data()
+        let method = request.httpMethod ?? "GET", token = request.value(forHTTPHeaderField: "Authorization")
+        if path == Self.invokePath {
+            let answer = await store.api.respond(method: method, authorization: token, body, with: access) { [store] in
+                struct Call: Decodable {
+                    let name: String
+                    let arguments: JSONValue?
+                }
+                let call = try JSONDecoder().decode(Call.self, from: body)
+                guard let service = store.active[files.plugin]?.service else { throw CancellationError() }
+                return try await SidecarConnection.json(service.invoke(call.name, call.arguments ?? .object([:])))
+            }
+            return Response(status: answer.status, type: "application/json", body: answer.body)
+        }
         if path.hasPrefix(Self.apiPath) {
-            let answer = await api.respond(
-                to: String(path.dropFirst(Self.apiPath.count)), method: request.httpMethod ?? "GET",
-                authorization: request.value(forHTTPHeaderField: "Authorization"), request.httpBody ?? Data(),
+            let answer = await store.api.respond(
+                to: String(path.dropFirst(Self.apiPath.count)), method: method, authorization: token, body,
                 with: access, emit: emit,
             )
             return Response(status: answer.status, type: "application/json", body: answer.body)

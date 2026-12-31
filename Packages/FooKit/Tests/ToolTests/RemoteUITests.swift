@@ -303,7 +303,8 @@ struct PromptMouseTests {
         let panel = DragRecorder(question: Question("Click"), prompt: prompt)
         try panel.show(on: #require(NSScreen.main))
         defer { panel.orderOut(nil) }
-        try await Task.sleep(for: .milliseconds(200))
+        // Many windows of other tests may open at the same time.
+        try await Task.sleep(for: .milliseconds(700))
         try await body(panel)
     }
 

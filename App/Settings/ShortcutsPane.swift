@@ -9,8 +9,9 @@ struct ShortcutsPane: View {
         Form {
             ForEach(registry.modules.indices, id: \.self) { index in
                 let module = registry.modules[index]
-                if let pane = module.settingsPane, !module.commands.isEmpty {
-                    section(pane.title, module.commands)
+                let commands = module.commands.filter(\.isLasting)
+                if let pane = module.settingsPane, !commands.isEmpty {
+                    section(pane.title, commands)
                 }
             }
             section(tr("General"), registry.modules.filter { $0.settingsPane == nil }.flatMap(\.commands))

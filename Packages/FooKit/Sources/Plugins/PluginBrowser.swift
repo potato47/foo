@@ -5,7 +5,7 @@ import FooUI
 import Observation
 import WebKit
 
-/// The page of one view.
+/// The web page of a window or an icon.
 @Observable
 final class PluginBrowser {
     let page: WebPage
@@ -22,8 +22,8 @@ final class PluginBrowser {
     @ObservationIgnored private var watch: Task<Void, Never>?
     @ObservationIgnored private var lastCrash: ContinuousClock.Instant?
 
-    init(_ manifest: PluginManifest, api: PluginAPI) {
-        site = PluginSite(api: api)
+    init(_ manifest: PluginManifest, store: PluginStore) {
+        site = PluginSite(store: store)
         dialogs = Dialogs(title: manifest.name)
         var configuration = WebPage.Configuration()
         configuration.websiteDataStore = WKWebsiteDataStore(forIdentifier: Self.storeID(of: manifest.id))
@@ -91,7 +91,7 @@ final class PluginBrowser {
         problem = nil
         let address: URL?
         switch source {
-        case let .service(endpoint, path):
+        case let .server(endpoint, path):
             guard let cookie = Self.cookie(for: endpoint) else { return }
             await cookies.setCookie(cookie)
             address = endpoint.url(path)
@@ -118,9 +118,21 @@ final class PluginBrowser {
         if problem == nil { page.reload() } else { Task { await load() } }
     }
 
-    /// Only a page from files, because a service that starts again loads its page anyway.
+    /// Only a page from files, because a server that starts again loads its page anyway.
     func reloadFiles() {
         if case .files = source { reload() }
+    }
+
+    /// Hands something to the page. Its frames do not get it, because they may
+    /// belong to other websites. This also wakes a page that nobody sees.
+    func send(_ event: String, _ data: String) {
+        guard case .files = source else { return }
+        Task { [page] in
+            _ = try? await page.callJavaScript(
+                "dispatchEvent(new CustomEvent('foo:message', { detail: { name, data: JSON.parse(data) } }))",
+                arguments: ["name": event, "data": data],
+            )
+        }
     }
 
     /// Plugins do not see the data of each other. The identifier has to stay the

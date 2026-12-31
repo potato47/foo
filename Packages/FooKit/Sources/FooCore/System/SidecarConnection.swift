@@ -167,8 +167,13 @@ public final class SidecarConnection {
     }
 
     /// For handlers.
-    public nonisolated static func parameters<Value: Decodable>(_: Value.Type, in line: Data) throws -> Value {
-        try JSONDecoder().decode(Parameters<Value>.self, from: line).params
+    public static func parameters<Value: Decodable>(_: Value.Type, in line: Data) throws -> Value {
+        do {
+            return try JSONDecoder().decode(Parameters<Value>.self, from: line).params
+        } catch let error as DecodingError {
+            // The sidecar does not know that they are in “params”.
+            throw FooError.invalid(error.explanation(notJSON: tr("The request is not valid JSON."), skipping: 1))
+        }
     }
 
     /// For handlers.

@@ -70,7 +70,7 @@ struct CommandLineTests {
     @Test func `lists the arguments of plugins`() {
         let plugins = [
             PluginInfo(id: "game", name: "Game", version: nil, interfaces: [
-                .init(name: "status", description: "Status", arguments: nil),
+                .init(name: "status", description: "Status"),
                 .init(name: "set", description: "Changes it", arguments: [
                     .init(name: "path", type: .string, required: true, description: "Folder"),
                     .init(name: "side", type: .string, values: [.string("a"), .string("b")], default: .string("a")),
@@ -79,8 +79,6 @@ struct CommandLineTests {
             ]),
             PluginInfo(id: "x", name: "X", version: nil, interfaces: [
                 .init(name: "get", description: "Reads it", arguments: []),
-            ], views: [
-                .init(id: "main", title: "X"), .init(id: "mini", title: "Y", menubar: .panel),
             ], commands: [.init(id: "go", title: "Go")]),
         ]
         #expect(Plugin.List.describe(plugins) == """
@@ -91,8 +89,6 @@ struct CommandLineTests {
                       on    boolean
         call  x     get     Reads it
         run   x     go      Go
-        open  x     main    X
-        open  x     mini    \(text("Y (menu bar)", "Y（状态栏）"))
         """)
     }
 

@@ -21,7 +21,7 @@ build: gen ## Build the app (CONFIG=Debug|Release)
 test: ## Check the translations and run the unit tests
 	@python3 scripts/strings.py
 	@cd sidecar && bun install --frozen-lockfile --ignore-scripts --silent && bun run --silent check && bun test
-	@cd sdk && bun run --silent check && bun test
+	@cd sdk && bun run --silent check && bun test && bun run --silent build --outdir ../$(DERIVED)/sdk
 	@cd Packages/FooKit && xcodebuild test -scheme FooKit-Package -destination 'platform=macOS,arch=arm64' -derivedDataPath ../../$(DERIVED)/tests -quiet
 
 run: build stop ## Build and launch the app

@@ -25,13 +25,17 @@ const stops: (() => unknown)[] = [];
 // MARK: Requests to Foo
 
 let isReady = false;
+let isStopping = false;
 const waiting = new Set<Promise<unknown>>();
 let problem: unknown;
 
 /** Nobody waits for the answer, but `ready` fails when Foo has refused something. */
-function tell(method: string, params: object) {
+function tell(method: string, params: Record<string, unknown>) {
   const answer = connection.request(method, params).catch((error: Error) => {
-    if (isReady) console.error(`${method}: ${error.message}`);
+    // Nobody can show anything after the end.
+    if (isStopping) return;
+    error.message = `${method} “${params.id ?? params.name ?? params.event}”: ${error.message}`;
+    if (isReady) console.error(error.message);
     else problem ??= error;
   });
   waiting.add(answer);
@@ -39,7 +43,7 @@ function tell(method: string, params: object) {
 }
 
 /** The functions stay here. */
-const data = (options: object) =>
+const data = (options: object): Record<string, unknown> =>
   Object.fromEntries(Object.entries(options).filter(([, value]) => typeof value !== "function"));
 
 // MARK: Trays
@@ -137,7 +141,6 @@ connection.handle({
 
 // MARK: The end
 
-let isStopping = false;
 async function stop() {
   if (isStopping) return;
   isStopping = true;
@@ -170,13 +173,17 @@ export const foo = {
     };
   },
   interface(item: Interface<any>) {
+    if (handlers.has(item.name)) throw new Error(`foo.handle already has “${item.name}”.`);
     interfaces.set(item.name, item);
-    tell("interface.add", data(item));
+    // A list, because the order of members is lost on the way.
+    const args = Object.entries(item.arguments ?? {}).map(([name, argument]) => ({ name, ...(argument as object) }));
+    tell("interface.add", { ...data(item), arguments: args });
     return {
       remove: () => void (interfaces.delete(item.name) && tell("interface.remove", { id: item.name })),
     };
   },
   handle(name: string, run: (args: any, call: Call) => unknown) {
+    if (interfaces.has(name)) throw new Error(`There is already an interface “${name}”, and pages can invoke it.`);
     handlers.set(name, run);
     return { remove: () => void handlers.delete(name) };
   },
@@ -234,8 +241,6 @@ export const foo = {
         return options.fetch(request, server) as Response;
       },
     } as Bun.Serve.Options<any>);
-    // Views with `path` load as soon as somebody listens.
-    await connection.request("serving");
     return { url: `http://localhost:${port}`, stop: () => server.stop(true) };
   },
 

@@ -5,9 +5,10 @@ import FooCore
 public final class StatusItemPanel: NSObject {
     /// What the owner decides.
     public struct Content {
-        /// Runs each time the panel opens. The same panel may come back.
-        let panel: () -> FloatingPanel
-        let menu: () -> NSMenu
+        /// Runs each time the panel opens. The same panel may come back. Without
+        /// one, every click shows the menu.
+        let panel: (() -> FloatingPanel)?
+        public let menu: () -> NSMenu
         /// Space around the content for its shadow.
         let margin: CGFloat
         /// The panel is used again with what is in it, so it does not fade out. It
@@ -18,7 +19,7 @@ public final class StatusItemPanel: NSObject {
 
         public init(
             margin: CGFloat = 0, isPersistent: Bool = false, staysOpen: @escaping () -> Bool = { false },
-            menu: @escaping () -> NSMenu, panel: @escaping () -> FloatingPanel,
+            menu: @escaping () -> NSMenu, panel: (() -> FloatingPanel)? = nil,
         ) {
             self.margin = margin
             self.isPersistent = isPersistent
@@ -36,7 +37,7 @@ public final class StatusItemPanel: NSObject {
     private var panel: FloatingPanel?
     private var anchor: (frame: CGRect, screen: NSScreen)?
     private var clicks: Any?
-    private var monitors: [Any] = []
+    private var monitor: DismissalMonitor?
     private var isShowingMenu = false
 
     /// macOS remembers the place of the icon by its name.
@@ -99,9 +100,9 @@ public final class StatusItemPanel: NSObject {
 
     /// Also works without a click on the icon.
     public func show() {
-        guard panel == nil, let content, let anchor = findAnchor() else { return }
+        guard panel == nil, let makePanel = content?.panel, let anchor = findAnchor() else { return }
         self.anchor = anchor
-        let panel = content.panel()
+        let panel = makePanel()
         self.panel = panel
         place(panel.frame.size)
         panel.fadeIn(duration: 0.12)
@@ -152,8 +153,8 @@ public final class StatusItemPanel: NSObject {
     }
 
     private func dismiss(animated: Bool) {
-        monitors.forEach(NSEvent.removeMonitor)
-        monitors = []
+        monitor?.stop()
+        monitor = nil
         guard let panel else { return }
         self.panel = nil
         if animated, content?.isPersistent != true { panel.fadeOut() } else { panel.orderOut(nil) }
@@ -161,52 +162,13 @@ public final class StatusItemPanel: NSObject {
 
     /// Escape and clicks anywhere else close the panel, like a menu.
     private func watchForDismissal(of panel: FloatingPanel) {
-        let clicks: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown, .otherMouseDown]
-        let outside = NSEvent.addGlobalMonitorForEvents(matching: clicks) { [weak self] _ in
-            guard let self, !staysOpen, !Self.isAbove(panel, NSEvent.mouseLocation) else { return }
-            close()
-        }
-        let inside = NSEvent.addLocalMonitorForEvents(matching: clicks.union(.keyDown)) { [weak self] event in
-            guard let self else { return event }
-            if event.type == .keyDown {
-                guard event.keyCode == 53, event.window === panel, content?.isPersistent != true else { return event }
-                close()
-                return nil
-            }
+        monitor = DismissalMonitor(
+            of: panel, staysOpen: { [weak self] in self?.content?.staysOpen() == true },
             // The system handles a click on the icon itself.
-            guard !staysOpen, event.window !== item.button?.window, !Self.belongs(event.window, to: panel),
-                  // A question of Foo. The content may have asked it, and waits for the answer.
-                  event.window?.level != .modalPanel
-            else { return event }
-            close()
-            return event
-        }
-        monitors = [outside, inside].compactMap(\.self)
-    }
-
-    private var staysOpen: Bool {
-        // A question of the content would disappear together with the panel.
-        content?.staysOpen() == true || panel?.attachedSheet != nil
-    }
-
-    private static func belongs(_ window: NSWindow?, to panel: NSWindow) -> Bool {
-        var next = window
-        while let window = next {
-            if window === panel { return true }
-            next = window.sheetParent ?? window.parent
-        }
-        return false
-    }
-
-    /// Whether the window of another program at this point covers the panel, such
-    /// as the candidates of an input method. A click there is part of typing.
-    private static func isAbove(_ panel: NSWindow, _ point: CGPoint) -> Bool {
-        let number = NSWindow.windowNumber(at: point, belowWindowWithWindowNumber: 0)
-        guard number > 0, let id = CGWindowID(exactly: number),
-              let info = CGWindowListCopyWindowInfo(.optionIncludingWindow, id) as? [[CFString: Any]],
-              let layer = info.first?[kCGWindowLayer] as? Int else { return false }
-        // The menu bar and the Dock are no part of it, even if the panel is below them.
-        return layer > max(panel.level.rawValue, NSWindow.Level.statusBar.rawValue)
+            isExcluded: { [weak self] window in window != nil && window === self?.item.button?.window },
+            escape: content?.isPersistent == true ? nil : { [weak self] in self?.close() },
+            dismiss: { [weak self] in self?.close() },
+        )
     }
 }
 
@@ -219,6 +181,7 @@ extension StatusItemPanel: @MainActor NSStatusItemExpandedInterfaceDelegate {
             session.cancel()
             return action()
         }
+        guard content?.panel != nil else { return showMenu() }
         show()
     }
 

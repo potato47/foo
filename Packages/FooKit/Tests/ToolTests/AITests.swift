@@ -4,19 +4,6 @@ import FooProtocol
 import Foundation
 import Testing
 
-/// A folder that is deleted at the end of a test.
-private final class TemporaryFolder {
-    let url = FileManager.default.temporaryDirectory.appending(path: "foo-ai-\(UUID().uuidString)")
-
-    init() throws {
-        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
-    }
-
-    deinit {
-        try? FileManager.default.removeItem(at: url)
-    }
-}
-
 private let server = AIEndpoint(
     id: "local", name: "Local", baseURL: "http://localhost:1/v1", key: "server key",
     models: [.init(id: "m", readsImages: false)],

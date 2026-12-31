@@ -11,33 +11,34 @@ import ScreenshotTool
 import Testing
 
 struct PluginGuideTests {
-    /// People and agents copy it.
+    /// People and agents copy it. `sdk/test/guide.test.ts` runs its program.
     @Test func `the example is valid`() throws {
         let manifest = try PluginManifest(data: Data(PluginGuide.manifest.utf8))
-        #expect(manifest.symbol == "hand.wave")
-        #expect(manifest.views.map(\.content) == [.path("/")])
-        let service = try #require(manifest.service)
-        #expect(service.interfaces.map(\.path).allSatisfy(PluginGuide.server.contains))
-        #expect(service.interfaces.first?.arguments == [
-            .init(name: "name", type: .string, required: true, description: "Who to greet"),
-        ])
-        #expect(service.command.allSatisfy(PluginGuide.test.contains))
-        #expect(PluginGuide.server.contains(PluginEndpoint.cookieName))
-        // The guide says which host gets the cookie.
-        #expect(PluginEndpoint(port: 1, secret: "").url("/")?.host() == "localhost")
-        let small = try PluginManifest(data: Data(PluginGuide.staticManifest.utf8))
-        #expect(small.service == nil && small.views.map(\.menubar) == [.panel] && small.commands.count == 1)
-        #expect(PluginGuide.staticPage.contains(#"plugin: "\#(small.id)", view: "\#(small.views[0].id)""#))
-        for part in [
-            PluginGuide.manifest, PluginGuide.server, PluginGuide.test, PluginGuide.api, PluginGuide.staticManifest,
-            PluginGuide.staticPage,
-        ] {
+        #expect(manifest.symbol == "note.text" && manifest.permissions == [.ui])
+        for part in [PluginGuide.manifest, PluginGuide.program, PluginGuide.page] {
             #expect(PluginGuide.text.contains(part))
         }
+        #expect(PluginGuide.text.contains(PluginEndpoint.cookieName))
     }
 
-    /// The types are checked together with the sidecar.
-    @Test func `describes every address`() throws {
+    /// The names of the functions of Foo in `foo.d.ts`, such as `ui.input`.
+    private func functions(in types: String) throws -> [String] {
+        let start = try #require(types.range(of: "interface Commands {\n"))
+        let end = try #require(types[start.upperBound...].range(of: "\n  }\n"))
+        var path: [String] = [], names: [String] = []
+        for line in types[start.upperBound ..< end.lowerBound].split(separator: "\n") {
+            if let match = line.wholeMatch(of: /\s+(\w+): \{/) {
+                path.append(String(match.1))
+            } else if let match = line.prefixMatch(of: /\s+(\w+): (Method<|\()/) {
+                names.append((path + [String(match.1)]).joined(separator: "."))
+            } else if line.wholeMatch(of: /\s+\};/) != nil {
+                path.removeLast()
+            }
+        }
+        return names
+    }
+
+    @Test func `the types describe every function of Foo`() throws {
         let folder = FileManager.default.temporaryDirectory.appending(path: "foo-guide-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: folder) }
         let settings = try SettingsStore(defaults: #require(UserDefaults(suiteName: folder.lastPathComponent)))
@@ -53,7 +54,7 @@ struct PluginGuideTests {
             usage: AIUsage(file: folder.appending(path: "usage.json")),
         )
         let modules: [any FooModule] = [
-            ScreenshotModule(), RecordingModule(), LibraryModule { _ in }, PluginsModule(store: plugins, slots: []), ai,
+            ScreenshotModule(), RecordingModule(), LibraryModule { _ in }, PluginsModule(store: plugins), ai,
             RemoteUIModule(isBlocked: { false }, willShow: {}),
         ]
         for module in modules {
@@ -64,12 +65,12 @@ struct PluginGuideTests {
             StatusCommand.name, OpenSettingsCommand.name, ShowPanelCommand.name, ConfigGetCommand.name,
             ConfigSetCommand.name,
         ]
-        let described = PluginGuide.api.matches(of: /(?m)^ *"\/([a-z\/]+)": \[/)
-            .map { String($0.output.1).replacing("/", with: ".") }
+        let types = try String(contentsOf: PluginBench.sdk.appending(path: "foo/index.d.ts"), encoding: .utf8)
+        let described = try functions(in: types)
         #expect(Set(described) == router.names.union(app))
         #expect(described.count == Set(described).count)
         for module in APIModule.allCases {
-            #expect(PluginGuide.api.contains("// \"\(module.rawValue)\""))
+            #expect(types.contains("ermission \"\(module.rawValue)\""))
             #expect(PluginGuide.text.contains("| `\(module.rawValue)` |"))
         }
     }

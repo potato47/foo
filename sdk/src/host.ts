@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process";
 import type { Readable, Writable } from "node:stream";
 import { Connection, Failure, type Methods } from "../../sidecar/src/connection";
+import { text } from "../../sidecar/src/text";
 
 /** What a plugin has registered, as Foo gets it. */
 export interface Offers {
@@ -39,14 +40,14 @@ export function startPlugin(
     "window.open": add(offers.windows, "id"),
     "window.close": remove(offers.windows),
     ...Object.fromEntries(
-      ["window.show", "window.toggle", "window.hide", "window.set", "tray.show", "tray.hide", "send", "serving"].map(
+      ["window.show", "window.toggle", "window.hide", "window.set", "tray.show", "tray.hide", "send"].map(
         (name) => [name, nothing],
       ),
     ),
     ready: async () => ready.resolve(),
     fail: async ({ message }) => ready.reject(new Error(message)),
     request: async ({ name }) => {
-      throw new Failure("unavailable", `${name} works only when Foo runs the plugin.`);
+      throw new Failure("unavailable", text(`foo.${name} works only when Foo runs the plugin.`, `foo.${name} 只有由 Foo 运行插件时才能使用。`));
     },
     ...methods,
   });
@@ -55,7 +56,7 @@ export function startPlugin(
   const exit = new Promise<number | null>((resolve) => {
     child.on("error", (error) => (ready.reject(error), resolve(null)));
     child.on("exit", (code) => {
-      ready.reject(new Error(`The program has ended with status ${code}.`));
+      ready.reject(new Error(text(`The program has ended with status ${code}.`, `程序已退出，退出码为 ${code}。`)));
       resolve(code);
     });
   });

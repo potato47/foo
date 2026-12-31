@@ -54,6 +54,15 @@ extension RemoteError {
         default: self.init(.failed, error.localizedDescription)
         }
     }
+
+    /// For what somebody else has asked for. JSON of the wrong form is their mistake.
+    @MainActor init(answering error: any Error) {
+        if let error = error as? DecodingError {
+            self.init(.invalidRequest, error.explanation(notJSON: tr("The request is not valid JSON.")))
+        } else {
+            self.init(error)
+        }
+    }
 }
 
 public extension Logger {

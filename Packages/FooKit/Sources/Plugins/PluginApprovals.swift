@@ -10,12 +10,12 @@ import OSLog
 /// plugin of its own that takes screenshots.
 final class PluginApprovals {
     struct Approval: Codable, Equatable {
-        let programs: [[String]]
+        let command: [String]
         let folder: String
         let permissions: [String]
 
         init(_ manifest: PluginManifest, folder: String) {
-            programs = manifest.programs
+            command = manifest.command
             permissions = manifest.permissions.map(\.rawValue).sorted()
             self.folder = folder
         }

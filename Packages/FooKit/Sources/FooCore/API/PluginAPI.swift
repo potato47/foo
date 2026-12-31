@@ -113,17 +113,50 @@ public final class PluginAPI {
         to path: String, method: String, authorization: String?, _ body: Data, with access: PageAccess,
         emit: @escaping @Sendable (Data) async throws -> Void,
     ) async -> (status: Int, body: Data) {
-        let response = if authorization != "Bearer \(access.token)" {
-            // Another website in a frame of the page.
-            refusal(401)
-        } else if method != "POST" {
-            refusal(405)
-        } else if body.count > HTTPServer.maximumBodyLength {
-            refusal(413)
+        let response = if let refusal = check(method, authorization, body, access) {
+            refusal
         } else {
             await respond(to: path, body, from: access.caller, emit)
         }
         return (response.status, response.body)
+    }
+
+    /// Something of the plugin itself that only its page may use. `run` answers with JSON.
+    public func respond(
+        method: String, authorization: String?, _ body: Data, with access: PageAccess, run: () async throws -> Data,
+    ) async -> (status: Int, body: Data) {
+        if let refusal = check(method, authorization, body, access) { return (refusal.status, refusal.body) }
+        do {
+            return try await (200, run())
+        } catch {
+            let error = RemoteError(answering: error)
+            return (error.code.httpStatus, ErrorBody(error).data)
+        }
+    }
+
+    private func check(
+        _ method: String, _ authorization: String?, _ body: Data, _ access: PageAccess,
+    ) -> HTTPServer.Response? {
+        // Another website in a frame of the page.
+        if authorization != "Bearer \(access.token)" { return refusal(401) }
+        if method != "POST" { return refusal(405) }
+        return body.count > HTTPServer.maximumBodyLength ? refusal(413) : nil
+    }
+
+    /// A request of the program itself, over its own channel. `name` is the one of
+    /// the command, such as `ui.input`.
+    public func respond(
+        to name: String, _ body: Data, for modules: Set<APIModule>, ofPlugin id: String, name plugin: String,
+        emit: @escaping @Sendable (Data) async throws -> Void,
+    ) async throws -> Data {
+        guard router.handles(name) else {
+            throw FooError.invalid(tr("Foo has no “\(name)”. See “foo plugin guide”."))
+        }
+        let caller = PluginCaller(id: id, name: plugin, modules: modules)
+        switch await router.respond(to: name, body, from: .plugin(caller), emit: emit) {
+        case let .result(json), let .event(json): return json
+        case let .failure(error): throw error
+        }
     }
 
     private func respond(

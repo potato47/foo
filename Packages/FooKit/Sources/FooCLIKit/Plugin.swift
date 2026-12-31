@@ -7,9 +7,8 @@ import Foundation
 /// Always shown, because everybody may read how to write one.
 struct Plugin: AsyncParsableCommand {
     static let commands = CommandList(
-        .init(List.self, .plugin), .init(Call.self, .plugin), .init(Run.self, .plugin), .init(Open.self, .plugin),
-        .init(MenuBar.self, .plugin),
-        .init(Guide.self),
+        .init(List.self, .plugin), .init(Call.self, .plugin), .init(Run.self, .plugin),
+        .init(Guide.self), .init(Types.self), .init(Try.self),
         .init(Install.self, .plugin), .init(Status.self, .plugin), .init(Restart.self, .plugin), .init(
             Log.self,
             .plugin,
@@ -26,7 +25,7 @@ struct Plugin: AsyncParsableCommand {
 
                   foo plugin list
                   foo plugin call counter add '{"by": 2}'
-                  foo plugin open counter
+                  foo plugin run counter open
                   foo plugin install ./counter
                 """,
                 """
@@ -35,7 +34,7 @@ struct Plugin: AsyncParsableCommand {
 
                   foo plugin list
                   foo plugin call counter add '{"by": 2}'
-                  foo plugin open counter
+                  foo plugin run counter open
                   foo plugin install ./counter
                 """,
             ) + commands.note,
@@ -62,15 +61,11 @@ struct Plugin: AsyncParsableCommand {
         /// of `foo plugin` that uses it. The arguments of an interface follow.
         static func describe(_ plugins: [PluginInfo]) -> String {
             let entries: [(row: [String], arguments: [PluginInfo.Argument])] = plugins.flatMap { plugin in
-                plugin.interfaces.map { (["call", plugin.id, $0.name, $0.description ?? ""], $0.arguments ?? []) }
+                plugin.interfaces.map { (["call", plugin.id, $0.name, $0.description ?? ""], $0.arguments) }
                     + plugin.commands.map { command in
                         let title = command.description
                             .map { text("\(command.title): \($0)", "\(command.title)：\($0)") }
                         return (["run", plugin.id, command.id, title ?? command.title], [])
-                    }
-                    + plugin.views.map { view in
-                        let place = view.menubar != nil ? text(" (menu bar)", "（状态栏）") : ""
-                        return (["open", plugin.id, view.id, view.title + place], [])
                     }
             }
             // Below the name of the interface, a little further to the right.
@@ -173,56 +168,6 @@ struct Plugin: AsyncParsableCommand {
         }
     }
 
-    struct Open: FooSubcommand {
-        static let configuration = CommandConfiguration(
-            abstract: text("Open a view of a plugin.", "打开插件的视图。"),
-            discussion: text(
-                "Brings the view to the front if it is open already.", "视图已经打开时，把它带到最前面。",
-            ),
-        )
-        @Argument(help: ArgumentHelp(text("Plugin from `foo plugin list`.", "插件，见 `foo plugin list`。")))
-        var plugin: String
-        @Argument(help: ArgumentHelp(text(
-            "View from `foo plugin list`. By default the first one.", "视图，见 `foo plugin list`。省略时打开第一个。",
-        )))
-        var view: String?
-        @OptionGroup var options: GlobalOptions
-        func run() async throws {
-            try await send(PluginOpenCommand(plugin: plugin, view: view)) { _ in nil }
-        }
-    }
-
-    struct MenuBar: FooSubcommand {
-        static let configuration = CommandConfiguration(
-            commandName: "menubar",
-            abstract: text("Change the menu bar icon of a view.", "更改视图在状态栏中的图标和文字。"),
-            discussion: text(
-                "What you leave out becomes the default again. A restart of the plugin also restores it.",
-                "省略的项恢复为默认值。重新启动插件后也会恢复。",
-            ),
-        )
-        @Argument(help: ArgumentHelp(text("Plugin from `foo plugin list`.", "插件，见 `foo plugin list`。")))
-        var plugin: String
-        @Argument(help: ArgumentHelp(text("View in the menu bar.", "状态栏中的视图。")))
-        var view: String
-        @Option(help: ArgumentHelp(text("Text beside the icon, at most 40 characters.", "图标旁的文字，最多 40 个字符。")))
-        var title: String?
-        @Option(help: ArgumentHelp(text("Name of an SF Symbol.", "SF Symbols 图标的名称。")))
-        var symbol: String?
-        @OptionGroup var options: GlobalOptions
-
-        func validate() throws {
-            if let title, !PluginMenuBarCommand.isValid(title: title) { throw ValidationError(text(
-                "--title must be a single line with at most 40 characters.",
-                "--title 只能有一行，且不超过 40 个字符。",
-            )) }
-        }
-
-        func run() async throws {
-            try await send(PluginMenuBarCommand(plugin: plugin, view: view, title: title, symbol: symbol)) { _ in nil }
-        }
-    }
-
     // MARK: For authors
 
     struct Guide: ParsableCommand {
@@ -232,6 +177,86 @@ struct Plugin: AsyncParsableCommand {
         )
         func run() {
             print(PluginGuide.text)
+        }
+    }
+
+    /// What the app contains for plugins.
+    private static func sdk(_ name: String) throws -> URL {
+        guard let app = AppLocator.appURL else {
+            throw RemoteError(.unavailable, text("Foo is not installed.", "没有安装 Foo。"))
+        }
+        return app.appending(path: "Contents/Resources/sdk/\(name)")
+    }
+
+    struct Types: AsyncParsableCommand {
+        static let configuration = CommandConfiguration(
+            abstract: text("Print the types of the module “foo”.", "输出 foo 模块的类型。"),
+            discussion: text(
+                "Everything that a plugin can use. An editor finds it as foo.d.ts beside the program.",
+                "包含插件可以使用的全部内容。保存为程序旁边的 foo.d.ts，编辑器即可识别。",
+            ),
+        )
+        func run() async throws {
+            try await reportingErrors(asJSON: false) {
+                try FileHandle.standardOutput.write(contentsOf: Data(contentsOf: Plugin.sdk("foo/index.d.ts")))
+            }
+        }
+    }
+
+    struct Try: AsyncParsableCommand {
+        static let configuration = CommandConfiguration(
+            abstract: text("Run a plugin in the terminal, without Foo.", "不经过 Foo，在终端中运行插件。"),
+            discussion: text(
+                """
+                Lists what the program registers, or uses one of its interfaces or commands. Its data is empty, and \
+                nothing of Foo is available, such as `foo.ui`. Needs Bun or Node.
+
+                  foo plugin try ./counter
+                  foo plugin try ./counter --call add '{"by": 2}'
+                  foo plugin try ./counter --run open
+                """,
+                """
+                列出程序注册的内容，或使用它的一个接口或指令。数据是空的，也不能使用 `foo.ui` 等 Foo 的功能。\
+                需要 Bun 或 Node。
+
+                  foo plugin try ./counter
+                  foo plugin try ./counter --call add '{"by": 2}'
+                  foo plugin try ./counter --run open
+                """,
+            ),
+        )
+        @Argument(help: ArgumentHelp(text("Folder with a plugin.json.", "包含 plugin.json 的文件夹。")))
+        var folder: String
+        @Argument(help: ArgumentHelp(text("Arguments for --call as JSON.", "--call 的参数，JSON 格式。")))
+        var arguments = "{}"
+        @Option(help: ArgumentHelp(text("Call this interface.", "调用这个接口。"), valueName: "interface"))
+        var call: String?
+        @Option(name: .customLong("run"), help: ArgumentHelp(
+            text("Run this command.", "运行这条指令。"), valueName: "command",
+        ))
+        var command: String?
+
+        func validate() throws {
+            if call != nil, command != nil { throw ValidationError(text(
+                "Use either --call or --run.", "--call 和 --run 只能使用一个。",
+            )) }
+        }
+
+        func run() async throws {
+            try await reportingErrors(asJSON: false) {
+                let script = try Plugin.sdk("try.js").path(percentEncoded: false)
+                // The program of the plugin gets its place in the terminal, also for ⌃C.
+                let options = call.map { ["--call", $0, "--with", arguments] } ?? command.map { ["--run", $0] } ?? []
+                let language = CLILanguage.isChinese ? ["--chinese"] : []
+                for runtime in ["bun", "node"] {
+                    let words = [runtime, script, Paths.absolute(folder)] + options + language
+                    let arguments = words.map { strdup($0) } + [nil]
+                    // Returns only if it was not found.
+                    execvp(runtime, arguments)
+                    arguments.forEach { free($0) }
+                }
+                throw RemoteError(.failed, text("Neither Bun nor Node is installed.", "没有安装 Bun 或 Node。"))
+            }
         }
     }
 
@@ -265,8 +290,8 @@ struct Plugin: AsyncParsableCommand {
         static let configuration = CommandConfiguration(
             abstract: text("Show all plugins and what is wrong with them.", "显示所有插件的状态和问题。"),
             discussion: text(
-                "The state is off, on (it has no service), starting, running, failed, changed or invalid.",
-                "状态为 off（未启用）、on（已启用，没有服务）、starting（正在启动）、running（运行中）、failed（出错）、"
+                "The state is off, starting, running, failed, changed or invalid.",
+                "状态为 off（未启用）、starting（正在启动）、running（运行中）、failed（出错）、"
                     + "changed（内容已更改，需要重新启用）或 invalid（plugin.json 有误）。",
             ),
         )

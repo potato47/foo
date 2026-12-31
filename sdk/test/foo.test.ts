@@ -45,7 +45,7 @@ test("registers, answers and stops", async () => {
     { id: "open", title: "Open", inPanel: true },
     { id: "copy", title: "Copy" },
   ]);
-  expect(offers.interfaces.get("add")).toEqual({ name: "add", arguments: { by: { type: "integer", default: 1 } } });
+  expect(offers.interfaces.get("add")).toEqual({ name: "add", arguments: [{ name: "by", type: "integer", default: 1 }] });
   const icon = { id: "main", symbol: "number", view: { file: "ui/index.html", width: 200 }, hasMenu: true, hasClick: false };
   expect(offers.trays.get("main")).toEqual({ ...icon, title: "1" });
 
@@ -119,7 +119,7 @@ test("fails to start when Foo refuses something", async () => {
       throw new Error("No such symbol");
     },
   });
-  expect(ready).rejects.toThrow("No such symbol");
+  expect(ready).rejects.toThrow("command.add “open”: No such symbol");
   expect(await exit).toBe(1);
 });
 

@@ -611,17 +611,16 @@ public struct PluginInfo: Codable, Sendable, Equatable {
     public struct Interface: Codable, Sendable, Equatable {
         public let name: String
         public let description: String?
-        /// Nil if the plugin does not say what it takes.
-        public let arguments: [Argument]?
+        public let arguments: [Argument]
 
-        public init(name: String, description: String?, arguments: [Argument]?) {
+        public init(name: String, description: String?, arguments: [Argument] = []) {
             self.name = name
             self.description = description
             self.arguments = arguments
         }
     }
 
-    /// Only tells the caller what to send. The plugin checks what it gets.
+    /// Foo checks it before the plugin gets the call.
     public struct Argument: Codable, Sendable, Equatable {
         public enum Kind: String, Codable, Sendable {
             case string, integer, number, boolean, array, object, any
@@ -648,28 +647,6 @@ public struct PluginInfo: Codable, Sendable, Equatable {
         }
     }
 
-    /// A page that Foo can show.
-    public struct View: Codable, Sendable, Equatable {
-        /// What a click on the icon of the view shows.
-        public enum MenuBar: String, Codable, Sendable, CaseIterable {
-            /// Hangs below the icon until the user clicks somewhere else.
-            case panel
-            /// Can be moved and resized, and stays open.
-            case window
-        }
-
-        public let id: String
-        public let title: String
-        /// Nil without an icon in the menu bar. The user may have chosen the other one.
-        public let menubar: MenuBar?
-
-        public init(id: String, title: String, menubar: MenuBar? = nil) {
-            self.id = id
-            self.title = title
-            self.menubar = menubar
-        }
-    }
-
     /// Something that the user can start, also in the search of Foo.
     public struct Command: Codable, Sendable, Equatable {
         public let id: String
@@ -687,18 +664,15 @@ public struct PluginInfo: Codable, Sendable, Equatable {
     public let name: String
     public let version: String?
     public let interfaces: [Interface]
-    public let views: [View]
     public let commands: [Command]
 
     public init(
-        id: String, name: String, version: String?, interfaces: [Interface] = [], views: [View] = [],
-        commands: [Command] = [],
+        id: String, name: String, version: String?, interfaces: [Interface] = [], commands: [Command] = [],
     ) {
         self.id = id
         self.name = name
         self.version = version
         self.interfaces = interfaces
-        self.views = views
         self.commands = commands
     }
 }
@@ -711,7 +685,7 @@ public struct PluginListCommand: RemoteCommand, Codable {
 }
 
 public struct PluginCallCommand: RemoteCommand, Codable {
-    /// What the plugin has answered. Text that is not JSON is a string.
+    /// What the plugin has answered.
     public typealias Response = JSONValue
     public static let module = APIModule.plugin
     public static let action = "call"
@@ -746,7 +720,7 @@ public struct PluginCallCommand: RemoteCommand, Codable {
     }
 }
 
-/// Runs a command of a plugin as the user would, but returns what it prints.
+/// Runs a command of a plugin as the user would, but returns its answer.
 public struct PluginRunCommand: RemoteCommand, Codable {
     public static let module = APIModule.plugin
     public static let action = "run"
@@ -774,80 +748,10 @@ public struct PluginRunCommand: RemoteCommand, Codable {
     }
 }
 
-/// Changes the icon of a view in the menu bar. What is left out becomes the default again.
-public struct PluginMenuBarCommand: RemoteCommand, Codable {
-    public typealias Response = Acknowledgement
-    public static let module = APIModule.plugin
-    public static let action = "menubar"
-    /// A timer changes its title every second.
-    public static let isRecorded = false
-    /// Longer ones would hide the icons of other apps.
-    public static let maximumTitleLength = 40
-
-    public static func isValid(title: String) -> Bool {
-        title.count <= maximumTitleLength && !title.contains(where: \.isNewline)
-    }
-
-    public let plugin: String
-    public let view: String
-    /// Text beside the icon. There is none by default.
-    public let title: String?
-    /// The name of an SF Symbol. By default the one from `plugin.json`.
-    public let symbol: String?
-
-    public init(plugin: String, view: String, title: String? = nil, symbol: String? = nil) {
-        self.plugin = plugin
-        self.view = view
-        self.title = title
-        self.symbol = symbol
-    }
-
-    public init(from decoder: any Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        plugin = try container.decode(String.self, forKey: .plugin)
-        view = try container.decode(String.self, forKey: .view)
-        title = try container.decode(.title, where: Self.isValid(title:))
-        symbol = try container.decodeIfPresent(String.self, forKey: .symbol)
-    }
-
-    public var targetPlugin: String? {
-        plugin
-    }
-
-    /// Not the title, because it can be about anything.
-    public var auditDetail: String? {
-        "\(plugin) \(view)"
-    }
-}
-
-/// Shows a view of a plugin.
-public struct PluginOpenCommand: RemoteCommand, Codable {
-    public typealias Response = Acknowledgement
-    public static let module = APIModule.plugin
-    public static let action = "open"
-    public let plugin: String
-    /// The first one of the plugin if left out.
-    public let view: String?
-    public init(plugin: String, view: String? = nil) {
-        self.plugin = plugin
-        self.view = view
-    }
-
-    public var targetPlugin: String? {
-        plugin
-    }
-
-    public var auditDetail: String? {
-        [plugin, view].compactMap(\.self).joined(separator: " ")
-    }
-}
-
 /// A plugin in the folder of Foo, for those who write it.
 public struct PluginStatus: Codable, Sendable, Equatable {
     public enum State: String, Codable, Sendable {
         case off, starting, running, failed
-        /// Turned on, but it has no service that could run.
-        case on
         /// The program or its folder is not the one that the user has agreed to.
         case changed
         /// `plugin.json` has a mistake.

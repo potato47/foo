@@ -56,6 +56,17 @@
         }
       }
     },
+    "Foo has no “%@”. See “foo plugin guide”." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Foo 没有“%@”，见“foo plugin guide”。"
+          }
+        }
+      }
+    },
     "Foo needs the “%@” permission. Turn it on in System Settings › Privacy & Security." : {
       "extractionState" : "manual",
       "localizations" : {

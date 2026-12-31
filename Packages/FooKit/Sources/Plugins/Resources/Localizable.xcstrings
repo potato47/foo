@@ -1,13 +1,35 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "A plugin is a folder with a plugin.json. What it runs does not get the permissions of Foo." : {
+    "A page needs either “%@” or “%@”." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "插件是一个包含 plugin.json 的文件夹。它运行的程序不会获得 Foo 的系统权限。"
+            "value" : "页面需要“%@”或“%@”中的一个。"
+          }
+        }
+      }
+    },
+    "A plugin can have at most %lld of them." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一个插件最多只能有 %lld 个。"
+          }
+        }
+      }
+    },
+    "A plugin is a folder with a plugin.json. Its program does not get the permissions of Foo." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "插件是包含 plugin.json 的文件夹。它的程序不会获得 Foo 的系统权限。"
           }
         }
       }
@@ -166,17 +188,6 @@
         }
       }
     },
-    "Show in a Window" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在窗口中显示"
-          }
-        }
-      }
-    },
     "Keep Open" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -239,28 +250,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "未启用"
-          }
-        }
-      }
-    },
-    "On" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已启用"
-          }
-        }
-      }
-    },
-    "Open" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "打开"
           }
         }
       }
@@ -419,6 +408,17 @@
         }
       }
     },
+    "Show in a Window" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在窗口中显示"
+          }
+        }
+      }
+    },
     "Starting…" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -452,13 +452,24 @@
         }
       }
     },
-    "The command “%@” runs “%@”, as you." : {
+    "The answer of the plugin is too long." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "指令“%@”会以你的身份运行“%@”。"
+            "value" : "插件的回答太长。"
+          }
+        }
+      }
+    },
+    "The arguments have to be a JSON object." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "参数必须是 JSON 对象。"
           }
         }
       }
@@ -496,17 +507,6 @@
         }
       }
     },
-    "The plugin answered with status %lld." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "插件返回了状态码 %lld。"
-          }
-        }
-      }
-    },
     "The plugin did not answer in time." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -514,17 +514,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "插件没有及时回答。"
-          }
-        }
-      }
-    },
-    "The plugin did not answer with text, or with too much of it." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "插件返回的不是文本，或内容过长。"
           }
         }
       }
@@ -562,17 +551,6 @@
         }
       }
     },
-    "The plugin offers nothing. It needs “service”, “views” or “commands”." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "插件没有提供任何内容，至少需要“service”“views”“commands”中的一项。"
-          }
-        }
-      }
-    },
     "The plugin “%@” has no command “%@”." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -591,39 +569,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "插件“%@”没有接口“%@”。"
-          }
-        }
-      }
-    },
-    "The plugin “%@” has no view “%@”." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "插件“%@”没有视图“%@”。"
-          }
-        }
-      }
-    },
-    "The plugin “%@” has no views." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "插件“%@”没有视图。"
-          }
-        }
-      }
-    },
-    "The program does not listen on the port in PORT." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "程序没有监听 PORT 指定的端口。"
           }
         }
       }
@@ -650,6 +595,17 @@
         }
       }
     },
+    "The program has not called “%@” in time." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "程序没有及时调用“%@”。"
+          }
+        }
+      }
+    },
     "The program keeps ending with signal %lld." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -672,6 +628,17 @@
         }
       }
     },
+    "The program of the plugin has ended." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "插件的程序已经退出。"
+          }
+        }
+      }
+    },
     "The program “%@” was not found." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -683,13 +650,13 @@
         }
       }
     },
-    "The view “%@” is not in the menu bar." : {
+    "The title of an icon is a single line with at most %lld characters." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "视图“%@”不在状态栏中。"
+            "value" : "图标的文字只能有一行，最多 %lld 个字符。"
           }
         }
       }
@@ -723,6 +690,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "缺少 plugin.json。"
+          }
+        }
+      }
+    },
+    "This version of Foo does not support “%@”." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这个版本的 Foo 不支持“%@”。"
           }
         }
       }
@@ -782,17 +760,6 @@
         }
       }
     },
-    "macOS has no symbol “%@”." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "macOS 没有名为“%@”的图标。"
-          }
-        }
-      }
-    },
     "plugin.json is not valid JSON." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -804,17 +771,6 @@
         }
       }
     },
-    "“%@” contains “%@” more than once." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "“%@”中有多个“%@”。"
-          }
-        }
-      }
-    },
     "“%@” does not exist." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -822,6 +778,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "“%@”不存在。"
+          }
+        }
+      }
+    },
+    "“%@” has no argument “%@”. Possible: %@." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@”没有参数“%@”。可用的有：%@。"
           }
         }
       }
@@ -848,13 +815,13 @@
         }
       }
     },
-    "“%@” is longer than %lld characters. Put it into a file." : {
+    "“%@” is missing." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "“%@”超过了 %lld 个字符，请写成脚本文件。"
+            "value" : "缺少“%@”。"
           }
         }
       }
@@ -903,13 +870,13 @@
         }
       }
     },
-    "“%@” is not a valid name in “%@”." : {
+    "“%@” is not a valid name. It may contain letters, digits, dots, hyphens and underscores." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "“%@”不能用作“%@”中的名称。"
+            "value" : "“%@”不是有效的名称。名称可以包含字母、数字、点、连字符和下划线。"
           }
         }
       }
@@ -958,35 +925,24 @@
         }
       }
     },
-    "“%@” names no interface of the service." : {
+    "“%@” must have the type %@." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "“%@”不是服务中的接口。"
+            "value" : "“%@”的类型必须是 %@。"
           }
         }
       }
     },
-    "“%@” needs a “service”." : {
+    "“%@” takes no arguments." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "“%@”需要有“service”。"
-          }
-        }
-      }
-    },
-    "“%@” needs either “%@” or “%@”." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "“%@”需要有“%@”或“%@”，且只能有一个。"
+            "value" : "“%@”没有参数。"
           }
         }
       }

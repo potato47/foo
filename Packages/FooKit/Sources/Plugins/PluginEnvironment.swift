@@ -8,10 +8,8 @@ nonisolated enum PluginEnvironment {
     static let defaultPath = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 
     /// A fixed list, so that nothing from the environment of Foo gets through.
-    static func variables(
-        path: String, endpoint: PluginEndpoint?, data: URL, access: PluginAPI.Access?,
-    ) -> [String: String] {
-        var variables = [
+    static func variables(path: String, data: URL, sdk: URL) -> [String: String] {
+        [
             "HOME": NSHomeDirectory(),
             "USER": NSUserName(),
             "LOGNAME": NSUserName(),
@@ -21,17 +19,11 @@ nonisolated enum PluginEnvironment {
             "LANG": "en_US.UTF-8",
             "PATH": path,
             "FOO_PLUGIN_DATA": data.path(percentEncoded: false),
+            // Bun finds `import "foo"` with it. The modules of Node do not look there,
+            // so they import the file itself.
+            "NODE_PATH": sdk.path(percentEncoded: false),
+            "FOO_SDK": sdk.appending(path: "foo/index.js").path(percentEncoded: false),
         ]
-        // Only a service has to listen.
-        if let endpoint {
-            variables["PORT"] = String(endpoint.port)
-            variables["FOO_PLUGIN_SECRET"] = endpoint.secret
-        }
-        if let access {
-            variables["FOO_URL"] = access.url
-            variables["FOO_TOKEN"] = access.token
-        }
-        return variables
     }
 
     /// The program that a shell would run in this folder.
@@ -83,6 +75,16 @@ nonisolated enum PluginEnvironment {
         let lines = (try? String(contentsOf: output, encoding: .utf8))?.split(whereSeparator: \.isNewline)
         guard exit == .status(0), let path = lines?.last(where: { $0.hasPrefix("/") }) else { return defaultPath }
         return String(path)
+    }
+}
+
+/// What plugins and their pages use to talk to Foo. Its source is in `sdk`.
+nonisolated enum PluginSDK {
+    static let folder = Bundle.main.bundleURL.appending(path: "Contents/Resources/sdk")
+
+    /// Creates `window.foo` in a page.
+    static func page(in folder: URL) -> String? {
+        try? String(contentsOf: folder.appending(path: "page.js"), encoding: .utf8)
     }
 }
 

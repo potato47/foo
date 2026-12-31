@@ -34,18 +34,15 @@
       <button data-by="-1">−1</button>
       <button data-by="1">+1</button>
     </div>
-    <script>
+    <script type="module">
       const output = document.getElementById("count");
-      async function call(name, body = {}) {
-        const response = await fetch(`/api/${name}`, { method: "POST", body: JSON.stringify(body) });
-        output.textContent = (await response.json()).count;
-      }
+      const show = (count) => (output.textContent = count);
       for (const button of document.querySelectorAll("button")) {
-        button.onclick = () => call("add", { by: Number(button.dataset.by) });
+        button.onclick = () => foo.invoke("add", { by: Number(button.dataset.by) });
       }
       // `foo plugin call counter add` changes the number as well.
-      call("get");
-      setInterval(() => document.hidden || call("get"), 1000);
+      foo.on("count", show);
+      show((await foo.invoke("get")).count);
     </script>
   </body>
 </html>

@@ -1,95 +1,65 @@
 import AppKit
 import FooCore
+import FooProtocol
 import FooUI
 
-/// The commands of plugins, in the search and with shortcuts.
-final class PluginCommands: PluginSlot {
-    private struct Run {
-        let command: PluginManifest.Command
-        let task: Task<String, any Error>
-    }
+/// The commands of plugins, in the search, in the panel and with shortcuts.
+final class PluginCommands {
+    /// Each runs only once at a time.
+    private var running: Set<String> = []
 
-    private let store: PluginStore
-    /// By the name of the command. Each runs only once at a time.
-    private var runs: [String: Run] = [:]
-
-    init(store: PluginStore) {
-        self.store = store
-    }
-
-    static func name(of command: PluginManifest.Command, in plugin: ActivePlugin) -> String {
+    static func name(of command: String, in plugin: String) -> String {
         // Both parts can contain dots, but no slash.
-        "plugin.\(plugin.id)/command/\(command.id)"
+        "plugin.\(plugin)/command/\(command)"
     }
 
     func commands(of plugin: ActivePlugin) -> [FooCommand] {
-        plugin.manifest.commands.map { command in
+        plugin.service.offers.commands.items.map { command in
             FooCommand(
-                id: Self.name(of: command, in: plugin), title: command.title,
-                fullTitle: { plugin.manifest.fullTitle(command.title) }, symbol: command.symbol,
+                id: Self.name(of: command.id, in: plugin.id), title: command.title,
+                fullTitle: { plugin.manifest.fullTitle(command.title) },
+                symbol: NSImage.existingSymbol(command.symbol) ?? plugin.manifest.symbol,
                 // A plugin may have many, and the panel is small.
-                isInMenu: false,
+                isInMenu: command.isInPanel,
             ) { [weak self] in await self?.start(command, of: plugin) }
         }
     }
 
-    /// Ends what the user no longer agrees to.
-    func update(_ plugins: [ActivePlugin]) {
-        let known = Dictionary(uniqueKeysWithValues: plugins.flatMap { plugin in
-            plugin.manifest.commands.map { (Self.name(of: $0, in: plugin), $0.action) }
-        })
-        for (name, run) in runs where known[name] != run.command.action {
-            run.task.cancel()
-        }
-    }
-
-    func stop() async {
-        let tasks = runs.values.map(\.task)
-        tasks.forEach { $0.cancel() }
-        for task in tasks {
-            _ = await task.result
-        }
-    }
-
-    // MARK: Run
-
     /// For the user, who sees the answer only if the plugin wants that.
-    private func start(_ command: PluginManifest.Command, of plugin: ActivePlugin) async {
+    private func start(_ command: PluginCommand, of plugin: ActivePlugin) async {
+        let title = plugin.manifest.fullTitle(command.title)
         do {
-            let output = try await run(command, of: plugin).trimmingCharacters(in: .whitespacesAndNewlines)
-            switch command.output {
-            case .none: break
-            case .toast: Toast.show(output.isEmpty ? command.title : String(output.prefix(300)))
+            let answer = try await run(command.id, of: plugin)
+            let text = (answer.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            switch answer.output {
+            case .toast: Toast.show(text.isEmpty ? command.title : String(text.prefix(300)))
             case .copy:
                 NSPasteboard.general.clearContents()
-                NSPasteboard.general.setString(output, forType: .string)
+                NSPasteboard.general.setString(text, forType: .string)
                 Toast.show(tr("Copied"), symbol: "doc.on.doc.fill")
+            case nil: break
             }
         } catch {
-            guard !FooError.isCancellation(error) else { return }
-            Toast.showError(
-                "\(plugin.manifest.fullTitle(command.title))\n\(error.localizedDescription)",
-                action: (tr("Show Log"), plugin.storage.showLog),
-            )
+            plugin.showError(error, in: title)
         }
     }
 
-    /// Returns the answer. Cancelling also ends the program.
-    func run(_ command: PluginManifest.Command, of plugin: ActivePlugin) async throws -> String {
-        let name = Self.name(of: command, in: plugin)
-        guard runs[name] == nil else { throw FooError.failed(tr("“\(command.title)” is still running.")) }
-        let task = Task { [store] in
-            switch command.action {
-            case let .run(script):
-                return try await store.run(script, for: plugin)
-            case let .interface(interface):
-                guard let service = plugin.service else { throw FooError.failed(tr("The plugin is not running.")) }
-                let endpoint = try await service.endpoint(until: nil)
-                return try await PluginRequest.send(Data("{}".utf8), to: interface.path, at: endpoint, until: nil)
-            }
+    /// Returns the answer. Cancelling also tells the program.
+    func run(_ command: String, of plugin: ActivePlugin) async throws -> PluginService.Answer {
+        let name = Self.name(of: command, in: plugin.id)
+        guard running.insert(name).inserted else {
+            let title = plugin.service.offers.commands[command]?.title ?? command
+            throw FooError.failed(tr("“\(title)” is still running."))
         }
-        runs[name] = Run(command: command, task: task)
-        defer { runs[name] = nil }
-        return try await withTaskCancellationHandler { try await task.value } onCancel: { task.cancel() }
+        defer { running.remove(name) }
+        return try await plugin.service.run(command)
+    }
+}
+
+extension ActivePlugin {
+    /// Something has failed that the user has started.
+    func showError(_ error: any Error, in title: String) {
+        guard !FooError.isCancellation(error), (error as? RemoteError)?.code != .cancelled else { return }
+        Toast.showError("\(title)\n\(error.localizedDescription)", action: (tr("Show Log"), storage.showLog))
     }
 }

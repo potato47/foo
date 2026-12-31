@@ -6,7 +6,6 @@ import SwiftUI
 
 struct PluginsSettings: View {
     let store: PluginStore
-    let show: (PluginManifest.View, ActivePlugin) -> Void
     @State private var isConfirming = false
     /// The plugin that the user is about to turn on. Kept until the next one,
     /// because the question shows its name while it fades out.
@@ -16,7 +15,7 @@ struct PluginsSettings: View {
         Form {
             Section {
                 ForEach(store.installed) { plugin in
-                    PluginRow(plugin: plugin, store: store, show: show) {
+                    PluginRow(plugin: plugin, store: store) {
                         candidate = plugin
                         isConfirming = true
                     }
@@ -26,7 +25,7 @@ struct PluginsSettings: View {
                 }
             } footer: {
                 Text(tr(
-                    "A plugin is a folder with a plugin.json. What it runs does not get the permissions of Foo.",
+                    "A plugin is a folder with a plugin.json. Its program does not get the permissions of Foo.",
                 ))
                 .foregroundStyle(.secondary)
             }
@@ -52,15 +51,7 @@ struct PluginsSettings: View {
     /// Everything that the user agrees to.
     private static func question(_ manifest: PluginManifest?) -> String {
         guard let manifest else { return "" }
-        var effects: [String] = []
-        if let service = manifest.service {
-            effects.append(tr("It runs “\(service.command.joined(separator: " "))” in the background, as you."))
-        }
-        for command in manifest.commands {
-            if case let .run(script) = command.action {
-                effects.append(tr("The command “\(command.title)” runs “\(script)”, as you."))
-            }
-        }
+        var effects = [tr("It runs “\(manifest.command.joined(separator: " "))” in the background, as you.")]
         effects += manifest.permissions.sorted().map(\.permissionEffect)
         return (effects.map { "• \($0)" } + ["", tr("Turn on only plugins that you trust.")]).joined(separator: "\n")
     }
@@ -75,7 +66,6 @@ private extension PluginStore {
 private struct PluginRow: View {
     let plugin: InstalledPlugin
     let store: PluginStore
-    let show: (PluginManifest.View, ActivePlugin) -> Void
     let turnOn: () -> Void
 
     private var active: ActivePlugin? {
@@ -114,7 +104,6 @@ private struct PluginRow: View {
             }
             .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 8)
-            if let active { openButton(active) }
             Menu(tr("More"), systemImage: "ellipsis", content: { actions })
                 .menuStyle(.button)
                 .menuIndicator(.hidden)
@@ -124,20 +113,6 @@ private struct PluginRow: View {
         }
         // Centers the switch, which follows the first line otherwise.
         .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 4 }
-    }
-
-    @ViewBuilder private func openButton(_ plugin: ActivePlugin) -> some View {
-        let views = plugin.manifest.views
-        if views.count > 1 {
-            Menu(tr("Open")) {
-                ForEach(views) { view in
-                    Button(view.title, systemImage: view.symbol) { show(view, plugin) }
-                }
-            }
-            .fixedSize()
-        } else if let view = views.first {
-            Button(tr("Open")) { show(view, plugin) }
-        }
     }
 
     private var isEnabled: Binding<Bool> {
@@ -150,10 +125,9 @@ private struct PluginRow: View {
         if let problem = plugin.problem {
             Text(verbatim: problem).foregroundStyle(.red)
         } else {
-            switch active?.service?.state {
-            case nil where active != nil: Text(tr("On")).foregroundStyle(.green)
+            switch active?.service.state {
             case .running: Text(tr("Running")).foregroundStyle(.green)
-            case .starting: Text(verbatim: active?.service?.crash ?? tr("Starting…")).foregroundStyle(.secondary)
+            case .starting: Text(verbatim: active?.service.crash ?? tr("Starting…")).foregroundStyle(.secondary)
             case let .failed(problem): Text(verbatim: problem).foregroundStyle(.red)
             case .stopped, nil:
                 if let id = plugin.manifest?.id, store.changed.contains(id) {
@@ -167,9 +141,7 @@ private struct PluginRow: View {
 
     @ViewBuilder private var actions: some View {
         if let active {
-            if let service = active.service {
-                Button(tr("Restart"), systemImage: "arrow.clockwise") { Task { await service.restart() } }
-            }
+            Button(tr("Restart"), systemImage: "arrow.clockwise") { Task { await active.service.restart() } }
             Button(tr("Show Log"), systemImage: "doc.text", action: active.storage.showLog)
             Divider()
         }

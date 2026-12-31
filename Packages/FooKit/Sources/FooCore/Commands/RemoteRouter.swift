@@ -103,9 +103,7 @@ public final class RemoteRouter {
             if !handler.isAlwaysAllowed, !Self.isOwn(target, caller) { try access.check(handler.module, for: caller) }
             reply = try await .result(call.get().run(caller, emit))
         } catch {
-            let error = (error as? DecodingError).map {
-                RemoteError(.invalidRequest, $0.explanation(notJSON: tr("The request is not valid JSON.")))
-            } ?? RemoteError(error)
+            let error = RemoteError(answering: error)
             (reply, failure) = (.failure(error), error)
         }
         if handlers[name]?.isRecorded != false || failure != nil {
