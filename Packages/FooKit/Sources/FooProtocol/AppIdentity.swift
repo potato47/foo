@@ -22,6 +22,11 @@ public struct AppIdentity: Sendable, Equatable {
         URL.applicationSupportDirectory.appending(path: bundleID, directoryHint: .isDirectory)
     }
 
+    /// Contains the Bun of Foo, in one folder with its version.
+    public var runtimeDirectory: URL {
+        supportDirectory.appending(path: "Runtime", directoryHint: .isDirectory)
+    }
+
     public var socketURL: URL {
         supportDirectory.appending(path: "foo.sock", directoryHint: .notDirectory)
     }

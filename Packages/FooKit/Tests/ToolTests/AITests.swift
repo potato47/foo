@@ -1,4 +1,5 @@
 @testable import AITool
+@testable import Bun
 @testable import FooCore
 import FooProtocol
 import Foundation
@@ -234,12 +235,9 @@ struct AIServiceTests {
         let access = AccessControl(storage: MemoryStorage())
         let audit = AuditLog(folder: folder.url.appending(path: "Audit"))
         let router = RemoteRouter(access: access, audit: audit)
-        let runtime = BunRuntime(
-            release: .init(version: "1", url: URL(filePath: "/no/such/file"), sha256: "", size: 1, team: nil),
-            folder: folder.url.appending(path: "Runtime"),
-        )
+        let bun = BunRuntime.missing(in: folder.url)
         let module = AIModule(
-            settings: settings, runtime: runtime, service: service,
+            settings: settings, bun: bun, service: service,
             usage: AIUsage(file: folder.url.appending(path: "usage.json")),
         )
         module.register(with: router, settings: settings)
@@ -252,8 +250,9 @@ struct AIServiceTests {
         await #expect { try await send() } throws: { ($0 as? RemoteError)?.code == .notAllowed }
         try access.set(.ai, isAllowed: true)
         await #expect { try await send() } throws: { ($0 as? RemoteError)?.code == .failed }
-        #expect(!service.isRunning)
+        #expect(!service.isRunning && bun.currentUsers.isEmpty)
         settings[.usesAI] = true
+        #expect(bun.currentUsers.count == 1)
         try await send()
         await #expect { try await send(timeout: 0.2, "hang") } throws: { ($0 as? RemoteError)?.code == .failed }
 
@@ -268,68 +267,5 @@ struct AIServiceTests {
         // `foo config` must not be able to turn it on.
         #expect(settings.registeredNames == ["ai.model"])
         await module.stop()
-    }
-}
-
-struct BunRuntimeTests {
-    private let folder: TemporaryFolder
-    private let archive: URL
-
-    init() async throws {
-        folder = try TemporaryFolder()
-        archive = folder.url.appending(path: "bun.zip")
-        let source = folder.url.appending(path: "bun-test")
-        try FileManager.default.createDirectory(at: source, withIntermediateDirectories: true)
-        let program = source.appending(path: "bun")
-        try Data("#!/bin/sh\n".utf8).write(to: program)
-        chmod(program.path(percentEncoded: false), 0o755)
-        let process = try SidecarProcess(.init(
-            executable: "/usr/bin/ditto", arguments: ["-ck", "--keepParent", source.path, archive.path],
-            folder: folder.url, output: folder.url.appending(path: "log"),
-        ))
-        try #require(await process.waitForExit() == .status(0))
-    }
-
-    private func runtime(_ version: String, sha256: String? = nil, team: String? = nil) async throws -> BunRuntime {
-        let hash = try await BunRuntime.hash(of: archive)
-        return BunRuntime(
-            release: .init(version: version, url: archive, sha256: sha256 ?? hash, size: 1, team: team),
-            folder: folder.url.appending(path: "Runtime"),
-        )
-    }
-
-    private var installed: [String] {
-        get throws {
-            try FileManager.default.contentsOfDirectory(atPath: folder.url.appending(path: "Runtime").path).sorted()
-        }
-    }
-
-    @Test func `keeps only the version that it needs`() async throws {
-        let first = try await runtime("1")
-        #expect(first.state == .missing)
-        async let one = first.executable(), two = first.executable()
-        let paths = try await [one, two]
-        #expect(paths[0] == paths[1] && FileManager.default.isExecutableFile(atPath: paths[0]))
-        #expect(first.state == .ready)
-        let again = try await runtime("1")
-        #expect(again.state == .ready)
-
-        let second = try await runtime("2")
-        #expect(second.state == .missing)
-        _ = try await second.executable()
-        #expect(try installed == ["bun-2"])
-    }
-
-    @Test func `refuses another file`() async throws {
-        let runtime = try await runtime("1", sha256: String(repeating: "0", count: 64))
-        await #expect(throws: FooError.self) { try await runtime.executable() }
-        guard case .failed = runtime.state else { return #expect(Bool(false)) }
-        #expect(try installed.isEmpty)
-    }
-
-    /// Any program of the user can write to the folder.
-    @Test func `refuses A program of somebody else`() async throws {
-        await #expect(throws: FooError.self) { try await runtime("1", team: "7FRXF46ZSN").executable() }
-        #expect(try installed.isEmpty)
     }
 }

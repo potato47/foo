@@ -1,11 +1,12 @@
 import AppKit
+import Bun
 import FooCore
 import FooProtocol
 import SwiftUI
 
 struct AISettings: View {
     let settings: SettingsStore
-    let runtime: BunRuntime
+    let bun: BunRuntime
     let service: AIService
     let usage: AIUsage
     @State private var providers: [AIProvider] = []
@@ -46,13 +47,11 @@ struct AISettings: View {
                     Text(tr("Let scripts and plugins use AI models"))
                     Text(tr("Only those that you allow, with “foo ai” and the accounts below."))
                 }
-                if settings[.usesAI] { runtimeStatus }
+                if settings[.usesAI], bun.state != .ready { BunStatus(bun: bun) }
             } footer: {
                 VStack(alignment: .leading, spacing: 6) {
-                    let size = runtime.release.size
-                        .formatted(.byteCount(style: .file).locale(Localization.shared.locale))
-                    if !settings[.usesAI], runtime.state != .ready {
-                        Text(tr("Turning this on downloads Bun \(runtime.release.version) (\(size)) from GitHub."))
+                    if !settings[.usesAI], bun.state != .ready {
+                        Text(tr("Turning this on downloads Bun \(bun.release.version) (\(bun.size)) from GitHub."))
                     }
                     if let problem = accounts.problem ?? problem {
                         Label(problem, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red)
@@ -60,22 +59,12 @@ struct AISettings: View {
                 }
                 .foregroundStyle(.secondary)
             }
-            if settings[.usesAI], runtime.state == .ready {
+            if settings[.usesAI], bun.state == .ready {
                 modelSection
                 accountSection
                 serverSection
                 AIUsageSection(usage: usage)
                 Section {
-                    LabeledContent {
-                        Button(tr("Show in Finder")) {
-                            NSWorkspace.shared.activateFileViewerSelecting([runtime.program])
-                        }
-                    } label: {
-                        Text(verbatim: "Bun \(runtime.release.version)")
-                        let path = runtime.program.path(percentEncoded: false)
-                        Text(verbatim: (path as NSString).abbreviatingWithTildeInPath)
-                            .lineLimit(1).truncationMode(.middle).textSelection(.enabled).help(path)
-                    }
                     LabeledContent(tr("Log")) {
                         Button(tr("Show Log")) { NSWorkspace.shared.open(service.log) }
                     }
@@ -83,7 +72,7 @@ struct AISettings: View {
             }
         }
         .formStyle(.grouped)
-        .task(id: runtime.state == .ready && settings[.usesAI]) { await reload() }
+        .task(id: bun.state == .ready && settings[.usesAI]) { await reload() }
         .sheet(item: $sheet) { sheet in
             switch sheet {
             case .account: AccountEditor(providers: availableProviders, service: service) { await reload() }
@@ -102,24 +91,6 @@ struct AISettings: View {
     }
 
     // MARK: Sections
-
-    @ViewBuilder private var runtimeStatus: some View {
-        switch runtime.state {
-        case .ready: EmptyView()
-        case .missing: retryRow(tr("Bun has not been downloaded."))
-        case let .failed(problem): retryRow(problem)
-        case let .downloading(fraction):
-            ProgressView(value: fraction) { Text(tr("Downloading Bun \(runtime.release.version)…")) }
-        }
-    }
-
-    private func retryRow(_ message: String) -> some View {
-        LabeledContent {
-            Button(tr("Download")) { Task { try? await runtime.install() } }
-        } label: {
-            Text(verbatim: message).foregroundStyle(.red)
-        }
-    }
 
     private var modelSection: some View {
         let current = settings[.aiModel]
@@ -215,7 +186,7 @@ struct AISettings: View {
     }
 
     private func reload() async {
-        guard settings[.usesAI], runtime.state == .ready else { return }
+        guard settings[.usesAI], bun.state == .ready else { return }
         do {
             if providers.isEmpty { providers = try await service.providers() }
             models = try await service.models()

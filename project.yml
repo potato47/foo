@@ -93,7 +93,7 @@ targets:
         com.apple.security.device.audio-input: true
     dependencies:
       - package: FooKit
-        products: [FooProtocol, FooCore, FooUI, CaptureEngine, CaptureUI, Annotation, ScreenshotTool, RecordingTool, Launcher, RemoteUI, Plugins, AITool, Updates]
+        products: [FooProtocol, FooCore, FooUI, CaptureEngine, CaptureUI, Annotation, ScreenshotTool, RecordingTool, Launcher, RemoteUI, Bun, Plugins, AITool, Updates]
       - target: FooCLI
         embed: true
         codeSign: true

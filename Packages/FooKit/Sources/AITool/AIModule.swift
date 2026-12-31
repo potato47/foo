@@ -1,3 +1,4 @@
+import Bun
 import FooCore
 import FooProtocol
 import SwiftUI
@@ -23,27 +24,22 @@ public extension SettingKey where Value == String {
 public final class AIModule: FooModule {
     public let id = "ai"
     private let settings: SettingsStore
-    private let runtime: BunRuntime
+    private let bun: BunRuntime
+    /// Downloads Bun at once, so that the first request does not have to wait.
+    private var preparation: Task<Void, Never>?
     private let service: AIService
     private let usage: AIUsage
 
-    public convenience init() {
+    public convenience init(bun: BunRuntime) {
         let support = AppIdentity.current.supportDirectory
         let sidecar = Bundle.main.resourceURL!.appending(path: "sidecar", directoryHint: .isDirectory)
-        // Both files are part of the app.
-        let release = try! JSONDecoder().decode(
-            BunRuntime.Release.self, from: Data(contentsOf: sidecar.appending(path: "runtime.json")),
-        )
-        let runtime = BunRuntime(
-            release: release, folder: support.appending(path: "Runtime", directoryHint: .isDirectory),
-        )
         let accounts = AIAccounts(storage: KeychainItem(
             service: "\(AppIdentity.current.bundleID).ai", account: "accounts", label: "Foo AI Accounts",
         ))
-        self.init(settings: .shared, runtime: runtime, service: AIService(
+        self.init(settings: .shared, bun: bun, service: AIService(
             accounts: accounts,
             program: .init(
-                executable: runtime.executable,
+                executable: bun.executable,
                 arguments: ["--no-install", sidecar.appending(path: "main.js").path(percentEncoded: false)],
                 log: support.appending(path: "AI/sidecar.log"),
             ),
@@ -51,21 +47,17 @@ public final class AIModule: FooModule {
         ), usage: AIUsage(file: support.appending(path: "AI/usage.json")))
     }
 
-    init(settings: SettingsStore, runtime: BunRuntime, service: AIService, usage: AIUsage) {
+    init(settings: SettingsStore, bun: BunRuntime, service: AIService, usage: AIUsage) {
         self.settings = settings
-        self.runtime = runtime
+        self.bun = bun
         self.service = service
         self.usage = usage
-        settings.observe(.usesAI) { [runtime, service] isOn in
-            Task {
-                if isOn {
-                    // The settings show a failure.
-                    try? await runtime.install()
-                } else {
-                    runtime.cancel()
-                    await service.stop()
-                }
-            }
+        bun.addUser { [settings] in settings[.usesAI] ? [tr("AI models")] : [] }
+        settings.observe(.usesAI) { [unowned self] isOn in
+            preparation?.cancel()
+            // The settings show a failure.
+            preparation = isOn ? Task { [bun] in _ = try? await bun.executable() } : nil
+            if !isOn { Task { [service] in await service.stop() } }
         }
     }
 
@@ -74,8 +66,8 @@ public final class AIModule: FooModule {
     }
 
     public var settingsPane: SettingsPane? {
-        SettingsPane(id: id, title: tr("AI"), symbol: "sparkles", tint: .pink) { [settings, runtime, service, usage] in
-            AISettings(settings: settings, runtime: runtime, service: service, usage: usage)
+        SettingsPane(id: id, title: tr("AI"), symbol: "sparkles", tint: .pink) { [settings, bun, service, usage] in
+            AISettings(settings: settings, bun: bun, service: service, usage: usage)
         }
     }
 

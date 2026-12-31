@@ -9,7 +9,6 @@ sidecar: ## Bundle the program for AI models and the SDK for plugins, which need
 	@rm -rf $(DERIVED)/sidecar $(DERIVED)/sdk
 	@cd sidecar && bun install --frozen-lockfile --ignore-scripts --silent
 	@cd sidecar && bun run --silent build >/dev/null
-	@cp sidecar/runtime.json $(DERIVED)/sidecar/
 	@cd sdk && bun run --silent build --outdir ../$(DERIVED)/sdk
 
 gen: sidecar ## Generate Foo.xcodeproj from project.yml

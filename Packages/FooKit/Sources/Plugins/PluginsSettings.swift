@@ -1,4 +1,5 @@
 import AppKit
+import Bun
 import FooCore
 import FooProtocol
 import FooUI
@@ -29,6 +30,10 @@ struct PluginsSettings: View {
                 ))
                 .foregroundStyle(.secondary)
             }
+            // Plugins wait for it. A problem is shown with each of them.
+            if case .downloading = store.bun.state, store.enabled.contains(where: \.manifest.usesBun) {
+                Section { BunStatus(bun: store.bun) }
+            }
             Section {
                 LabeledContent(tr("Folder")) {
                     Button(tr("Show in Finder")) { NSWorkspace.shared.open(store.folder) }
@@ -44,16 +49,27 @@ struct PluginsSettings: View {
             Button(tr("Turn On")) { store.change(plugin, isEnabled: true) }
             Button(tr("Cancel"), role: .cancel) {}
         } message: { plugin in
-            Text(verbatim: Self.question(plugin.manifest))
+            Text(verbatim: question(plugin.manifest))
         }
     }
 
     /// Everything that the user agrees to.
-    private static func question(_ manifest: PluginManifest?) -> String {
+    private func question(_ manifest: PluginManifest?) -> String {
         guard let manifest else { return "" }
         var effects = [tr("It runs “\(manifest.command.joined(separator: " "))” in the background, as you.")]
+        if manifest.usesBun, store.bun.state != .ready {
+            effects.append(tr("It needs Bun, which Foo downloads from GitHub (\(store.bun.size))."))
+        }
         effects += manifest.permissions.sorted().map(\.permissionEffect)
         return (effects.map { "• \($0)" } + ["", tr("Turn on only plugins that you trust.")]).joined(separator: "\n")
+    }
+}
+
+extension PluginStore {
+    /// What a plugin waits for before it can start.
+    func download(for manifest: PluginManifest) -> String? {
+        guard manifest.usesBun, case .downloading = bun.state else { return nil }
+        return tr("Foo is downloading Bun.")
     }
 }
 
@@ -127,7 +143,8 @@ private struct PluginRow: View {
         } else {
             switch active?.service.state {
             case .running: Text(tr("Running")).foregroundStyle(.green)
-            case .starting: Text(verbatim: active?.service.crash ?? tr("Starting…")).foregroundStyle(.secondary)
+            case .starting: Text(verbatim: active?.service.crash ?? plugin.manifest
+                    .flatMap(store.download) ?? tr("Starting…")).foregroundStyle(.secondary)
             case let .failed(problem): Text(verbatim: problem).foregroundStyle(.red)
             case .stopped, nil:
                 if let id = plugin.manifest?.id, store.changed.contains(id) {

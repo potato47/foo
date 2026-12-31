@@ -1,4 +1,5 @@
 import AppKit
+@testable import Bun
 @testable import FooCore
 import FooProtocol
 import Foundation
@@ -456,7 +457,7 @@ struct PluginMenuBarTests {
             ("tray.add", ["id": "plain"]),
         ])
         try bench.support.write("<title>ready</title>", to: "Plugins/a/index.html")
-        store = bench.store(path: PluginEnvironment.defaultPath + ":\(NSHomeDirectory())/.bun/bin")
+        store = try bench.store(bun: .installed(in: bench.support.url))
         module = PluginsModule(store: store)
         service = try store.enable("a")
     }

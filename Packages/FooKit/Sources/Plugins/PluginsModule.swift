@@ -1,3 +1,4 @@
+import Bun
 import FooCore
 import FooProtocol
 import FooUI
@@ -18,11 +19,11 @@ public final class PluginsModule: FooModule {
     private var isUpdating = false
 
     /// `openSettings` shows the settings of this module.
-    public convenience init(api: PluginAPI, openSettings: @escaping () -> Void) {
+    public convenience init(api: PluginAPI, bun: BunRuntime, openSettings: @escaping () -> Void) {
         let approvals = KeychainItem(
             service: "\(AppIdentity.current.bundleID).plugins", account: "approvals", label: "Foo Plugins",
         )
-        self.init(store: PluginStore(approvals: approvals, api: api), openSettings: openSettings)
+        self.init(store: PluginStore(approvals: approvals, api: api, bun: bun), openSettings: openSettings)
     }
 
     init(store: PluginStore, openSettings: @escaping () -> Void = {}) {
@@ -124,7 +125,7 @@ public final class PluginsModule: FooModule {
             if let plugin = store.active[manifest.id] {
                 switch plugin.service.state {
                 case .running: (.running, nil)
-                case .starting: (.starting, plugin.service.crash)
+                case .starting: (.starting, plugin.service.crash ?? store.download(for: manifest))
                 case let .failed(problem): (.failed, problem)
                 case .stopped: (.off, nil)
                 }

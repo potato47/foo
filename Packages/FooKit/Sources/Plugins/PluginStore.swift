@@ -1,3 +1,4 @@
+import Bun
 import FooCore
 import FooProtocol
 import Foundation
@@ -63,6 +64,7 @@ final class PluginStore {
     @ObservationIgnored let api: PluginAPI
     /// What the programs and the pages use to talk to Foo.
     @ObservationIgnored let sdk: URL
+    @ObservationIgnored let bun: BunRuntime
     @ObservationIgnored private let findPath: () async -> String
     @ObservationIgnored private var path: Task<String, Never>?
     @ObservationIgnored private var records: [String: Record] = [:]
@@ -74,13 +76,14 @@ final class PluginStore {
 
     init(
         support: URL = AppIdentity.current.supportDirectory, timing: PluginService.Timing = .init(),
-        approvals: any SecretStorage, api: PluginAPI, sdk: URL = PluginSDK.folder,
+        approvals: any SecretStorage, api: PluginAPI, bun: BunRuntime, sdk: URL = PluginSDK.folder,
         path: @escaping () async -> String = { await PluginEnvironment.shellPath() },
     ) {
         self.support = support
         self.timing = timing
         self.approvals = PluginApprovals(storage: approvals)
         self.api = api
+        self.bun = bun
         self.sdk = sdk
         self.findPath = path
         folder = support.appending(path: "Plugins", directoryHint: .isDirectory)
@@ -91,6 +94,7 @@ final class PluginStore {
                 logger.error("The state is unreadable: \(error.localizedDescription, privacy: .public)")
             }
         }
+        bun.addUser { [weak self] in self?.enabled.map(\.manifest).filter(\.usesBun).map(\.name) ?? [] }
         let leftovers = records.compactMapValues(\.process)
         reload()
         // The others end when their service starts again.
@@ -212,10 +216,12 @@ final class PluginStore {
         func plugin() -> ActivePlugin? {
             active[id].flatMap { $0.service === current ? $0 : nil }
         }
+        let runtime: (() async throws -> String)? = manifest.usesBun ? { [bun] in try await bun.executable() } : nil
         let service = PluginService(id: id, command: manifest.command, folder: folder, host: PluginService.Host(
             storage: storage,
             sdk: sdk,
             path: { [unowned self] in await shellPath() },
+            runtime: runtime,
             choosePort: { [unowned self] in await choosePort(for: id) },
             didLaunch: { [unowned self] process in change(id) { $0.process = process } },
             answer: { [unowned self] method, line, emit in

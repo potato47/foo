@@ -68,6 +68,12 @@ struct PluginManifest: Equatable {
         })
     }
 
+    /// `bun` is the Bun of Foo, so that a plugin runs with the same version
+    /// everywhere and nobody has to install it. A path names another one.
+    var usesBun: Bool {
+        command[0] == "bun"
+    }
+
     /// The title where nothing else names the plugin.
     func fullTitle(_ title: String) -> String {
         title == name ? title : "\(name) › \(title)"

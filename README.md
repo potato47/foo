@@ -137,7 +137,7 @@ foo ai models --json                         # 包括上下文窗口、最大输
 - **用量**：设置中列出最近 30 天各个模型的请求数、token、缓存命中率和估算的费用。只保存数字，不含内容，也不含中途取消的请求。
 - 按 Ctrl-C 或调用方退出时，请求随之中止。`--timeout <秒>` 限定总的时间。
 
-启用时会从 GitHub 下载约 68 MB 的 [Bun](https://bun.sh)，用来运行 [pi-ai](https://docs.earendil.com/pi/latest/ai)。它与你自己安装的 Bun 无关，只在有请求时运行，空闲 5 分钟后退出。请求会使用“系统设置”中的 HTTP 和 HTTPS 代理，不支持 SOCKS 代理和自动代理配置。
+启用时会下载 [Bun](#bun)，用来运行 [pi-ai](https://docs.earendil.com/pi/latest/ai)。这个程序只在有请求时运行，空闲 5 分钟后退出。请求会使用“系统设置”中的 HTTP 和 HTTPS 代理，不支持 SOCKS 代理和自动代理配置。
 
 ### 对话与工具
 
@@ -214,7 +214,7 @@ foo plugin restart counter      # 重新读取插件的文件并重新启动
 foo plugin log counter          # 插件写到标准输出和标准错误的内容
 ```
 
-完整的例子见 [counter](examples/plugins/counter)（窗口、指令和接口）、[timer](examples/plugins/timer)（状态栏图标和菜单）和 [ask](examples/plugins/ask)（自己的服务器和 AI 模型）。它们用 TypeScript 编写，需要自行安装 [Bun](https://bun.sh)。文件夹中要有 `plugin.json`，只说明插件是谁、怎样启动、需要哪些权限：
+完整的例子见 [counter](examples/plugins/counter)（窗口、指令和接口）、[timer](examples/plugins/timer)（状态栏图标和菜单）和 [ask](examples/plugins/ask)（自己的服务器和 AI 模型）。它们用 TypeScript 编写，由 Foo 的 [Bun](#bun) 运行。文件夹中要有 `plugin.json`，只说明插件是谁、怎样启动、需要哪些权限：
 
 ```json
 {
@@ -228,6 +228,7 @@ foo plugin log counter          # 插件写到标准输出和标准错误的内�
 
 - `id`、`name` 和 `command` 必填。`id` 只能包含小写字母、数字、点和连字符。
 - `command` 在插件的文件夹中运行，不经过 shell；程序按终端中的 `PATH` 查找，`./` 开头时从文件夹中查找。
+- 程序写成 `bun` 时使用 Foo 的 Bun，不需要用户安装，所有人用的都是同一个版本。要使用自己的 Bun，请写完整的路径。
 - `symbol` 是 SF Symbols 的名称。
 - `permissions` 列出插件要使用的 Foo 功能，见[使用 Foo 的功能](#使用-foo-的功能)。
 
@@ -287,6 +288,12 @@ for await (const event of foo.ai.stream({ context: { messages } }, { signal })) 
 - 传入 `signal` 即可取消提问、框选或模型的回答。
 - 嵌入页面的其他网站不能使用这些功能。
 
+## Bun
+
+AI 模型和用 TypeScript 编写的插件由 [Bun](https://bun.sh) 运行。第一次需要时，Foo 会从 GitHub 下载约 68 MB，并核对校验值和签名，之后共用这一份。它与你自己安装的 Bun 无关，也不会改动你的 `PATH`。
+
+在“设置 › Bun”中可以查看版本、位置和正在使用它的功能，也可以提前下载；没有功能使用它时可以移除。
+
 ## 开发
 
 需要 Xcode 27、[XcodeGen](https://github.com/yonaskolb/XcodeGen)、[SwiftFormat](https://github.com/nicklockwood/SwiftFormat) 和 [Bun](https://bun.sh)。
@@ -317,8 +324,9 @@ Packages/FooKit/
   RecordingTool         录屏模块
   Launcher              应用与指令搜索
   RemoteUI              foo ui：供其他程序调用的界面
+  Bun                   Bun 的下载、校验和设置，供下面两个模块使用
   Plugins               插件：程序、窗口、状态栏图标、指令、foo plugin
-  AITool                AI 模型：账户、Bun 的下载、foo ai
+  AITool                AI 模型：账户、foo ai
   Updates               应用更新（Sparkle）
 sidecar/                AI 模型的辅助程序（TypeScript，pi-ai），由 AITool 启动
 sdk/                    插件使用的 foo 模块、它的类型和 foo plugin try（TypeScript）
@@ -338,12 +346,14 @@ examples/plugins/       插件示例
 
 每个请求都用 `module` 和 `action` 声明所属的部分和名称，例如 `tool.screenshot.capture`，命令行、插件的 `foo` 模块和权限由此对应。新工具在 [APIModule](Packages/FooKit/Sources/FooProtocol/APIModule.swift) 中加一个 `tool.<名称>`，并放在 `foo tool <名称>` 下，再把类型写进 [foo.d.ts](sdk/foo.d.ts)。`auditDetail` 会写入调用记录，不要包含用户的内容。
 
+需要运行 TypeScript 的模块依赖 `Bun`：在 [AppDelegate](App/AppDelegate.swift) 中传入 `bun.runtime`，启动程序前调用 `executable()` 取得路径（缺少时会先下载），并用 `addUser` 说明谁在使用，设置窗口会显示出来。
+
 界面文字以英文为键，用 `tr("…")` 书写；`scripts/strings.py` 检查是否缺少中文翻译。
 
 ### 更新 Bun 和 pi-ai
 
 - **pi-ai**：修改 [sidecar/package.json](sidecar/package.json) 中的版本，在 `sidecar` 中运行 `bun install`，再运行 `make test`。
-- **Bun**：修改 [sidecar/runtime.json](sidecar/runtime.json) 中的 `version`、`url`、`sha256` 和 `size`，SHA-256 见 Bun 发布页的 `SHASUMS256.txt`。用户更新 Foo 后，下次使用时会重新下载。
+- **Bun**：修改 [bun.json](Packages/FooKit/Sources/Bun/Resources/bun.json) 中的 `version`、`url`、`sha256` 和 `size`，SHA-256 见 Bun 发布页的 `SHASUMS256.txt`。用户更新 Foo 后，下次使用时会重新下载。
 
 ### 提交日志
 
@@ -378,6 +388,7 @@ Refs #1
 | `recording` | RecordingTool |
 | `launcher` | Launcher |
 | `remote-ui` | RemoteUI，即 `foo ui` |
+| `bun` | Bun |
 | `plugins` | Plugins、sdk 和插件示例 |
 | `ai` | AITool 和 sidecar，即 `foo ai` |
 | `updates` | Updates |

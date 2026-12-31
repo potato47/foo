@@ -1,29 +1,30 @@
 import CryptoKit
 import FooCore
+import FooProtocol
 import Foundation
 import Observation
 import OSLog
 import Security
 
-/// The version of Bun that runs the sidecar.
+/// The Bun of Foo, for every part that runs programs in TypeScript.
 ///
-/// It is ten times as large as Foo, so it is downloaded when AI models are
-/// turned on. Each version of Foo names exactly one in `sidecar/runtime.json`.
+/// It is ten times as large as Foo, so it is downloaded when something needs it
+/// for the first time. Each version of Foo names exactly one in `bun.json`.
 @Observable
-final class BunRuntime {
-    nonisolated struct Release: Decodable {
-        let version: String
+public final class BunRuntime {
+    public nonisolated struct Release: Decodable {
+        public let version: String
         let url: URL
         let sha256: String
         /// Of the download, in bytes.
         let size: Int
         /// The program has to be signed by this team. Checked before each start,
-        /// because any program of the user can write to the folder, and the
-        /// sidecar gets the keys.
+        /// because any program of the user can write to the folder, and what
+        /// runs with it may get the keys for AI models.
         let team: String?
     }
 
-    enum State: Equatable {
+    public enum State: Equatable {
         case missing
         /// From 0 to 1.
         case downloading(Double)
@@ -31,12 +32,22 @@ final class BunRuntime {
         case failed(String)
     }
 
-    let release: Release
-    private(set) var state: State
+    public let release: Release
+    public private(set) var state: State
 
     @ObservationIgnored private let folder: URL
     @ObservationIgnored private var download: Task<Void, any Error>?
-    @ObservationIgnored private let logger = Logger(category: "ai")
+    /// How many callers wait for the download.
+    @ObservationIgnored private var waiting = 0
+    @ObservationIgnored private var users: [() -> [String]] = []
+    @ObservationIgnored private let logger = Logger(category: "bun")
+
+    public convenience init() {
+        // The file is part of the app.
+        let file = Bundle.module.url(forResource: "bun", withExtension: "json")!
+        let release = try! JSONDecoder().decode(Release.self, from: Data(contentsOf: file))
+        self.init(release: release, folder: AppIdentity.current.runtimeDirectory)
+    }
 
     /// Everything in `folder` belongs to the runtime.
     init(release: Release, folder: URL) {
@@ -50,8 +61,26 @@ final class BunRuntime {
         folder.appending(path: "bun-\(release.version)/bun")
     }
 
+    /// The size of the download, for the user.
+    public var size: String {
+        release.size.formatted(.byteCount(style: .file).locale(Localization.shared.locale))
+    }
+
+    // MARK: Users
+
+    /// `names` returns what needs Bun at the moment, as the settings show it.
+    public func addUser(_ names: @escaping () -> [String]) {
+        users.append(names)
+    }
+
+    var currentUsers: [String] {
+        users.flatMap { $0() }
+    }
+
+    // MARK: Program
+
     /// The path of the program. Downloads it first if necessary.
-    func executable() async throws -> String {
+    public func executable() async throws -> String {
         if state == .ready {
             do {
                 try await Self.checkSignature(of: program, team: release.team)
@@ -64,15 +93,30 @@ final class BunRuntime {
         return program.path(percentEncoded: false)
     }
 
-    /// Several callers share one download, which goes on when one of them leaves.
-    func install() async throws {
+    /// Several callers share one download. It ends when the last of them leaves.
+    private func install() async throws {
+        while let download, download.isCancelled {
+            _ = await download.result
+        }
         let task = download ?? Task { try await run() }
         download = task
+        waiting += 1
+        defer {
+            waiting -= 1
+            if waiting == 0 { task.cancel() }
+        }
+        // Waiting for the value alone would not end when the caller is cancelled.
+        while download == task {
+            try await Task.sleep(for: .milliseconds(50))
+        }
         try await task.value
     }
 
-    func cancel() {
-        download?.cancel()
+    /// Something that needs it later downloads it again.
+    func remove() throws {
+        guard state == .ready else { return }
+        try FileManager.default.removeItem(at: program.deletingLastPathComponent())
+        state = .missing
     }
 
     private func run() async throws {

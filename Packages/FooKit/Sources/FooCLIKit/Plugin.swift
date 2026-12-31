@@ -188,6 +188,16 @@ struct Plugin: AsyncParsableCommand {
         return app.appending(path: "Contents/Resources/sdk/\(name)")
     }
 
+    /// Programs that this process starts find the Bun of Foo first, like the
+    /// plugins in Foo. The folder contains only the version that Foo needs.
+    private static func preferOwnBun() {
+        let folder = AppLocator.identity.runtimeDirectory
+        let versions = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
+        guard let bun = versions.first(where: { $0.lastPathComponent.hasPrefix("bun-") }) else { return }
+        let path = ProcessInfo.processInfo.environment["PATH"] ?? "/usr/bin:/bin"
+        setenv("PATH", "\(bun.path(percentEncoded: false)):\(path)", 1)
+    }
+
     struct Types: AsyncParsableCommand {
         static let configuration = CommandConfiguration(
             abstract: text("Print the types of the module “foo”.", "输出 foo 模块的类型。"),
@@ -209,7 +219,8 @@ struct Plugin: AsyncParsableCommand {
             discussion: text(
                 """
                 Lists what the program registers, or uses one of its interfaces or commands. Its data is empty, and \
-                nothing of Foo is available, such as `foo.ui`. Needs Bun or Node.
+                nothing of Foo is available, such as `foo.ui`. Uses the Bun of Foo once it has been downloaded, or else \
+                Bun or Node from the PATH.
 
                   foo plugin try ./counter
                   foo plugin try ./counter --call add '{"by": 2}'
@@ -217,7 +228,7 @@ struct Plugin: AsyncParsableCommand {
                 """,
                 """
                 列出程序注册的内容，或使用它的一个接口或指令。数据是空的，也不能使用 `foo.ui` 等 Foo 的功能。\
-                需要 Bun 或 Node。
+                Foo 下载过 Bun 时使用它，否则使用 PATH 中的 Bun 或 Node。
 
                   foo plugin try ./counter
                   foo plugin try ./counter --call add '{"by": 2}'
@@ -248,6 +259,7 @@ struct Plugin: AsyncParsableCommand {
                 // The program of the plugin gets its place in the terminal, also for ⌃C.
                 let options = call.map { ["--call", $0, "--with", arguments] } ?? command.map { ["--run", $0] } ?? []
                 let language = CLILanguage.isChinese ? ["--chinese"] : []
+                Plugin.preferOwnBun()
                 for runtime in ["bun", "node"] {
                     let words = [runtime, script, Paths.absolute(folder)] + options + language
                     let arguments = words.map { strdup($0) } + [nil]
@@ -255,7 +267,10 @@ struct Plugin: AsyncParsableCommand {
                     execvp(runtime, arguments)
                     arguments.forEach { free($0) }
                 }
-                throw RemoteError(.failed, text("Neither Bun nor Node is installed.", "没有安装 Bun 或 Node。"))
+                throw RemoteError(.failed, text(
+                    "There is no Bun yet. Download it in Foo › Settings › Bun.",
+                    "还没有 Bun。请在 Foo ›“设置”›“Bun”中下载。",
+                ))
             }
         }
     }

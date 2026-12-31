@@ -89,6 +89,17 @@
         }
       }
     },
+    "Foo is downloading Bun." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在下载 Bun。"
+          }
+        }
+      }
+    },
     "It can call, install and restart other plugins, and run their commands." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -162,6 +173,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "页面意外结束。"
+          }
+        }
+      }
+    },
+    "It needs Bun, which Foo downloads from GitHub (%@)." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "它需要 Bun，Foo 会从 GitHub 下载（%@）。"
           }
         }
       }

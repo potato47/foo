@@ -21,6 +21,7 @@ let package = Package(
         .library(name: "RecordingTool", targets: ["RecordingTool"]),
         .library(name: "Launcher", targets: ["Launcher"]),
         .library(name: "RemoteUI", targets: ["RemoteUI"]),
+        .library(name: "Bun", targets: ["Bun"]),
         .library(name: "Plugins", targets: ["Plugins"]),
         .library(name: "AITool", targets: ["AITool"]),
         .library(name: "Updates", targets: ["Updates"]),
@@ -77,8 +78,20 @@ let package = Package(
         ),
         .target(name: "Launcher", dependencies: ["FooCore", "FooUI"], resources: strings, swiftSettings: mainActor),
         .target(name: "RemoteUI", dependencies: ["FooCore", "FooUI"], resources: strings, swiftSettings: mainActor),
-        .target(name: "AITool", dependencies: ["FooCore", "FooUI"], resources: strings, swiftSettings: mainActor),
-        .target(name: "Plugins", dependencies: ["FooCore", "FooUI"], resources: strings, swiftSettings: mainActor),
+        // Runs the programs of the two below.
+        .target(name: "Bun", dependencies: ["FooCore", "FooUI"], resources: strings, swiftSettings: mainActor),
+        .target(
+            name: "AITool",
+            dependencies: ["FooCore", "FooUI", "Bun"],
+            resources: strings,
+            swiftSettings: mainActor,
+        ),
+        .target(
+            name: "Plugins",
+            dependencies: ["FooCore", "FooUI", "Bun"],
+            resources: strings,
+            swiftSettings: mainActor,
+        ),
 
         .testTarget(name: "FooProtocolTests", dependencies: ["FooProtocol", "FooCLIKit"]),
         .testTarget(name: "ImageStitchingTests", dependencies: ["ImageStitching"]),
@@ -95,6 +108,7 @@ let package = Package(
                 "RecordingTool",
                 "Launcher",
                 "RemoteUI",
+                "Bun",
                 "Plugins",
                 "AITool",
             ],

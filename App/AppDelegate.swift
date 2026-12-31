@@ -1,5 +1,6 @@
 import AITool
 import AppKit
+import Bun
 import CaptureUI
 import FooCore
 import FooProtocol
@@ -48,13 +49,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             return actions
         }
-        plugins = PluginsModule(api: PluginAPI(router: router)) { SettingsWindow.show(page: "plugins") }
+        let bun = BunModule()
+        plugins = PluginsModule(api: PluginAPI(router: router), bun: bun.runtime) {
+            SettingsWindow.show(page: "plugins")
+        }
         let remoteUI = RemoteUIModule(
             isBlocked: { SelectionOverlay.isActive },
             willShow: { [unowned self] in statusItem.close() },
         )
         registry = CommandRegistry(modules: [
-            screenshots, recordings, plugins, AIModule(), library, launcher, remoteUI, shell,
+            screenshots, recordings, plugins, AIModule(bun: bun.runtime), bun, library, launcher, remoteUI, shell,
         ])
         launcher.registry = registry
         plugins.commandsDidChange = { [registry] in registry!.commandsDidChange() }

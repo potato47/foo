@@ -1,3 +1,4 @@
+@testable import Bun
 import Darwin
 @testable import FooCore
 import FooProtocol
@@ -107,11 +108,11 @@ final class PluginBench {
         )
     }
 
-    func store(_ timing: PluginService.Timing? = nil, path: String = "/usr/bin:/bin") -> PluginStore {
+    func store(_ timing: PluginService.Timing? = nil, bun: BunRuntime? = nil) -> PluginStore {
         PluginStore(
             support: support.url, timing: timing ?? self.timing, approvals: approvals, api: PluginAPI(router: router),
-            sdk: Self.sdk,
-        ) { path }
+            bun: bun ?? .missing(in: support.url), sdk: Self.sdk,
+        ) { "/usr/bin:/bin" }
     }
 
     /// Without a command, it is the program above.

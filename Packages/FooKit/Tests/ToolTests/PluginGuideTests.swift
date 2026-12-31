@@ -1,4 +1,5 @@
 @testable import AITool
+@testable import Bun
 import CaptureUI
 @testable import FooCLIKit
 @testable import FooCore
@@ -43,10 +44,13 @@ struct PluginGuideTests {
         defer { try? FileManager.default.removeItem(at: folder) }
         let settings = try SettingsStore(defaults: #require(UserDefaults(suiteName: folder.lastPathComponent)))
         let router = RemoteRouter(access: .init(storage: MemoryStorage()), audit: .init(folder: folder))
-        let plugins = PluginStore(support: folder, approvals: MemoryStorage(), api: PluginAPI(router: router)) { "" }
+        let bun = BunRuntime.missing(in: folder)
+        let plugins = PluginStore(
+            support: folder, approvals: MemoryStorage(), api: PluginAPI(router: router), bun: bun,
+        ) { "" }
         let ai = AIModule(
             settings: settings,
-            runtime: .init(release: .init(version: "", url: folder, sha256: "", size: 0, team: nil), folder: folder),
+            bun: bun,
             service: AIService(
                 accounts: .init(storage: MemoryStorage()),
                 program: .init(executable: { "" }, arguments: [], log: folder), version: "",

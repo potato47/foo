@@ -32,6 +32,8 @@ final class PluginService {
         let storage: PluginStorage
         let sdk: URL
         let path: () async -> String
+        /// The program to use instead of looking for the first word of `command`.
+        let runtime: (() async throws -> String)?
         let choosePort: () async -> UInt16?
         let didLaunch: (ProcessIdentity?) -> Void
         /// Requests of the program that need more than this service.
@@ -258,7 +260,8 @@ final class PluginService {
     /// Runs the program once. Throws when another attempt would not help.
     private func run() async throws -> (exit: SidecarProcess.Exit, lifetime: Duration) {
         let path = await host.path()
-        guard let executable = PluginEnvironment.executable(command[0], in: folder, path: path) else {
+        guard let executable = try await runtime()
+            ?? PluginEnvironment.executable(command[0], in: folder, path: path) else {
             throw FooError.failed(tr("The program “\(command[0])” was not found."))
         }
         try Task.checkCancellation()
@@ -303,6 +306,23 @@ final class PluginService {
         } onCancel: {
             Task { await process.stop() }
         }
+    }
+
+    /// The first use may download it. Tries again without a network, which may
+    /// not be there yet after a login.
+    private func runtime() async throws -> String? {
+        guard let runtime = host.runtime else { return nil }
+        for pause in timing.retries {
+            do {
+                let program = try await runtime()
+                crash = nil
+                return program
+            } catch let error as URLError {
+                crash = error.localizedDescription
+                try await Task.sleep(for: pause)
+            }
+        }
+        return try await runtime()
     }
 
     /// Notices when the program does not get ready, and keeps its log small.

@@ -137,7 +137,8 @@ enum PluginGuide {
       data, the port and the permissions belong to it.
     - `name` (required): shown to the user.
     - `command` (required): the program and its arguments. It runs in the folder of the plugin and without a shell.
-      The program is looked up in the PATH of the user's shell, or in the folder if it begins with `./`.
+      `bun` is the Bun of Foo, which the user does not have to install. Any other program is looked up in the PATH of the
+      user's shell, or in the folder if it begins with `./`.
     - `version`, `symbol`: `symbol` is a name from SF Symbols.
     - `permissions`: what the plugin may use of Foo, see “Using Foo”. Ask only for what you need. The program cannot ask for
       more while it runs.
@@ -148,8 +149,8 @@ enum PluginGuide {
 
     ## The program
 
-    - Prefer TypeScript and Bun, and programs without dependencies. Foo installs nothing, and its own copy of Bun is not for
-      plugins, so check first that the user has `bun`.
+    - Prefer TypeScript and Bun, and programs without dependencies. Foo downloads Bun when the first plugin needs it, and
+      installs nothing else.
     - `import { foo } from "foo"` works without installing anything. When you bundle the program, leave it out with
       `external: ["foo"]`. In Node, use `const { foo } = await import(process.env.FOO_SDK)`.
     - Register what belongs to the plugin, then `await foo.ready()`. It has to come within 30 seconds, and fails when Foo has
@@ -339,8 +340,8 @@ enum PluginGuide {
 
     - `id`（必填）：小写字母、数字、点和连字符，最多 64 个字符。以后不要更改，数据、端口和权限都与它对应。
     - `name`（必填）：显示给用户的名称。
-    - `command`（必填）：程序和它的参数，在插件的文件夹中运行，不经过 shell。程序按用户 shell 的 PATH 查找，以 `./` 开头时
-      在插件的文件夹中查找。
+    - `command`（必填）：程序和它的参数，在插件的文件夹中运行，不经过 shell。`bun` 是 Foo 的 Bun，用户不需要安装；
+      其他程序按用户 shell 的 PATH 查找，以 `./` 开头时在插件的文件夹中查找。
     - `version`、`symbol`：`symbol` 是 SF Symbols 的名称。
     - `permissions`：插件可以使用的 Foo 功能，见“使用 Foo 的功能”。只申请需要的权限，运行时不能再申请。
     - 写其他字段会报错。
@@ -349,8 +350,7 @@ enum PluginGuide {
 
     ## 程序
 
-    - 优先使用 TypeScript 和 Bun，并且不使用依赖。Foo 不会安装任何东西，它自带的 Bun 也不供插件使用，所以请先确认用户装有
-      `bun`。
+    - 优先使用 TypeScript 和 Bun，并且不使用依赖。第一个插件需要 Bun 时 Foo 会下载它，除此之外不会安装任何东西。
     - `import { foo } from "foo"` 不需要安装。打包程序时用 `external: ["foo"]` 排除它。在 Node 中使用
       `const { foo } = await import(process.env.FOO_SDK)`。
     - 先注册插件的内容，再 `await foo.ready()`。必须在 30 秒内完成，有内容被 Foo 拒绝时会失败。之后仍可以增加、替换和
