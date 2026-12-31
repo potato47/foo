@@ -344,6 +344,22 @@ struct PromptMouseTests {
             }
         }
     }
+
+    /// After a click in another window, the keyboard is there.
+    @Test func `the first click moves the panel too`() async throws {
+        let other = NSPanel(
+            contentRect: CGRect(x: 0, y: 0, width: 200, height: 100), styleMask: [.titled, .nonactivatingPanel],
+            backing: .buffered, defer: false,
+        )
+        other.isReleasedWhenClosed = false
+        defer { other.orderOut(nil) }
+        try await show(ConfirmPrompt(ConfirmCommand(question: Question("Drag"))) { _ in }) { panel in
+            other.makeKeyAndOrderFront(nil)
+            #expect(!panel.isKeyWindow)
+            try await send([.leftMouseDown, .leftMouseDragged, .leftMouseUp], to: panel, x: 60, y: 30)
+            #expect(panel.drags == 1)
+        }
+    }
 }
 
 private final class DragRecorder: PromptPanel {

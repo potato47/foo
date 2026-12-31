@@ -94,6 +94,9 @@ class PromptPanel: FloatingPanel {
 
     override func sendEvent(_ event: NSEvent) {
         if event.type == .keyDown, !keys.accepts(at: event.timestamp) { return }
+        // Scroll views ignore a click that only brings the keyboard back, so
+        // the text of the question would not move the panel.
+        if event.type == .leftMouseDown, !isKeyWindow { makeKey() }
         super.sendEvent(event)
     }
 
