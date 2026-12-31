@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Foo 是 macOS 27 的菜单栏工具箱，附带命令行工具 `foo`。功能、模块结构、添加工具的方法和发布步骤见 [README](README.md)，这里只写修改代码时要遵守的约定。
+Foo 是 macOS 27 上的个人插件平台，自带截图、录屏等工具和命令行工具 `foo`。模块结构、添加工具的方法和发布步骤见 [CONTRIBUTING](CONTRIBUTING.md)，这里只写修改代码时要遵守的约定。
 
 ## 兼容性
 
@@ -14,7 +14,7 @@ Foo 是 macOS 27 的菜单栏工具箱，附带命令行工具 `foo`。功能、
 make build    # 构建开发版
 make run      # 构建并重新打开开发版
 make test     # 检查翻译和辅助程序，并运行单元测试
-make e2e      # 通过命令行驱动正在运行的开发版，前提见 README
+make e2e      # 通过命令行驱动正在运行的开发版，前提见 CONTRIBUTING
 make format   # SwiftFormat
 ```
 
@@ -26,7 +26,7 @@ make format   # SwiftFormat
 
 - `FooProtocol` 由应用和命令行共用，不依赖 AppKit。`CaptureEngine` 和 `ImageStitching` 不含界面。
 - 有界面的模块默认在主 actor 上运行（见 [Package.swift](Packages/FooKit/Package.swift)），需要在别处运行的类型标 `nonisolated`。
-- 代码、注释和提交日志用英文，README、更新说明和本文件用中文。注释说明原因，不复述代码。
+- 代码、注释和提交日志用英文，README、CONTRIBUTING、更新说明和本文件用中文。README 只写定位、安装和上手，不写详细用法。注释说明原因，不复述代码。
 - Swift 以外的代码优先使用 TypeScript 和 Bun，例如辅助程序、`sdk` 和插件示例，由 `make test` 检查类型。
 - 界面文字写成 `tr("English")`，并补上简体中文翻译；`foo` 命令的文字用 `text("English", "中文")`。
 
@@ -65,7 +65,7 @@ make format   # SwiftFormat
 - 命令行不能替换已启用插件的文件，只能打开设置窗口：本地源的文件夹任何程序都能改写，否则调用方可以借用用户已经同意的权限。
 - 复制的插件每次启动前核对摘要（`PluginPackage.digest`）。改变安装过程时，保持“全部成功，或者什么都不留下”，并且不移动或删除用户自己的文件夹。
 - 启用插件只能在设置窗口中操作。不要为此增加命令、接口或 `foo app config` 设置，否则调用方可以让 Foo 运行任意程序。`foo plugin install` 只添加，不启用；用户同意的是 `command`、`permissions` 和文件夹，其中之一改变后要重新询问。
-- 插件的约定（`plugin.json`、`foo` 模块、通道、页面）改变时，同时更新 `foo.d.ts`、`foo plugin guide`（[PluginGuide.swift](Packages/FooKit/Sources/FooCLIKit/PluginGuide.swift)，中英文两份）、README 和示例。
+- 插件的约定（`plugin.json`、`foo` 模块、通道、页面）改变时，同时更新 `foo.d.ts`、`foo plugin guide`（[PluginGuide.swift](Packages/FooKit/Sources/FooCLIKit/PluginGuide.swift)，中英文两份）和示例。
 - 用户的同意保存在钥匙串中，不要移到文件或 `UserDefaults`：其他程序可以改写它们，悄悄启用有截图权限的插件。
 - `permissions` 可以包含所有模块。增加模块时，在 [PluginPermission.swift](Packages/FooKit/Sources/Plugins/PluginPermission.swift) 中说明它允许插件做什么，这段文字会显示在启用时的确认框中。
 - 文件页面只能读取 `file` 所在文件夹中的内容，解析符号链接后再检查。`window.foo` 只注入主框架，否则嵌入的网站可以得到 token。
@@ -75,7 +75,7 @@ make format   # SwiftFormat
 
 ## 提交日志
 
-标题写成 `<类型>(<范围>): <标题>`，不要只写一句话。类型和范围见 [README](README.md#提交日志)；新增模块时，同时在那张表中加上范围。
+标题写成 `<类型>(<范围>): <标题>`，不要只写一句话。类型和范围见 [CONTRIBUTING](CONTRIBUTING.md#提交日志)；新增模块时，同时在那张表中加上范围。
 
 破坏性变更在冒号前加 `!`，并在末尾用 `BREAKING CHANGE: …` 说明影响：
 
