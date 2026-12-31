@@ -6,7 +6,8 @@ import FooUI
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// What the user does in the settings, for both of its pages.
+/// What the user does in the settings, for both of its pages. Stays when the
+/// user goes to another page.
 @Observable
 final class PluginActions {
     enum Sheet: Identifiable {
@@ -34,7 +35,15 @@ final class PluginActions {
         }
     }
 
+    enum Page {
+        case installed, market
+    }
+
     let market: PluginMarket
+    var page = Page.installed
+    /// Of the market.
+    var source: MarketSource.ID?
+    var search = ""
     var sheet: Sheet?
     private(set) var ending: Ending?
     var isEnding = false
@@ -85,31 +94,21 @@ final class PluginActions {
 }
 
 struct PluginsSettings: View {
-    private enum Page {
-        case installed, market
-    }
-
+    @Bindable var actions: PluginActions
     let settings: SettingsStore
-    @State private var actions: PluginActions
-    @State private var page = Page.installed
-
-    init(market: PluginMarket, settings: SettingsStore) {
-        self.settings = settings
-        _actions = State(initialValue: PluginActions(market: market))
-    }
 
     var body: some View {
         VStack(spacing: 0) {
-            Picker(tr("Page"), selection: $page) {
-                Text(tr("Installed")).tag(Page.installed)
-                Text(tr("Market")).tag(Page.market)
+            Picker(tr("Page"), selection: $actions.page) {
+                Text(tr("Installed")).tag(PluginActions.Page.installed)
+                Text(tr("Market")).tag(PluginActions.Page.market)
             }
             .pickerStyle(.segmented)
             .labelsHidden()
             .fixedSize()
             .padding(.top, 14)
             if actions.market.installer.isBusy { WorkBar(actions: actions).padding(.top, 10) }
-            switch page {
+            switch actions.page {
             case .installed: InstalledPlugins(actions: actions, settings: settings)
             case .market: MarketView(actions: actions)
             }
@@ -209,7 +208,7 @@ private struct InstalledPlugins: View {
                 Section {
                     LabeledContent(tr("There are updates for \(updates.count) plugins.")) {
                         Button(tr("Update All…")) {
-                            actions.ask { try actions.market.updating(updates.keys.sorted()) }
+                            actions.ask { try actions.market.updatingAll() }
                         }
                         .disabled(actions.market.installer.isBusy)
                     }

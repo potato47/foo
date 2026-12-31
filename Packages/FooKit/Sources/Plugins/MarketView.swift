@@ -6,9 +6,7 @@ import SwiftUI
 /// What one source offers. Never several at once, so that it is always clear
 /// where a plugin comes from.
 struct MarketView: View {
-    let actions: PluginActions
-    @State private var selection: MarketSource.ID?
-    @State private var search = ""
+    @Bindable var actions: PluginActions
 
     private var market: PluginMarket {
         actions.market
@@ -19,7 +17,7 @@ struct MarketView: View {
     }
 
     private var source: MarketSource? {
-        sources.enabled.first { $0.id == selection } ?? sources.enabled.first
+        sources.enabled.first { $0.id == actions.source } ?? sources.enabled.first
     }
 
     var body: some View {
@@ -27,7 +25,7 @@ struct MarketView: View {
             Section {
                 LabeledContent {
                     if !sources.enabled.isEmpty {
-                        Picker(tr("Source"), selection: Binding { source?.id } set: { selection = $0 }) {
+                        Picker(tr("Source"), selection: Binding { source?.id } set: { actions.source = $0 }) {
                             ForEach(sources.enabled) { Text(verbatim: sources.name(of: $0)).tag($0.id as String?) }
                         }
                         .labelsHidden()
@@ -39,7 +37,7 @@ struct MarketView: View {
                     if let source { Text(verbatim: source.place).textSelection(.enabled) }
                 }
                 if source != nil {
-                    TextField(tr("Search"), text: $search, prompt: Text(tr("Name or description")))
+                    TextField(tr("Search"), text: $actions.search, prompt: Text(tr("Name or description")))
                 }
             }
             if let source { offers(source) }
@@ -54,7 +52,7 @@ struct MarketView: View {
 
     @ViewBuilder private func offers(_ source: MarketSource) -> some View {
         let contents = sources.contents[source.id]
-        let all = contents?.catalog?.plugins ?? [], found = all.filter { $0.matches(search) }
+        let all = contents?.catalog?.plugins ?? [], found = all.filter { $0.matches(actions.search) }
         Section {
             ForEach(found) { plugin in
                 MarketRow(plugin: plugin, source: source, actions: actions)
@@ -99,6 +97,12 @@ private struct MarketRow: View {
     let plugin: MarketCatalog.Plugin
     let source: MarketSource
     let actions: PluginActions
+    /// When to compare the files again.
+    private struct Reading: Equatable {
+        let isBusy: Bool
+        let date: Date?
+    }
+
     /// The author has forgotten to raise the version.
     @State private var hasUnversionedChanges = false
 
@@ -134,7 +138,7 @@ private struct MarketRow: View {
             .buttonStyle(.borderless)
             .help(tr("Details"))
         }
-        .task(id: actions.market.installer.isBusy) {
+        .task(id: Reading(isBusy: market.installer.isBusy, date: market.sources.contents[source.id]?.date)) {
             hasUnversionedChanges = await market.hasUnversionedChanges(plugin.id)
         }
     }

@@ -327,6 +327,15 @@ struct MarketPlannerTests {
         #expect(plan.needed == ["new"])
         #expect(planner.dependents(of: "lib") == ["A", "B"] && planner.dependents(of: "a").isEmpty)
 
+        // All at once must not fail because of one of them, and stops nothing.
+        #expect(throws: FooError.self) { try planner.updateAll() }
+        let more = try self.planner(
+            [plugin("lib", "2.0.0"), plugin("a", "1.1.0", ["lib": "1.0.0"]), plugin("b", "1.1.0", ["lib": "1.0.0"])],
+            installed: installed, on: ["lib", "a", "b"],
+        )
+        #expect(throws: FooError.self) { try more.update(["a", "lib"]) }
+        #expect(try versions(more.updateAll()) == ["a 1.1.0", "b 1.1.0"])
+
         var off = planner
         off.on = []
         #expect(try off.update(["lib"]).stopped.isEmpty)

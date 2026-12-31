@@ -15,7 +15,8 @@ public final class PluginsModule: FooModule {
     let host: PluginHost
     let market: PluginMarket
     private let settings: SettingsStore
-    let openSettings: () -> Void
+    let actions: PluginActions
+    private let openSettings: () -> Void
     private let runner = PluginCommands()
     /// Runs after `commands` has changed.
     public var commandsDidChange: () -> Void = {}
@@ -45,6 +46,7 @@ public final class PluginsModule: FooModule {
         self.settings = settings
         self.openSettings = openSettings
         market = PluginMarket(store: store, sources: sources)
+        actions = PluginActions(market: market)
         host = PluginHost(store: store, openSettings: openSettings)
         store.answer = { [host] in try await host.answer($0, $1, $2, $3) }
         store.didHappen = { [unowned self] plugin, event in
@@ -80,8 +82,14 @@ public final class PluginsModule: FooModule {
 
     public var settingsPane: SettingsPane? {
         SettingsPane(id: id, title: tr("Plugins"), symbol: "puzzlepiece.extension.fill", tint: .indigo) { [self] in
-            PluginsSettings(market: market, settings: settings)
+            PluginsSettings(actions: actions, settings: settings)
         }
+    }
+
+    /// Where the user can update plugins and see why one does not run.
+    func showInstalled() {
+        actions.page = .installed
+        openSettings()
     }
 
     /// Looks for updates from now on.
@@ -210,18 +218,24 @@ public final class PluginsModule: FooModule {
         if let id, !store.taken.contains(id) { throw notInstalled(id) }
         await market.check()
         var updated: [String] = [], waiting: [String] = []
-        for id in id.map({ [$0] }) ?? store.taken.sorted() where !updated.contains(id) {
+        for next in id.map({ [$0] }) ?? store.taken.sorted() where !updated.contains(next) {
             // Another one may have brought it along.
-            guard market.planner.update(for: id) != nil else { continue }
-            let plan = try market.planner.update([id])
+            guard market.planner.update(for: next) != nil else { continue }
+            let plan: MarketPlan
+            do { plan = try market.planner.update([next]) } catch {
+                // One that does not fit must not keep the others from their updates.
+                guard id == nil else { throw error }
+                waiting.append(next)
+                continue
+            }
             if replacesRunning(plan) != nil {
-                waiting.append(id)
+                waiting.append(next)
             } else {
                 try await market.installer.perform(plan)
                 updated += plan.steps.map(\.id)
             }
         }
-        if !waiting.isEmpty { openSettings() }
+        if !waiting.isEmpty { showInstalled() }
         return try .init(updated: updated.map(status), waiting: waiting.map(status))
     }
 
@@ -301,7 +315,7 @@ private struct PluginsPanelSection: View {
                     }
                 }
                 if let notice {
-                    Button(action: module.openSettings) {
+                    Button(action: module.showInstalled) {
                         Label { Text(verbatim: notice.text) } icon: {
                             Image(systemName: notice.symbol).foregroundStyle(notice.color)
                         }

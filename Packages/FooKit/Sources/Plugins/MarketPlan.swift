@@ -83,6 +83,20 @@ struct MarketPlanner {
         return plan
     }
 
+    /// Leaves out what would stop another plugin. The user decides about those
+    /// one by one.
+    func updateAll() throws -> MarketPlan {
+        var ids: [String] = [], best: MarketPlan?
+        for id in taken.sorted() where update(for: id) != nil {
+            guard let plan = try? update(ids + [id]), plan.stopped.isEmpty else { continue }
+            (ids, best) = (ids + [id], plan)
+        }
+        guard let best else {
+            throw FooError.failed(tr("Each of these updates would stop another plugin. Update them one by one."))
+        }
+        return best
+    }
+
     private typealias Request = (id: String, version: PluginVersion?, source: String)
 
     private func plan(_ requests: [Request]) throws -> MarketPlan {

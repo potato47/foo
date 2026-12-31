@@ -221,6 +221,17 @@
         }
       }
     },
+    "Each of these updates would stop another plugin. Update them one by one." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这些更新都会使其他插件停止运行，请逐个更新。"
+          }
+        }
+      }
+    },
     "Folder" : {
       "extractionState" : "manual",
       "localizations" : {

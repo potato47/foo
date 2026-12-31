@@ -54,6 +54,10 @@ extension PluginMarket {
         try question(.update, planner.update(ids))
     }
 
+    func updatingAll() throws -> PluginQuestion {
+        try question(.update, planner.updateAll())
+    }
+
     func reinstalling(_ id: String) throws -> PluginQuestion {
         try question(.reinstall, planner.reinstall(id))
     }
