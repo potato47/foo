@@ -69,7 +69,7 @@ struct CommandLineTests {
 
     @Test func `lists the arguments of plugins`() {
         let plugins = [
-            PluginInfo(id: "game", name: "Game", version: nil, hasPage: false, interfaces: [
+            PluginInfo(id: "game", name: "Game", version: nil, interfaces: [
                 .init(name: "status", description: "Status", arguments: nil),
                 .init(name: "set", description: "Changes it", arguments: [
                     .init(name: "path", type: .string, required: true, description: "Folder"),
@@ -77,17 +77,18 @@ struct CommandLineTests {
                     .init(name: "on", type: .boolean),
                 ]),
             ]),
-            PluginInfo(id: "x", name: "X", version: nil, hasPage: false, interfaces: [
+            PluginInfo(id: "x", name: "X", version: nil, interfaces: [
                 .init(name: "get", description: "Reads it", arguments: []),
-            ]),
+            ], views: [.init(id: "main", title: "X")]),
         ]
         #expect(Plugin.List.describe(plugins) == """
-        game  status  Status
-        game  set     Changes it
-                path  string   \(text("Folder (required)", "Folder（必填）"))
-                side  string   \(text("a | b, default a", "a | b，默认 a"))
-                on    boolean
-        x     get     Reads it
+        call  game  status  Status
+        call  game  set     Changes it
+                      path  string   \(text("Folder (required)", "Folder（必填）"))
+                      side  string   \(text("a | b, default a", "a | b，默认 a"))
+                      on    boolean
+        call  x     get     Reads it
+        open  x     main    X
         """)
     }
 

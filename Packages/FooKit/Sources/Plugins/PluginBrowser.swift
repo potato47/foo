@@ -5,20 +5,20 @@ import FooUI
 import Observation
 import WebKit
 
-/// The page of one plugin.
+/// The page of one view.
 @Observable
 final class PluginBrowser {
     let page: WebPage
+    /// Nil while the plugin does not run.
+    private(set) var source: PluginSource?
     /// Why the page could not be loaded.
     private(set) var problem: String?
 
-    @ObservationIgnored private let path: String
     @ObservationIgnored private let cookies: WKHTTPCookieStore
     @ObservationIgnored private let navigator = Navigator()
     @ObservationIgnored private let dialogs: Dialogs
 
     init(_ manifest: PluginManifest) {
-        path = manifest.page?.path ?? "/"
         dialogs = Dialogs(title: manifest.name)
         var configuration = WebPage.Configuration()
         configuration.websiteDataStore = WKWebsiteDataStore(forIdentifier: Self.storeID(of: manifest.id))
@@ -36,13 +36,27 @@ final class PluginBrowser {
         set { dialogs.window = newValue }
     }
 
-    func open(_ endpoint: PluginEndpoint) async {
+    /// Loads the page, unless it is there already.
+    func open(_ source: PluginSource?) async {
+        guard source != self.source else { return }
+        self.source = source
+        navigator.source = source
+        await load()
+    }
+
+    private func load() async {
         problem = nil
-        navigator.endpoint = endpoint
-        guard let url = endpoint.url(path), let cookie = Self.cookie(for: endpoint) else { return }
-        await cookies.setCookie(cookie)
+        let address: URL?
+        switch source {
+        case let .service(endpoint, path):
+            guard let cookie = Self.cookie(for: endpoint) else { return }
+            await cookies.setCookie(cookie)
+            address = endpoint.url(path)
+        case nil: return
+        }
+        guard let address else { return }
         do {
-            for try await event in page.load(url) where event == .finished {
+            for try await event in page.load(address) where event == .finished {
                 break
             }
         } catch {
@@ -52,7 +66,7 @@ final class PluginBrowser {
     }
 
     func reload() {
-        page.reload()
+        if problem == nil { page.reload() } else { Task { await load() } }
     }
 
     /// Plugins do not see the data of each other. The identifier has to stay the
@@ -87,14 +101,14 @@ final class PluginBrowser {
 /// Where a link leads.
 enum PluginNavigation: Equatable {
     case allow
-    /// It wants a new window, but a plugin has only one.
+    /// It wants a new window, but a view has only one.
     case openHere
     /// The default browser or mail app opens it.
     case openOutside
     case block
 
-    static func decide(_ url: URL, from endpoint: PluginEndpoint?, isNewWindow: Bool) -> PluginNavigation {
-        if endpoint?.contains(url) == true { return isNewWindow ? .openHere : .allow }
+    static func decide(_ url: URL, from source: PluginSource?, isNewWindow: Bool) -> PluginNavigation {
+        if source?.contains(url) == true { return isNewWindow ? .openHere : .allow }
         switch url.scheme?.lowercased() {
         case "about": return isNewWindow ? .block : .allow
         // Never another scheme, because it could start any app.
@@ -105,7 +119,7 @@ enum PluginNavigation: Equatable {
 }
 
 private final class Navigator: WebPage.NavigationDeciding {
-    var endpoint: PluginEndpoint?
+    var source: PluginSource?
     var openHere: (URL) -> Void = { _ in }
 
     func decidePolicy(
@@ -118,7 +132,7 @@ private final class Navigator: WebPage.NavigationDeciding {
         // A frame inside of the page.
         if let target = action.target, !target.isMainFrame { return .allow }
         guard let url = action.request.url else { return .cancel }
-        switch PluginNavigation.decide(url, from: endpoint, isNewWindow: action.target == nil) {
+        switch PluginNavigation.decide(url, from: source, isNewWindow: action.target == nil) {
         case .allow: return .allow
         case .openHere: openHere(url)
         case .openOutside: NSWorkspace.shared.open(url)

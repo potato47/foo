@@ -6,6 +6,7 @@ import SwiftUI
 
 struct PluginsSettings: View {
     let store: PluginStore
+    let show: (PluginManifest.View, ActivePlugin) -> Void
     @State private var isConfirming = false
     /// The plugin that the user is about to turn on. Kept until the next one,
     /// because the question shows its name while it fades out.
@@ -15,7 +16,7 @@ struct PluginsSettings: View {
         Form {
             Section {
                 ForEach(store.installed) { plugin in
-                    PluginRow(plugin: plugin, store: store) {
+                    PluginRow(plugin: plugin, store: store, show: show) {
                         candidate = plugin
                         isConfirming = true
                     }
@@ -25,7 +26,7 @@ struct PluginsSettings: View {
                 }
             } footer: {
                 Text(tr(
-                    "A plugin is a folder with a plugin.json. It runs in the background while it is turned on, without the permissions of Foo.",
+                    "A plugin is a folder with a plugin.json. What it runs does not get the permissions of Foo.",
                 ))
                 .foregroundStyle(.secondary)
             }
@@ -44,13 +45,19 @@ struct PluginsSettings: View {
             Button(tr("Turn On")) { store.change(plugin, isEnabled: true) }
             Button(tr("Cancel"), role: .cancel) {}
         } message: { plugin in
-            let question = tr(
-                "Foo will run “\(plugin.manifest?.command.joined(separator: " ") ?? "")” in the background, as you. Turn on only plugins that you trust.",
-            )
-            let effects = (plugin.manifest?.permissions ?? []).sorted().map { "• \($0.permissionEffect)" }
-            Text(verbatim: ([question] + (effects.isEmpty ? [] : [effects.joined(separator: "\n")]))
-                .joined(separator: "\n\n"))
+            Text(verbatim: Self.question(plugin.manifest))
         }
+    }
+
+    /// Everything that the user agrees to.
+    private static func question(_ manifest: PluginManifest?) -> String {
+        guard let manifest else { return "" }
+        var effects: [String] = []
+        if let service = manifest.service {
+            effects.append(tr("It runs “\(service.command.joined(separator: " "))” in the background, as you."))
+        }
+        effects += manifest.permissions.sorted().map(\.permissionEffect)
+        return (effects.map { "• \($0)" } + ["", tr("Turn on only plugins that you trust.")]).joined(separator: "\n")
     }
 }
 
@@ -63,10 +70,11 @@ private extension PluginStore {
 private struct PluginRow: View {
     let plugin: InstalledPlugin
     let store: PluginStore
+    let show: (PluginManifest.View, ActivePlugin) -> Void
     let turnOn: () -> Void
 
-    private var service: PluginService? {
-        plugin.manifest.flatMap { store.services[$0.id] }
+    private var active: ActivePlugin? {
+        plugin.manifest.flatMap { store.active[$0.id] }
     }
 
     var body: some View {
@@ -101,9 +109,7 @@ private struct PluginRow: View {
             }
             .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 8)
-            if let service, service.manifest.page != nil {
-                Button(tr("Open")) { PluginWindow.show(service.manifest, in: store) }
-            }
+            if let active { openButton(active) }
             Menu(tr("More"), systemImage: "ellipsis", content: { actions })
                 .menuStyle(.button)
                 .menuIndicator(.hidden)
@@ -115,8 +121,22 @@ private struct PluginRow: View {
         .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 4 }
     }
 
+    @ViewBuilder private func openButton(_ plugin: ActivePlugin) -> some View {
+        let views = plugin.manifest.views
+        if views.count > 1 {
+            Menu(tr("Open")) {
+                ForEach(views) { view in
+                    Button(view.title, systemImage: view.symbol) { show(view, plugin) }
+                }
+            }
+            .fixedSize()
+        } else if let view = views.first {
+            Button(tr("Open")) { show(view, plugin) }
+        }
+    }
+
     private var isEnabled: Binding<Bool> {
-        Binding { service != nil } set: { isOn in
+        Binding { active != nil } set: { isOn in
             if isOn { turnOn() } else { store.change(plugin, isEnabled: false) }
         }
     }
@@ -125,9 +145,10 @@ private struct PluginRow: View {
         if let problem = plugin.problem {
             Text(verbatim: problem).foregroundStyle(.red)
         } else {
-            switch service?.state {
+            switch active?.service?.state {
+            case nil where active != nil: Text(tr("On")).foregroundStyle(.green)
             case .running: Text(tr("Running")).foregroundStyle(.green)
-            case .starting: Text(verbatim: service?.crash ?? tr("Starting…")).foregroundStyle(.secondary)
+            case .starting: Text(verbatim: active?.service?.crash ?? tr("Starting…")).foregroundStyle(.secondary)
             case let .failed(problem): Text(verbatim: problem).foregroundStyle(.red)
             case .stopped, nil:
                 if let id = plugin.manifest?.id, store.changed.contains(id) {
@@ -140,9 +161,11 @@ private struct PluginRow: View {
     }
 
     @ViewBuilder private var actions: some View {
-        if let service {
-            Button(tr("Restart"), systemImage: "arrow.clockwise") { Task { await service.restart() } }
-            Button(tr("Show Log"), systemImage: "doc.text", action: service.showLog)
+        if let active {
+            if let service = active.service {
+                Button(tr("Restart"), systemImage: "arrow.clockwise") { Task { await service.restart() } }
+            }
+            Button(tr("Show Log"), systemImage: "doc.text", action: active.storage.showLog)
             Divider()
         }
         Button(tr("Show in Finder"), systemImage: "folder") {

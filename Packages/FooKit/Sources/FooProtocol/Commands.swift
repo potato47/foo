@@ -646,18 +646,29 @@ public struct PluginInfo: Codable, Sendable, Equatable {
         }
     }
 
+    /// A page that Foo can show.
+    public struct View: Codable, Sendable, Equatable {
+        public let id: String
+        public let title: String
+
+        public init(id: String, title: String) {
+            self.id = id
+            self.title = title
+        }
+    }
+
     public let id: String
     public let name: String
     public let version: String?
-    public let hasPage: Bool
     public let interfaces: [Interface]
+    public let views: [View]
 
-    public init(id: String, name: String, version: String?, hasPage: Bool, interfaces: [Interface]) {
+    public init(id: String, name: String, version: String?, interfaces: [Interface] = [], views: [View] = []) {
         self.id = id
         self.name = name
         self.version = version
-        self.hasPage = hasPage
         self.interfaces = interfaces
+        self.views = views
     }
 }
 
@@ -700,18 +711,21 @@ public struct PluginCallCommand: RemoteCommand, Codable {
     }
 }
 
-/// Shows the window with the page of a plugin.
+/// Shows a view of a plugin.
 public struct PluginOpenCommand: RemoteCommand, Codable {
     public typealias Response = Acknowledgement
     public static let module = APIModule.plugin
     public static let action = "open"
     public let plugin: String
-    public init(plugin: String) {
+    /// The first one of the plugin if left out.
+    public let view: String?
+    public init(plugin: String, view: String? = nil) {
         self.plugin = plugin
+        self.view = view
     }
 
     public var auditDetail: String? {
-        plugin
+        [plugin, view].compactMap(\.self).joined(separator: " ")
     }
 }
 
@@ -719,6 +733,8 @@ public struct PluginOpenCommand: RemoteCommand, Codable {
 public struct PluginStatus: Codable, Sendable, Equatable {
     public enum State: String, Codable, Sendable {
         case off, starting, running, failed
+        /// Turned on, but it has no service that could run.
+        case on
         /// The program or its folder is not the one that the user has agreed to.
         case changed
         /// `plugin.json` has a mistake.

@@ -1,9 +1,9 @@
 import AppKit
 import FooCore
 
-/// What the user has chosen for the window of one plugin. It is the same the next
-/// time the window opens.
-final class PluginWindowOptions {
+/// What the user has chosen for one view. It is the same the next time the view
+/// opens.
+final class PluginViewOptions {
     private let pinned: SettingKey<Bool>
     private let appearance: SettingKey<Appearance>
     private let settings: SettingsStore
@@ -12,9 +12,9 @@ final class PluginWindowOptions {
         didSet { apply() }
     }
 
-    init(_ id: String, settings: SettingsStore = .shared) {
-        pinned = .init("plugin.\(id).pinned", default: false)
-        appearance = .init("plugin.\(id).appearance", default: .system)
+    init(_ id: PluginViewID, settings: SettingsStore = .shared) {
+        pinned = .init("\(id.name).pinned", default: false)
+        appearance = .init("\(id.name).appearance", default: .system)
         self.settings = settings
     }
 

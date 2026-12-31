@@ -1,13 +1,13 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "A plugin is a folder with a plugin.json. It runs in the background while it is turned on, without the permissions of Foo." : {
+    "A plugin is a folder with a plugin.json. What it runs does not get the permissions of Foo." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "插件是一个包含 plugin.json 的文件夹。启用后在后台运行，不会获得 Foo 的系统权限。"
+            "value" : "插件是一个包含 plugin.json 的文件夹。它运行的程序不会获得 Foo 的系统权限。"
           }
         }
       }
@@ -52,17 +52,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "文件夹"
-          }
-        }
-      }
-    },
-    "Foo will run “%@” in the background, as you. Turn on only plugins that you trust." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Foo 将以你的身份在后台运行“%@”。请只启用你信任的插件。"
           }
         }
       }
@@ -133,6 +122,17 @@
         }
       }
     },
+    "It runs “%@” in the background, as you." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以你的身份在后台运行“%@”。"
+          }
+        }
+      }
+    },
     "Its program, folder or permissions have changed. Turn it on again to allow this." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -195,6 +195,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "未启用"
+          }
+        }
+      }
+    },
+    "On" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已启用"
           }
         }
       }
@@ -397,6 +408,17 @@
         }
       }
     },
+    "The log is empty." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "日志是空的。"
+          }
+        }
+      }
+    },
     "The page could not be loaded." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -474,6 +496,17 @@
         }
       }
     },
+    "The plugin offers nothing. It needs “service” or “views”." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "插件没有提供任何内容，需要有“service”或“views”。"
+          }
+        }
+      }
+    },
     "The plugin “%@” has no interface “%@”." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -485,13 +518,24 @@
         }
       }
     },
-    "The plugin “%@” has no page." : {
+    "The plugin “%@” has no view “%@”." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "插件“%@”没有页面。"
+            "value" : "插件“%@”没有视图“%@”。"
+          }
+        }
+      }
+    },
+    "The plugin “%@” has no views." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "插件“%@”没有视图。"
           }
         }
       }
@@ -573,28 +617,6 @@
         }
       }
     },
-    "There is more than one argument named “%@”." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "有多个名为“%@”的参数。"
-          }
-        }
-      }
-    },
-    "There is more than one interface named “%@”." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "有多个名为“%@”的接口。"
-          }
-        }
-      }
-    },
     "There is no free port." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -650,6 +672,17 @@
         }
       }
     },
+    "Turn on only plugins that you trust." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请只启用你信任的插件。"
+          }
+        }
+      }
+    },
     "Turn on “%@”?" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -672,6 +705,17 @@
         }
       }
     },
+    "“%@” contains “%@” more than once." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@”中有多个“%@”。"
+          }
+        }
+      }
+    },
     "“%@” has the wrong type." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -690,6 +734,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "“%@”不能为空。"
+          }
+        }
+      }
+    },
+    "“%@” is not a member of plugin.json. Possible: %@." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "plugin.json 中不能有“%@”，可用的字段有：%@。"
           }
         }
       }
@@ -727,13 +782,13 @@
         }
       }
     },
-    "“%@” is not a valid name for an interface." : {
+    "“%@” is not a valid name in “%@”." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "“%@”不能用作接口名称。"
+            "value" : "“%@”不能用作“%@”中的名称。"
           }
         }
       }
@@ -745,6 +800,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "“%@”不是有效的路径，必须以单个斜杠开头。"
+          }
+        }
+      }
+    },
+    "“%@” needs a “service”." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@”需要有“service”。"
           }
         }
       }

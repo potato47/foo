@@ -16,7 +16,19 @@ struct InstalledPlugin: Identifiable {
     }
 }
 
-/// The plugins in the folder of Foo, and the services of those that are turned on.
+/// A plugin that is turned on.
+struct ActivePlugin: Identifiable {
+    let manifest: PluginManifest
+    let folder: URL
+    let storage: PluginStorage
+    let service: PluginService?
+
+    var id: String {
+        manifest.id
+    }
+}
+
+/// The plugins in the folder of Foo, and those that are turned on.
 @Observable
 final class PluginStore {
     /// What Foo remembers about a plugin.
@@ -29,14 +41,14 @@ final class PluginStore {
 
     let folder: URL
     private(set) var installed: [InstalledPlugin] = []
-    private(set) var services: [String: PluginService] = [:]
+    private(set) var active: [String: ActivePlugin] = [:]
     /// The plugins that wait for a new question.
     private(set) var changed: Set<String> = []
     static var changeNote: String {
         tr("Its program, folder or permissions have changed. Turn it on again to allow this.")
     }
 
-    /// Runs after plugins have come or gone.
+    /// Runs after plugins have come or gone, or have changed what they offer.
     @ObservationIgnored var didChange: () -> Void = {}
 
     @ObservationIgnored private let support: URL
@@ -73,7 +85,7 @@ final class PluginStore {
         let leftovers = records.compactMapValues(\.process)
         reload()
         // The others end when their service starts again.
-        for (id, process) in leftovers where services[id] == nil {
+        for (id, process) in leftovers where active[id]?.service == nil {
             change(id) { $0.process = nil }
             Task { await SidecarProcess.endLeftover(process) }
         }
@@ -82,8 +94,8 @@ final class PluginStore {
     // MARK: Plugins
 
     /// The plugins that are turned on, in the order of the list.
-    var enabled: [PluginManifest] {
-        installed.compactMap(\.manifest).filter { services[$0.id] != nil }
+    var enabled: [ActivePlugin] {
+        installed.compactMap { $0.manifest.flatMap { active[$0.id] } }
     }
 
     /// Reads the folder again. Services whose files have changed start again.
@@ -92,7 +104,7 @@ final class PluginStore {
         approvals.load()
         let known = installed.compactMap { plugin in plugin.manifest.map { ($0, plugin.folder) } }
         let ids = Set(known.map(\.0.id))
-        for id in services.keys where !ids.contains(id) {
+        for id in active.keys where !ids.contains(id) {
             remove(id)
         }
         // A plugin that comes back later is off. A manifest that cannot be read is
@@ -114,18 +126,13 @@ final class PluginStore {
                 remove(manifest.id)
                 continue
             }
-            if let service = services[manifest.id] {
-                if service.manifest == manifest, service.folder == folder { continue }
-                add(manifest, folder, after: service)
-            } else {
-                add(manifest, folder)
-            }
+            add(manifest, folder)
         }
         didChange()
     }
 
     func setEnabled(_ isEnabled: Bool, _ plugin: InstalledPlugin) throws {
-        guard let manifest = plugin.manifest, isEnabled != (services[manifest.id] != nil) else { return }
+        guard let manifest = plugin.manifest, isEnabled != (active[manifest.id] != nil) else { return }
         let approval = PluginApprovals.Approval(manifest, folder: Self.realPath(plugin.folder))
         try approvals.set(isEnabled ? approval : nil, for: manifest.id)
         changed.remove(manifest.id)
@@ -155,9 +162,9 @@ final class PluginStore {
         return plugin
     }
 
-    /// Ends all programs, before Foo quits.
+    /// Ends all services, before Foo quits.
     func stop() async {
-        let stopping = services.values.map { service in Task { await service.stop() } }
+        let stopping = active.values.compactMap(\.service).map { service in Task { await service.stop() } }
         for task in stopping + Array(ending.values) {
             await task.value
         }
@@ -168,12 +175,29 @@ final class PluginStore {
     /// The one that uses the port has to end first.
     @ObservationIgnored private var ending: [String: Task<Void, Never>] = [:]
 
-    private func add(_ manifest: PluginManifest, _ folder: URL, after previous: PluginService? = nil) {
+    /// Also replaces an earlier version of the same plugin.
+    private func add(_ manifest: PluginManifest, _ folder: URL) {
+        let id = manifest.id, storage = PluginStorage(of: id, in: support), previous = active[id]
+        var service = previous?.service
+        // The service knows nothing about views, so it goes on when only those change.
+        let isSame = previous.map { previous in
+            previous.folder == folder && previous.manifest.name == manifest.name
+                && previous.manifest.permissions == manifest.permissions
+                && previous.manifest.service?.command == manifest.service?.command
+        } ?? false
+        if !isSame {
+            service.map(end)
+            service = manifest.service.map { makeService($0.command, of: manifest, in: folder, storage) }
+        }
+        active[id] = ActivePlugin(manifest: manifest, folder: folder, storage: storage, service: service)
+    }
+
+    private func makeService(
+        _ command: [String], of manifest: PluginManifest, in folder: URL, _ storage: PluginStorage,
+    ) -> PluginService {
         let id = manifest.id
-        if let previous { end(previous) }
-        let service = PluginService(manifest: manifest, folder: folder, host: PluginService.Host(
-            data: support.appending(path: "PluginData").appending(path: id, directoryHint: .isDirectory),
-            log: support.appending(path: "PluginLogs").appending(path: "\(id).log"),
+        let service = PluginService(id: id, command: command, folder: folder, host: PluginService.Host(
+            storage: storage,
             path: { [unowned self] in await shellPath() },
             choosePort: { [unowned self] in await choosePort(for: id) },
             grant: { [api] in
@@ -183,7 +207,6 @@ final class PluginStore {
             withdraw: { [api] in api.withdraw($0.token) },
             didLaunch: { [unowned self] process in change(id) { $0.process = process } },
         ), timing: timing)
-        services[id] = service
         let ending = ending[id], leftover = records[id]?.process
         service.start { [timing] in
             if let ending {
@@ -192,15 +215,15 @@ final class PluginStore {
                 await SidecarProcess.endLeftover(leftover, grace: timing.grace)
             }
         }
+        return service
     }
 
     private func remove(_ id: String) {
-        guard let service = services.removeValue(forKey: id) else { return }
-        end(service)
+        active.removeValue(forKey: id)?.service.map(end)
     }
 
     private func end(_ service: PluginService) {
-        let id = service.manifest.id, previous = ending[id]
+        let id = service.id, previous = ending[id]
         ending[id] = Task {
             await previous?.value
             await service.stop()

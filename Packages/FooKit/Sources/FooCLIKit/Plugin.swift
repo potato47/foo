@@ -43,8 +43,7 @@ struct Plugin: AsyncParsableCommand {
 
     struct List: FooSubcommand {
         static let configuration = CommandConfiguration(abstract: text(
-            "List the plugins that are turned on, with their interfaces and arguments.",
-            "列出已启用的插件、接口和参数。",
+            "List the plugins that are turned on, with what they offer.", "列出已启用的插件和它们提供的内容。",
         ))
         @OptionGroup var options: GlobalOptions
         func run() async throws {
@@ -57,16 +56,15 @@ struct Plugin: AsyncParsableCommand {
             }
         }
 
-        /// A line for each interface, followed by its arguments.
+        /// A line for everything that a plugin offers, beginning with the command
+        /// of `foo plugin` that uses it. The arguments of an interface follow.
         static func describe(_ plugins: [PluginInfo]) -> String {
             let entries: [(row: [String], arguments: [PluginInfo.Argument])] = plugins.flatMap { plugin in
-                plugin.interfaces.map { ([plugin.id, $0.name, $0.description ?? ""], $0.arguments ?? []) }
-                    + (plugin.hasPage ? [([plugin.id, "-", text(
-                        "Has a page, see `foo plugin open`", "有页面，见 `foo plugin open`",
-                    )], [])] : [])
+                plugin.interfaces.map { (["call", plugin.id, $0.name, $0.description ?? ""], $0.arguments ?? []) }
+                    + plugin.views.map { (["open", plugin.id, $0.id, $0.title], []) }
             }
             // Below the name of the interface, a little further to the right.
-            let indent = String(repeating: " ", count: (plugins.map(\.id.count).max() ?? 0) + 4)
+            let indent = String(repeating: " ", count: 6 + (plugins.map(\.id.count).max() ?? 0) + 4)
             return zip(Console.lines(entries.map(\.row)), entries).flatMap { line, entry in
                 [line] + Console.lines(entry.arguments.map(describe)).map { indent + $0 }
             }.joined(separator: "\n")
@@ -149,16 +147,20 @@ struct Plugin: AsyncParsableCommand {
 
     struct Open: FooSubcommand {
         static let configuration = CommandConfiguration(
-            abstract: text("Open the window of a plugin.", "打开插件的窗口。"),
+            abstract: text("Open a view of a plugin.", "打开插件的视图。"),
             discussion: text(
-                "Brings the window to the front if it is open already.", "窗口已经打开时，把它带到最前面。",
+                "Brings the view to the front if it is open already.", "视图已经打开时，把它带到最前面。",
             ),
         )
         @Argument(help: ArgumentHelp(text("Plugin from `foo plugin list`.", "插件，见 `foo plugin list`。")))
         var plugin: String
+        @Argument(help: ArgumentHelp(text(
+            "View from `foo plugin list`. By default the first one.", "视图，见 `foo plugin list`。省略时打开第一个。",
+        )))
+        var view: String?
         @OptionGroup var options: GlobalOptions
         func run() async throws {
-            try await send(PluginOpenCommand(plugin: plugin)) { _ in nil }
+            try await send(PluginOpenCommand(plugin: plugin, view: view)) { _ in nil }
         }
     }
 
@@ -204,8 +206,8 @@ struct Plugin: AsyncParsableCommand {
         static let configuration = CommandConfiguration(
             abstract: text("Show all plugins and what is wrong with them.", "显示所有插件的状态和问题。"),
             discussion: text(
-                "The state is off, starting, running, failed, changed or invalid.",
-                "状态为 off（未启用）、starting（正在启动）、running（运行中）、failed（出错）、"
+                "The state is off, on (it has no service), starting, running, failed, changed or invalid.",
+                "状态为 off（未启用）、on（已启用，没有服务）、starting（正在启动）、running（运行中）、failed（出错）、"
                     + "changed（内容已更改，需要重新启用）或 invalid（plugin.json 有误）。",
             ),
         )
@@ -217,7 +219,7 @@ struct Plugin: AsyncParsableCommand {
 
     struct Restart: FooSubcommand {
         static let configuration = CommandConfiguration(
-            abstract: text("Read plugin.json again and restart the plugin.", "重新读取 plugin.json，并重新启动插件。"),
+            abstract: text("Read the files of the plugin again and restart it.", "重新读取插件的文件，并重新启动插件。"),
             discussion: text(
                 "Returns when the plugin runs, or fails when it ends. Then see `foo plugin log`.",
                 "插件运行后返回；启动失败时报告错误，详情见 `foo plugin log`。",

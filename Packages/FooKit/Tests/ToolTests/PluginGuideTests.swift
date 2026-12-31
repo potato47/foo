@@ -15,12 +15,13 @@ struct PluginGuideTests {
     @Test func `the example is valid`() throws {
         let manifest = try PluginManifest(data: Data(PluginGuide.manifest.utf8))
         #expect(manifest.symbol == "hand.wave")
-        #expect(manifest.page?.path == "/")
-        #expect(manifest.interfaces.map(\.path).allSatisfy(PluginGuide.server.contains))
-        #expect(manifest.interfaces.first?.arguments == [
+        #expect(manifest.views.map(\.path) == ["/"])
+        let service = try #require(manifest.service)
+        #expect(service.interfaces.map(\.path).allSatisfy(PluginGuide.server.contains))
+        #expect(service.interfaces.first?.arguments == [
             .init(name: "name", type: .string, required: true, description: "Who to greet"),
         ])
-        #expect(manifest.command.allSatisfy(PluginGuide.test.contains))
+        #expect(service.command.allSatisfy(PluginGuide.test.contains))
         #expect(PluginGuide.server.contains(PluginEndpoint.cookieName))
         // The guide says which host gets the cookie.
         #expect(PluginEndpoint(port: 1, secret: "").url("/")?.host() == "localhost")
@@ -46,7 +47,7 @@ struct PluginGuideTests {
             usage: AIUsage(file: folder.appending(path: "usage.json")),
         )
         let modules: [any FooModule] = [
-            ScreenshotModule(), RecordingModule(), LibraryModule { _ in }, PluginsModule(store: plugins), ai,
+            ScreenshotModule(), RecordingModule(), LibraryModule { _ in }, PluginsModule(store: plugins, slots: []), ai,
             RemoteUIModule(isBlocked: { false }, willShow: {}),
         ]
         for module in modules {

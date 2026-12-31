@@ -24,6 +24,12 @@ private final class TemporaryFolder {
     }
 }
 
+private extension PluginStore {
+    var services: [String: PluginService] {
+        active.compactMapValues(\.service)
+    }
+}
+
 /// Waits up to ten seconds.
 private func wait(until condition: () -> Bool) async throws {
     for _ in 0 ..< 1000 where !condition() {
@@ -38,18 +44,46 @@ private func isAlive(_ pid: Int32) -> Bool {
 
 struct PluginManifestTests {
     private func manifest(_ changes: [String: Any] = [:]) throws -> PluginManifest {
-        let file: [String: Any] = ["id": "a", "name": "A", "command": ["./run"]]
+        let file: [String: Any] = ["id": "a", "name": "A", "service": ["command": ["./run"]]]
         return try PluginManifest(data: JSONSerialization.data(withJSONObject: file.merging(changes) { $1 }))
+    }
+
+    private func service(_ changes: [String: Any]) throws -> PluginManifest.Service {
+        let service = ["command": ["./run"]].merging(changes) { $1 }
+        return try #require(try manifest(["service": service]).service)
+    }
+
+    private func view(_ changes: [String: Any] = [:]) throws -> PluginManifest.View {
+        let view = ["id": "main", "path": "/"].merging(changes) { $1 }
+        return try #require(try manifest(["views": [view]]).views.first)
     }
 
     @Test func `fills in what is left out`() throws {
         let small = try manifest()
-        #expect(small.page == nil && small.interfaces.isEmpty && small.version == nil)
+        #expect(small.views.isEmpty && small.service?.interfaces.isEmpty == true && small.version == nil)
         #expect(small.symbol == "puzzlepiece.extension")
-        #expect(try manifest(["page": [String: Any]()]).page == .init(path: "/", size: CGSize(width: 900, height: 640)))
         #expect(try manifest(["symbol": "number"]).symbol == "number")
         #expect(try manifest(["symbol": "no such symbol"]).symbol == "puzzlepiece.extension")
-        #expect(try manifest(["page": ["width": 1, "height": 1e9]]).page?.size == CGSize(width: 240, height: 4000))
+        let view = try view()
+        #expect(view.title == "A" && view.symbol == "puzzlepiece.extension" && view.path == "/")
+        #expect(view.size == CGSize(width: 900, height: 640))
+        #expect(try self.view(["width": 1, "height": 1e9]).size == CGSize(width: 240, height: 4000))
+        #expect(try self.view(["title": "B", "symbol": "number"]).symbol == "number")
+    }
+
+    /// The members of the older format are only unknown ones.
+    @Test(arguments: ["command", "page", "interfaces", "colour"]) func `names what it does not know`(name: String) {
+        #expect { try manifest([name: ["a"]]) } throws: { error in
+            error.localizedDescription.contains("“\(name)”") && error.localizedDescription.contains("views")
+        }
+        #expect(throws: Never.self) { try manifest(["$schema": "https://example.com/plugin.json"]) }
+    }
+
+    @Test func `has to offer something`() {
+        #expect(throws: FooError.self) { try PluginManifest(data: Data(#"{"id":"a","name":"A"}"#.utf8)) }
+        // Nobody would answer this address.
+        let file = #"{"id":"a","name":"A","views":[{"id":"main","path":"/"}]}"#
+        #expect(throws: FooError.self) { try PluginManifest(data: Data(file.utf8)) }
     }
 
     @Test(arguments: ["", "A", "a b", "../a", "a/b", "-a", "a..b", "a.", "ä", String(repeating: "a", count: 65)])
@@ -64,18 +98,22 @@ struct PluginManifestTests {
     /// The path is appended to the address, so it could name another host.
     @Test(arguments: ["", "a", "@example.com/", "//example.com", "/\\example.com", "http://example.com"])
     func `rejects A path`(path: String) {
-        #expect(throws: FooError.self) { try manifest(["page": ["path": path]]) }
-        #expect(throws: FooError.self) { try manifest(["interfaces": [["name": "a", "path": path]]]) }
+        #expect(throws: FooError.self) { try view(["path": path]) }
+        #expect(throws: FooError.self) { try service(["interfaces": [["name": "a", "path": path]]]) }
     }
 
     @Test func `rejects other mistakes`() {
         #expect(throws: FooError.self) { try manifest(["name": " "]) }
-        #expect(throws: FooError.self) { try manifest(["command": [String]()]) }
-        #expect(throws: FooError.self) { try manifest(["command": "node server.js"]) }
-        #expect(throws: FooError.self) { try manifest(["command": ["a\0b"]]) }
-        #expect(throws: FooError.self) { try manifest(["interfaces": [["name": "a b", "path": "/"]]]) }
+        #expect(throws: FooError.self) { try service(["command": [String]()]) }
+        #expect(throws: FooError.self) { try service(["command": "node server.js"]) }
+        #expect(throws: FooError.self) { try service(["command": ["a\0b"]]) }
+        #expect(throws: FooError.self) { try service(["interfaces": [["name": "a b", "path": "/"]]]) }
+        #expect(throws: FooError.self) { try view(["id": "a/b"]) }
+        #expect(throws: FooError.self) { try view(["title": " "]) }
         let twice = ["name": "a", "path": "/"]
-        #expect(throws: FooError.self) { try manifest(["interfaces": [twice, twice]]) }
+        #expect(throws: FooError.self) { try service(["interfaces": [twice, twice]]) }
+        let views = [["id": "a", "path": "/"], ["id": "a", "path": "/b"]]
+        #expect(throws: FooError.self) { try manifest(["views": views]) }
         #expect(throws: FooError.self) { try PluginManifest(data: Data("{".utf8)) }
     }
 
@@ -83,7 +121,7 @@ struct PluginManifestTests {
         func arguments(_ arguments: Any?) throws -> [PluginInfo.Argument]? {
             var interface: [String: Any] = ["name": "a", "path": "/"]
             interface["arguments"] = arguments
-            return try #require(try manifest(["interfaces": [interface]]).interfaces.first).arguments
+            return try #require(try service(["interfaces": [interface]]).interfaces.first).arguments
         }
         // Saying nothing is not the same as taking nothing.
         #expect(try arguments(nil) == nil)
@@ -310,10 +348,18 @@ struct PluginStoreTests {
         }
     }
 
-    private func write(_ folder: String, id: String? = nil, name: String = "Test", _ script: String) throws {
+    private func write(
+        _ folder: String,
+        id: String? = nil,
+        name: String = "Test",
+        views: [[String: String]] = [],
+        _ script: String,
+    ) throws {
         let url = support.url.appending(path: "Plugins/\(folder)")
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
-        let file: [String: Any] = ["id": id ?? folder, "name": name, "command": ["sh", "-c", script], "page": [:]]
+        let file: [String: Any] = [
+            "id": id ?? folder, "name": name, "service": ["command": ["sh", "-c", script]], "views": views,
+        ]
         try JSONSerialization.data(withJSONObject: file).write(to: url.appending(path: "plugin.json"))
     }
 
@@ -402,7 +448,7 @@ struct PluginStoreTests {
 
     @Test func `explains why it cannot start`() async throws {
         try write("missing", listen)
-        let file = ["id": "missing", "name": "A", "command": ["no-such-program"]] as [String: Any]
+        let file = ["id": "missing", "name": "A", "service": ["command": ["no-such-program"]]] as [String: Any]
         try JSONSerialization.data(withJSONObject: file)
             .write(to: support.url.appending(path: "Plugins/missing/plugin.json"))
         try write("deaf", "sleep 60")
@@ -441,7 +487,8 @@ struct PluginStoreTests {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         func write(_ permissions: [String]?) throws {
             var file: [String: Any] = [
-                "id": "a", "name": "A", "command": ["sh", "-c", "echo ${FOO_URL-none} ${FOO_TOKEN-none}; \(listen)"],
+                "id": "a", "name": "A",
+                "service": ["command": ["sh", "-c", "echo ${FOO_URL-none} ${FOO_TOKEN-none}; \(listen)"]],
             ]
             file["permissions"] = permissions
             try JSONSerialization.data(withJSONObject: file).write(to: folder.appending(path: "plugin.json"))
@@ -522,7 +569,7 @@ struct PluginStoreTests {
         try write("a", name: "Renamed", listen)
         store.reload()
         let new = try #require(store.services["a"])
-        #expect(new !== old && store.enabled.first?.name == "Renamed")
+        #expect(new !== old && store.enabled.first?.manifest.name == "Renamed")
         try await wait { isRunning(new) && old.state == .stopped }
 
         // Nobody can tell which of the two was meant.
@@ -540,6 +587,18 @@ struct PluginStoreTests {
         try write("a", listen)
         store.reload()
         #expect(store.installed.count == 2 && store.services.isEmpty)
+        await store.stop()
+    }
+
+    /// Editing a view must not lose what the service is doing.
+    @Test func `A service goes on when only the views change`() async throws {
+        try write("a", listen)
+        let store = store()
+        let service = try enable("a", in: store)
+        try write("a", views: [["id": "main", "path": "/"]], listen)
+        store.reload()
+        #expect(store.services["a"] === service && store.changed.isEmpty)
+        #expect(store.active["a"]?.manifest.views.map(\.id) == ["main"])
         await store.stop()
     }
 
@@ -681,8 +740,31 @@ struct PluginsModuleTests {
     private let module: PluginsModule
     private let opened = Opened()
 
-    private final class Opened {
+    /// Remembers what it would show.
+    private final class Opened: PluginViewSlot {
+        var views: [String] = []
         var plugins: [String] = []
+        var reloaded: [String] = []
+
+        func hosts(_: PluginManifest.View) -> Bool {
+            true
+        }
+
+        func isOpen(_: PluginViewID) -> Bool {
+            false
+        }
+
+        func show(_ view: PluginManifest.View, of plugin: ActivePlugin) {
+            views.append(PluginViewID(plugin: plugin.id, view: view.id).name)
+        }
+
+        func update(_ plugins: [ActivePlugin]) {
+            self.plugins = plugins.map(\.id)
+        }
+
+        func reload(_ plugin: ActivePlugin) {
+            reloaded.append(plugin.id)
+        }
     }
 
     init() throws {
@@ -690,8 +772,12 @@ struct PluginsModuleTests {
         for id in ["a", "b", "quiet"] {
             let folder = support.url.appending(path: "Plugins/\(id)")
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            var file: [String: Any] = ["id": id, "name": id.uppercased(), "command": ["perl", "-e", echo]]
-            if id == "quiet" { file["page"] = [:] } else { file["interfaces"] = [["name": "add", "path": "/add"]] }
+            var service: [String: Any] = ["command": ["perl", "-e", echo]]
+            if id != "quiet" { service["interfaces"] = [["name": "add", "path": "/add"]] }
+            var file: [String: Any] = ["id": id, "name": id.uppercased(), "service": service]
+            if id == "quiet" {
+                file["views"] = [["id": "main", "path": "/"], ["id": "more.b", "path": "/b", "title": "More"]]
+            }
             try JSONSerialization.data(withJSONObject: file).write(to: folder.appending(path: "plugin.json"))
         }
         audit = AuditLog(folder: support.url.appending(path: "Audit"))
@@ -700,7 +786,7 @@ struct PluginsModuleTests {
             support: support.url, timing: .init(poll: .milliseconds(10)), approvals: MemoryStorage(),
             api: PluginAPI(router: router),
         ) { "/usr/bin:/bin" }
-        module = PluginsModule(store: store) { [opened] manifest, _ in opened.plugins.append(manifest.id) }
+        module = PluginsModule(store: store, slots: [opened])
         module.register(with: router, settings: .shared)
         try store.installed.forEach { try store.setEnabled(true, $0) }
     }
@@ -739,7 +825,7 @@ struct PluginsModuleTests {
     @Test func `helps to write A plugin, but does not turn it on`() async throws {
         let project = try TemporaryFolder()
         func write(_ script: String) throws {
-            let file: [String: Any] = ["id": "new", "name": "New", "command": ["sh", "run.sh"]]
+            let file: [String: Any] = ["id": "new", "name": "New", "service": ["command": ["sh", "run.sh"]]]
             try JSONSerialization.data(withJSONObject: file).write(to: project.url.appending(path: "plugin.json"))
             try Data(script.utf8).write(to: project.url.appending(path: "run.sh"))
         }
@@ -749,11 +835,12 @@ struct PluginsModuleTests {
         #expect(try await router.send(install).state == .off)
         await fails(restart, .invalidRequest)
         await fails(PluginLogCommand(plugin: "new", lines: 1), .invalidRequest)
-        #expect(store.services["new"] == nil)
+        #expect(store.active["new"] == nil)
 
         // What only the user can do.
         try store.setEnabled(true, #require(store.installed.first { $0.id == "new" }))
         #expect(try await router.send(restart).state == .running)
+        #expect(opened.reloaded == ["new"])
         try write("echo second; echo third; exit 3")
         await #expect { try await router.send(restart) }
             throws: { ($0 as? RemoteError)?.message.contains("3") == true }
@@ -767,40 +854,44 @@ struct PluginsModuleTests {
         await module.stop()
     }
 
-    @Test func `opens the page of A plugin`() async throws {
+    @Test func `opens the views of A plugin`() async throws {
         await fails(PluginOpenCommand(plugin: "a"), .invalidRequest)
-        #expect(opened.plugins.isEmpty)
+        await fails(PluginOpenCommand(plugin: "quiet", view: "other"), .invalidRequest)
+        #expect(opened.views.isEmpty)
         _ = try await router.send(PluginOpenCommand(plugin: "quiet"))
-        #expect(opened.plugins == ["quiet"])
+        _ = try await router.send(PluginOpenCommand(plugin: "quiet", view: "more.b"))
+        #expect(opened.views == ["plugin.quiet/view/main", "plugin.quiet/view/more.b"])
 
         try store.setEnabled(false, #require(store.installed.first { $0.id == "quiet" }))
         await fails(PluginOpenCommand(plugin: "quiet"), .invalidRequest)
-        #expect(opened.plugins == ["quiet"])
+        #expect(opened.views.count == 2 && opened.plugins == ["a", "b"])
         await module.stop()
     }
 
-    @Test func `offers A command only for plugins with A page`() async throws {
-        #expect(module.commands.map(\.id) == ["plugin.quiet"])
+    @Test func `offers A command for each view`() async throws {
+        #expect(module.commands.map(\.id) == ["plugin.quiet/view/main", "plugin.quiet/view/more.b"])
+        #expect(module.commands.map(\.title) == ["QUIET", "More"])
+        #expect(module.commands[0].fullTitle == "QUIET" && module.commands[1].fullTitle.contains("QUIET"))
         #expect(module.available.map(\.id) == ["a", "b", "quiet"])
-        #expect(module.available.map(\.hasPage) == [false, false, true])
+        #expect(module.available.map(\.views.count) == [0, 0, 2])
         let settings = try SettingsStore(defaults: #require(UserDefaults(suiteName: "foo-tests-\(UUID().uuidString)")))
         let registry = CommandRegistry(modules: [module], settings: settings)
         module.commandsDidChange = { registry.commandsDidChange() }
-        #expect(registry.command("plugin.quiet") != nil)
+        #expect(registry.command("plugin.quiet/view/main") != nil)
         try store.installed.forEach { try store.setEnabled(false, $0) }
-        #expect(registry.commands.isEmpty)
+        #expect(registry.commands.isEmpty && opened.plugins.isEmpty)
         await module.stop()
     }
 }
 
-struct PluginWindowOptionsTests {
+struct PluginViewOptionsTests {
     @Test func `are kept for each plugin`() throws {
         let name = "foo-tests-\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: name))
         defer { defaults.removePersistentDomain(forName: name) }
         let settings = SettingsStore(defaults: defaults)
-        func window(_ id: String) -> (PluginWindowOptions, NSWindow) {
-            let options = PluginWindowOptions(id, settings: settings)
+        func window(_ id: String) -> (PluginViewOptions, NSWindow) {
+            let options = PluginViewOptions(.init(plugin: "a", view: id), settings: settings)
             let window = NSWindow()
             options.window = window
             return (options, window)
@@ -827,12 +918,15 @@ struct PluginWindowOptionsTests {
         (true, true, Appearance.system), (false, false, .system), (true, false, .dark), (false, true, .light),
     ])
     func `follow the app when both look the same`(isDark: Bool, isAppDark: Bool, expected: Appearance) {
-        #expect(PluginWindowOptions.appearance(isDark: isDark, isAppDark: isAppDark) == expected)
+        #expect(PluginViewOptions.appearance(isDark: isDark, isAppDark: isAppDark) == expected)
     }
 }
 
 struct PluginBrowserTests {
     private let endpoint = PluginEndpoint(port: 20001, secret: "s3cret")
+    private var source: PluginSource {
+        .service(endpoint, path: "/")
+    }
 
     @Test(arguments: [
         ("http://localhost:20001/a", PluginNavigation.allow, PluginNavigation.openHere),
@@ -845,8 +939,8 @@ struct PluginBrowserTests {
     ])
     func `keeps the window for the plugin`(url: String, same: PluginNavigation, new: PluginNavigation) throws {
         let url = try #require(URL(string: url))
-        #expect(PluginNavigation.decide(url, from: endpoint, isNewWindow: false) == same)
-        #expect(PluginNavigation.decide(url, from: endpoint, isNewWindow: true) == new)
+        #expect(PluginNavigation.decide(url, from: source, isNewWindow: false) == same)
+        #expect(PluginNavigation.decide(url, from: source, isNewWindow: true) == new)
     }
 
     @Test func `sends the secret only to the plugin`() throws {

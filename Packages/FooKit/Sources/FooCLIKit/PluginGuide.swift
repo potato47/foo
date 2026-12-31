@@ -12,18 +12,20 @@ enum PluginGuide {
       "name": "Hello",
       "version": "1.0.0",
       "symbol": "hand.wave",
-      "command": ["bun", "server.ts"],
-      "page": { "path": "/", "width": 420, "height": 320 },
-      "interfaces": [
-        {
-          "name": "greet",
-          "path": "/api/greet",
-          "description": "Greets somebody",
-          "arguments": [
-            { "name": "name", "type": "string", "required": true, "description": "Who to greet" }
-          ]
-        }
-      ]
+      "service": {
+        "command": ["bun", "server.ts"],
+        "interfaces": [
+          {
+            "name": "greet",
+            "path": "/api/greet",
+            "description": "Greets somebody",
+            "arguments": [
+              { "name": "name", "type": "string", "required": true, "description": "Who to greet" }
+            ]
+          }
+        ]
+      },
+      "views": [{ "id": "main", "title": "Hello", "path": "/", "width": 420, "height": 320 }]
     }
     """#
 
@@ -165,12 +167,13 @@ enum PluginGuide {
       "/ai/stream": [body: AIRequest, answer: never];
 
       // "plugin"
-      "/plugin/list": [body: {}, answer: { id: string; name: string; hasPage: boolean; interfaces: unknown[] }[]];
+      "/plugin/list": [body: {}, answer: PluginInfo[]];
       "/plugin/call": [
         body: { plugin: string; interface: string; arguments?: unknown; timeout?: number },
         answer: unknown,
       ];
-      "/plugin/open": [body: { plugin: string }, answer: {}];
+      /** Without `view`, opens the first one. */
+      "/plugin/open": [body: { plugin: string; view?: string }, answer: {}];
       "/plugin/status": [body: {}, answer: PluginStatus[]];
       "/plugin/install": [body: { path: string }, answer: PluginStatus];
       "/plugin/restart": [body: { plugin: string }, answer: PluginStatus];
@@ -219,6 +222,12 @@ enum PluginGuide {
     type File = { path: string; date: string; width: number; height: number; duration?: number };
     /** `timeout` is in seconds. */
     type Question = { message: string; detail?: string; timeout?: number };
+    type PluginInfo = {
+      id: string;
+      name: string;
+      interfaces: { name: string; description?: string; arguments?: unknown[] }[];
+      views: { id: string; title: string }[];
+    };
     type PluginStatus = { id: string; state: string; problem?: string; folder: string };
     type Setting = { key: string; value: string; defaultValue: string; allowed?: string[] };
 
