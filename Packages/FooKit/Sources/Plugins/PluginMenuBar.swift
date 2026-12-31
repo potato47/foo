@@ -182,6 +182,7 @@ final class PluginMenuBarIcon {
         button.attributedTitle = NSAttributedString(string: title.isEmpty ? "" : " \(title)", attributes: [
             .font: NSFont.monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .regular),
         ])
+        panel.title = fullTitle
         button.toolTip = fullTitle
         button.setAccessibilityTitle(fullTitle)
         button.setAccessibilityValue(title.isEmpty ? nil : title)
@@ -212,8 +213,8 @@ private final class PluginPanel: FloatingPanel {
     var didCancel: () -> Void = {}
 
     init() {
-        // Above windows, and below the menus and input methods that the page needs.
-        super.init(level: .statusBar, acceptsKeyboard: true)
+        // Above windows, and below the questions of Foo, menus and input methods.
+        super.init(level: .floating, acceptsKeyboard: true)
         hasShadow = true
     }
 

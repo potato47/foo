@@ -157,7 +157,9 @@ public final class StatusItemPanel: NSObject {
                 return nil
             }
             // The system handles a click on the icon itself.
-            guard !staysOpen, event.window !== item.button?.window, !Self.belongs(event.window, to: panel)
+            guard !staysOpen, event.window !== item.button?.window, !Self.belongs(event.window, to: panel),
+                  // A question of Foo. The content may have asked it, and waits for the answer.
+                  event.window?.level != .modalPanel
             else { return event }
             close()
             return event
@@ -186,7 +188,8 @@ public final class StatusItemPanel: NSObject {
         guard number > 0, let id = CGWindowID(exactly: number),
               let info = CGWindowListCopyWindowInfo(.optionIncludingWindow, id) as? [[CFString: Any]],
               let layer = info.first?[kCGWindowLayer] as? Int else { return false }
-        return layer > panel.level.rawValue
+        // The menu bar and the Dock are no part of it, even if the panel is below them.
+        return layer > max(panel.level.rawValue, NSWindow.Level.statusBar.rawValue)
     }
 }
 

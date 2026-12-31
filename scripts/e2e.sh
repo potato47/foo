@@ -175,7 +175,7 @@ if $foo plugin status | grep -q '^timer  *on '; then
     has "lists a view in the menu bar" "$($foo plugin list --json | tr -d ' \n')" '"placement":"menubar"'
     exits "changes an icon" 0 $foo plugin menubar timer main --title e2e --symbol bell
     exits "unknown symbol" 64 $foo plugin menubar timer main --symbol no.such.symbol
-    exits "title that is too long" 64 $foo plugin menubar timer main --title ${(l:41::x:)}
+    exits "title that is too long" 64 $foo plugin menubar timer main --title $(printf 'x%.0s' {1..41})
     exits "restores the icon" 0 $foo plugin menubar timer main
     exits "restart without a service" 0 $foo plugin restart timer
 else
@@ -300,6 +300,8 @@ near "trimmed duration" $seconds 1.5 0.15
 # Last, because the window stays open and would cover the others.
 if $foo plugin list | grep -q '^open  *counter  *main'; then
     print "Plugin window"
+    # The test windows float, and may be at the same place.
+    for pid in $windows; do kill $pid 2>/dev/null; done
     exits "opens" 0 $foo plugin open counter main
     sleep 1
     # Its page stops while the window is covered by another app.

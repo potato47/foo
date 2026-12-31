@@ -6,6 +6,7 @@ import Foundation
 import Network
 @testable import Plugins
 import Testing
+import WebKit
 
 /// A folder that is deleted at the end of a test.
 private final class TemporaryFolder {
@@ -828,6 +829,18 @@ struct PluginCommandsTests {
 }
 
 struct PluginSiteTests {
+    /// Sends two events and never ends by itself.
+    private struct Endless: StreamingCommand, Codable {
+        typealias Response = Acknowledgement
+        static let module = APIModule.ui
+        static let action = "endless"
+    }
+
+    private final class Flag {
+        var value = false
+    }
+
+    private let ended = Flag()
     private let folder: TemporaryFolder
     private let api: PluginAPI
     private let manifest: PluginManifest
@@ -853,6 +866,13 @@ struct PluginSiteTests {
         )
         router.handle(InputCommand.self) { .init(text: "\($0.question.message)!") }
         router.handle(ShowPanelCommand.self) { _ in Acknowledgement() }
+        router.handle(Endless.self) { [ended] _, emit in
+            defer { ended.value = true }
+            try await emit(Data(#"{"part":1}"#.utf8))
+            try await emit(Data(#"{"part":2}"#.utf8))
+            try await Task.sleep(for: .seconds(60))
+            return Acknowledgement()
+        }
         api = PluginAPI(router: router)
         manifest = try PluginManifest(data: Data(
             #"{"id":"a","name":"A","permissions":["ui"],"views":[{"id":"main","file":"ui/index.html"}]}"#.utf8,
@@ -946,6 +966,21 @@ struct PluginSiteTests {
         return `${response.status} ${(await response.json()).text}`
         """)
         #expect(answer as? String == "200 Hi!")
+
+        // The events arrive before the answer is complete, and the page can give up.
+        let events = try await browser.page.callJavaScript("""
+        const abort = new AbortController()
+        const response = await fetch(foo.url + '/ui/endless', {
+            method: 'POST', headers: { Authorization: `Bearer ${foo.token}` }, body: '{}', signal: abort.signal,
+        })
+        let text = ''
+        const reader = response.body.pipeThrough(new TextDecoderStream()).getReader()
+        while (text.split('\\n').length < 3) text += (await reader.read()).value
+        abort.abort()
+        return text
+        """)
+        #expect(events as? String == "{\"part\":1}\n{\"part\":2}\n")
+        try await wait { ended.value }
         await browser.open(nil)
         #expect(browser.page.url?.scheme == "about")
     }
@@ -1011,6 +1046,24 @@ struct PluginMenuBarTests {
         try store.setEnabled(false, #require(store.installed.first))
         #expect(slot[id] == nil)
         try await wait { icon.browser.source == nil }
+        await module.stop()
+    }
+
+    @Test func `loads the page again after A crash`() async throws {
+        let icon = try #require(slot[id])
+        try await wait { icon.current.title == "5:00" }
+        func webView(in view: NSView?) -> WKWebView? {
+            (view as? WKWebView) ?? view?.subviews.lazy.compactMap { webView(in: $0) }.first
+        }
+        let window = NSApp.windows.first { $0.title.hasSuffix("Mini") && webView(in: $0.contentView) != nil }
+        let page = try #require(webView(in: window?.contentView))
+        let pid = try #require(page.value(forKey: "_webProcessIdentifier") as? Int32)
+        try #require(pid > 0)
+        icon.label = .init()
+        kill(pid, SIGKILL)
+        // Only the page sets it.
+        try await wait { icon.current.title == "5:00" }
+        #expect(icon.browser.problem == nil)
         await module.stop()
     }
 
