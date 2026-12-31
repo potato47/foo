@@ -6,12 +6,23 @@ import Observation
 /// A server with an API like that of OpenAI, for example Ollama on this Mac.
 struct AIEndpoint: Codable, Equatable, Identifiable {
     struct Model: Codable, Equatable {
+        /// In US dollars for a million tokens.
+        struct Price: Codable, Equatable {
+            let input: Double
+            let output: Double
+            /// Nil if it costs the same as the rest of the input.
+            var cacheRead: Double?
+        }
+
+        // The server does not tell any of this, so it is nil if the user has not said it.
         let id: String
+        var name: String?
         let readsImages: Bool
-        /// Nil if the user has not said it. The server does not tell.
-        var reasons: Bool?
+        /// The values of the option `reasoning`. Nil for a model that never thinks.
+        var reasoning: [String]?
         var contextWindow: Int?
         var maxTokens: Int?
+        var price: Price?
     }
 
     /// The first part of the names of its models.

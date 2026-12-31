@@ -299,11 +299,7 @@ private struct ServerEditor: View {
     @State private var name: String
     @State private var address: String
     @State private var key: String
-    @State private var models: String
-    @State private var readsImages: Bool
-    @State private var reasons: Bool
-    @State private var contextWindow: String
-    @State private var maxTokens: String
+    @State private var models: [AIModelDraft]
     @State private var problem: String?
 
     init(server: AIEndpoint?, service: AIService, reserved: Set<String>, didSave: @escaping () async -> Void) {
@@ -314,11 +310,7 @@ private struct ServerEditor: View {
         _name = State(initialValue: server?.name ?? "")
         _address = State(initialValue: server?.baseURL ?? "")
         _key = State(initialValue: server?.key ?? "")
-        _models = State(initialValue: server?.models.map(\.id).joined(separator: ", ") ?? "")
-        _readsImages = State(initialValue: server?.models.contains(where: \.readsImages) ?? false)
-        _reasons = State(initialValue: server?.models.contains { $0.reasons == true } ?? false)
-        _contextWindow = State(initialValue: server?.models.first?.contextWindow.map(String.init) ?? "")
-        _maxTokens = State(initialValue: server?.models.first?.maxTokens.map(String.init) ?? "")
+        _models = State(initialValue: server?.models.map(AIModelDraft.init) ?? [AIModelDraft()])
     }
 
     var body: some View {
@@ -328,47 +320,45 @@ private struct ServerEditor: View {
                     TextField(tr("Name"), text: $name, prompt: Text(verbatim: "Ollama"))
                     TextField(tr("Address"), text: $address, prompt: Text(verbatim: "http://localhost:11434/v1"))
                     SecureField(tr("Key"), text: $key, prompt: Text(tr("Optional")))
-                    TextField(tr("Models"), text: $models, prompt: Text(verbatim: "qwen3, llama3.3"))
                 } header: {
                     Text(server == nil ? tr("New Server") : tr("Edit Server")).font(.headline)
                 } footer: {
-                    Text(tr("Separate several models with commas. The address usually ends with /v1."))
+                    Text(tr("The address usually ends with /v1."))
                         .foregroundStyle(.secondary)
                 }
                 Section {
-                    Toggle(tr("The models can read images"), isOn: $readsImages)
-                    Toggle(tr("The models can think"), isOn: $reasons)
-                    TextField(tr("Context window"), text: $contextWindow, prompt: Text(tr("Optional")))
-                    TextField(tr("Longest answer"), text: $maxTokens, prompt: Text(tr("Optional")))
+                    ForEach($models) { $model in
+                        AIModelDraftEditor(
+                            draft: $model,
+                            // Several at once would hide each other.
+                            isExpanded: models.count == 1 || model.identifier.isEmpty,
+                            remove: models.count == 1 ? nil : { models.removeAll { $0.id == model.id } },
+                        )
+                    }
+                    Button(tr("Add Model")) { models.append(AIModelDraft()) }
+                } header: {
+                    Text(tr("Models"))
                 } footer: {
-                    Text(tr("In tokens. Scripts and plugins use it to keep a conversation short enough."))
-                        .foregroundStyle(.secondary)
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(tr("Scripts and plugins see this. The server does not tell what a model can do."))
+                        Text(tr("Lengths are in tokens, prices in US dollars for a million tokens."))
+                    }
+                    .foregroundStyle(.secondary)
                 }
             }
             .formStyle(.grouped)
             EditorFooter(
                 problem: problem, title: server == nil ? tr("Add") : tr("Save"),
-                isComplete: !trimmed(name).isEmpty && !trimmed(address).isEmpty && !modelNames.isEmpty
-                    && [contextWindow, maxTokens].allSatisfy { trimmed($0).isEmpty || tokens($0) != nil },
+                isComplete: !trimmed(name).isEmpty && !trimmed(address).isEmpty
+                    && !models.isEmpty && models.allSatisfy { $0.model != nil },
                 save: save,
             )
         }
-        .frame(width: 460, height: 500)
+        .frame(width: 500, height: 600)
     }
 
     private func trimmed(_ text: String) -> String {
         text.trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-
-    private func tokens(_ text: String) -> Int? {
-        // People also write 128,000.
-        Int(text.filter { !$0.isWhitespace && $0 != "," && $0 != "，" }).flatMap { $0 > 0 ? $0 : nil }
-    }
-
-    private var modelNames: [String] {
-        var known: Set<String> = []
-        return models.split { $0 == "," || $0 == "，" || $0.isNewline }.map { trimmed(String($0)) }
-            .filter { !$0.isEmpty && known.insert($0).inserted }
     }
 
     private func save() {
@@ -376,15 +366,15 @@ private struct ServerEditor: View {
             problem = tr("The address has to start with http:// or https://.")
             return
         }
+        let models = models.compactMap(\.model)
+        guard Set(models.map(\.id)).count == models.count else {
+            problem = tr("Two models have the same identifier.")
+            return
+        }
         let endpoint = AIEndpoint(
             id: server?.id ?? service.accounts.makeID(for: name, avoiding: reserved),
             name: trimmed(name), baseURL: url.absoluteString, key: trimmed(key).isEmpty ? nil : trimmed(key),
-            models: modelNames.map {
-                .init(
-                    id: $0, readsImages: readsImages, reasons: reasons,
-                    contextWindow: tokens(contextWindow), maxTokens: tokens(maxTokens),
-                )
-            },
+            models: models,
         )
         Task {
             do {

@@ -78,6 +78,17 @@
         }
       }
     },
+    "Add Model" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "添加模型"
+          }
+        }
+      }
+    },
     "Add Server…" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -100,6 +111,17 @@
         }
       }
     },
+    "Always thinks" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "始终思考"
+          }
+        }
+      }
+    },
     "Cache hits" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -118,6 +140,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "缓存价"
+          }
+        }
+      }
+    },
+    "Can read images" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "可以识别图片"
+          }
+        }
+      }
+    },
+    "Can think" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "支持思考"
           }
         }
       }
@@ -162,6 +206,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "清除"
+          }
+        }
+      }
+    },
+    "Collapsed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已收起"
           }
         }
       }
@@ -232,6 +287,17 @@
         }
       }
     },
+    "Expanded" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已展开"
+          }
+        }
+      }
+    },
     "For requests that do not name a model." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -254,6 +320,17 @@
         }
       }
     },
+    "Identifier" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "标识符"
+          }
+        }
+      }
+    },
     "Images" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -261,17 +338,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "图片"
-          }
-        }
-      }
-    },
-    "In tokens. Scripts and plugins use it to keep a conversation short enough." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "单位为 token。脚本和插件据此控制对话的长度。"
           }
         }
       }
@@ -364,6 +430,17 @@
         }
       }
     },
+    "Lengths are in tokens, prices in US dollars for a million tokens." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "长度的单位为 token，价格为每百万 token 的美元数。"
+          }
+        }
+      }
+    },
     "Let scripts and plugins use AI models" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -371,6 +448,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "允许脚本和插件使用 AI 模型"
+          }
+        }
+      }
+    },
+    "Levels of thinking" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "思考强度"
           }
         }
       }
@@ -437,6 +525,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "新建账户"
+          }
+        }
+      }
+    },
+    "New Model" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新模型"
           }
         }
       }
@@ -540,6 +639,39 @@
         }
       }
     },
+    "Price from the cache" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "缓存读取价格"
+          }
+        }
+      }
+    },
+    "Price of the input" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "输入价格"
+          }
+        }
+      }
+    },
+    "Price of the output" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "输出价格"
+          }
+        }
+      }
+    },
     "Price per million tokens" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -628,6 +760,17 @@
         }
       }
     },
+    "Scripts and plugins see this. The server does not tell what a model can do." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "服务器不会说明模型的能力，脚本和插件看到的是你在这里填写的内容。"
+          }
+        }
+      }
+    },
     "Search" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -635,17 +778,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "搜索"
-          }
-        }
-      }
-    },
-    "Separate several models with commas. The address usually ends with /v1." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "多个模型用逗号分隔。地址通常以 /v1 结尾。"
           }
         }
       }
@@ -683,6 +815,17 @@
         }
       }
     },
+    "The address usually ends with /v1." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "地址通常以 /v1 结尾。"
+          }
+        }
+      }
+    },
     "The model did not finish in time." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -701,28 +844,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "模型没有返回回答。"
-          }
-        }
-      }
-    },
-    "The models can read images" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "模型可以识别图片"
-          }
-        }
-      }
-    },
-    "The models can think" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "模型支持思考"
           }
         }
       }
@@ -778,6 +899,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "启用时会从 GitHub 下载 Bun %@（%@）。"
+          }
+        }
+      }
+    },
+    "Two models have the same identifier." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有两个模型的标识符相同。"
           }
         }
       }

@@ -9,7 +9,7 @@ import {
 import { builtinProviders } from "@earendil-works/pi-ai/providers/all";
 import { isContextOverflow } from "@earendil-works/pi-ai/utils/overflow";
 import { isRetryableAssistantError } from "@earendil-works/pi-ai/utils/retry";
-import type { Api, AssistantMessage, AssistantMessageEvent, Model } from "@earendil-works/pi-ai";
+import type { Api, AssistantMessage, AssistantMessageEvent, Model, ModelThinkingLevel, ThinkingLevelMap } from "@earendil-works/pi-ai";
 import { type Connection, Failure, type Methods } from "./connection";
 import { KeychainCredentials } from "./credentials";
 import { containsImage, parseRequest } from "./request";
@@ -20,8 +20,20 @@ interface Endpoint {
   id: string;
   name: string;
   baseURL: string;
-  /** The user may leave out the numbers. */
-  models: { id: string; readsImages: boolean; reasons?: boolean; contextWindow?: number; maxTokens?: number }[];
+  models: EndpointModel[];
+}
+
+/** The user may leave out everything that is optional. */
+interface EndpointModel {
+  id: string;
+  name?: string;
+  readsImages: boolean;
+  /** The levels that it knows. Without them, it never thinks. */
+  reasoning?: ModelThinkingLevel[];
+  contextWindow?: number;
+  maxTokens?: number;
+  /** In US dollars for a million tokens. */
+  price?: { input: number; output: number; cacheRead?: number };
 }
 
 /** They need files or addresses besides a key, or a list of models from the network. */
@@ -81,7 +93,7 @@ export function createService(foo: Pick<Connection, "request">, builtin: Provide
           maxTokens: (own ?? model).maxTokens,
           readsImages: model.input.includes("image"),
           reasoning: getSupportedThinkingLevels(model),
-          cost: own ? undefined : model.cost,
+          cost: own && !own.price ? undefined : model.cost,
           cacheLifetime: model.promptCache,
         };
       });
@@ -178,6 +190,16 @@ async function fields(provider: Provider) {
   return fields;
 }
 
+/** The library leaves out a level that is null, and the highest two unless they have a name. */
+function levelMap(levels: ModelThinkingLevel[]): ThinkingLevelMap {
+  const map: ThinkingLevelMap = {};
+  for (const level of ["off", "minimal", "low", "medium", "high", "xhigh", "max"] as const) {
+    if (!levels.includes(level)) map[level] = null;
+    else if (level !== "off") map[level] = level;
+  }
+  return map;
+}
+
 function endpointProvider({ id, name, baseURL, models }: Endpoint): Provider {
   return createProvider({
     id,
@@ -193,13 +215,20 @@ function endpointProvider({ id, name, baseURL, models }: Endpoint): Provider {
     models: models.map(
       (model): Model<"openai-completions"> => ({
         id: model.id,
-        name: model.id,
+        name: model.name ?? model.id,
         api: "openai-completions",
         provider: id,
         baseUrl: baseURL,
-        reasoning: model.reasons ?? false,
+        reasoning: model.reasoning !== undefined,
+        thinkingLevelMap: model.reasoning && levelMap(model.reasoning),
         input: model.readsImages ? ["text", "image"] : ["text"],
-        cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+        cost: {
+          input: model.price?.input ?? 0,
+          output: model.price?.output ?? 0,
+          cacheRead: model.price?.cacheRead ?? model.price?.input ?? 0,
+          // These servers do not charge more for it.
+          cacheWrite: model.price?.input ?? 0,
+        },
         contextWindow: model.contextWindow ?? 1_000_000,
         maxTokens: model.maxTokens ?? 32_000,
         compat: { supportsStore: false, supportsDeveloperRole: false, maxTokensField: "max_tokens" },

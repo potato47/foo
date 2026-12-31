@@ -134,7 +134,15 @@ test("streams from a custom endpoint", async () => {
 
 test("tells what a model can do", async () => {
   const { foo } = connect({ anthropic: { type: "api_key", key: "secret" } });
-  const known = { id: "known", readsImages: true, reasons: true, contextWindow: 8192, maxTokens: 1024 };
+  const known = {
+    id: "known",
+    name: "Known",
+    readsImages: true,
+    reasoning: ["off", "low", "high", "max"],
+    contextWindow: 8192,
+    maxTokens: 1024,
+    price: { input: 2, output: 8 },
+  };
   await foo.request("configure", { version: "1", endpoints: [{ ...endpoint, models: [...endpoint.models, known] }] });
   const models = await foo.request<any[]>("models");
   const find = (id: string) => models.find((model) => model.id === id);
@@ -146,14 +154,28 @@ test("tells what a model can do", async () => {
   // Nothing is made up for a server that does not tell.
   const { contextWindow, maxTokens, cost, reasoning } = find("local/org/model");
   expect([contextWindow, maxTokens, cost, reasoning]).toEqual([undefined, undefined, undefined, ["off"]]);
-  expect(find("local/known")).toMatchObject({ contextWindow: 8192, maxTokens: 1024 });
-  expect(find("local/known").reasoning).toContain("high");
+  expect(find("local/known")).toMatchObject({
+    name: "Known",
+    contextWindow: 8192,
+    maxTokens: 1024,
+    reasoning: ["off", "low", "high", "max"],
+    cost: { input: 2, output: 8, cacheRead: 2 },
+  });
+  expect(find("local/org/model").name).toBe("org/model");
 
   const send = (model: string, options: object) => foo.request("stream", { request: ask("Hi", { model, options }) });
   await send("local/known", { reasoning: "high" });
   expect(requests[0]!.body).toMatchObject({ reasoning_effort: "high", max_tokens: 1024 });
   await send("local/known", { reasoning: "off" });
   expect(requests[1]!.body).not.toHaveProperty("reasoning_effort");
+  await send("local/known", { reasoning: "max" });
+  expect(requests[2]!.body.reasoning_effort).toBe("max");
+
+  const always = { id: "always", readsImages: false, reasoning: ["high"], price: { input: 1, output: 1, cacheRead: 0 } };
+  await foo.request("configure", { version: "1", endpoints: [{ ...endpoint, models: [always] }] });
+  const model = (await foo.request<any[]>("models")).find(({ id }) => id === "local/always");
+  expect(model.reasoning).toEqual(["high"]);
+  expect(model.cost.cacheRead).toBe(0);
 });
 
 test("ends the request to the provider when it is cancelled", async () => {

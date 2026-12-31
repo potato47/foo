@@ -53,6 +53,54 @@ struct AIAccountsTests {
     }
 }
 
+struct AIModelDraftTests {
+    @Test func `keeps what the user has written`() throws {
+        let models: [AIEndpoint.Model] = [
+            .init(id: "a", readsImages: false),
+            .init(
+                id: "b", name: "B", readsImages: true, reasoning: ["off", "low", "max"], contextWindow: 128_000,
+                maxTokens: 8192, price: .init(input: 0.27, output: 1100, cacheRead: 0),
+            ),
+            .init(id: "c", readsImages: false, reasoning: ["high"], price: .init(input: 0, output: 0)),
+        ]
+        #expect(models.map { AIModelDraft($0).model } == models)
+        let data = try JSONEncoder().encode(models)
+        #expect(try JSONDecoder().decode([AIEndpoint.Model].self, from: data) == models)
+    }
+
+    @Test func `is incomplete while something is wrong`() {
+        func model(_ change: (inout AIModelDraft) -> Void) -> AIEndpoint.Model? {
+            var draft = AIModelDraft()
+            draft.identifier = " m "
+            change(&draft)
+            return draft.model
+        }
+        #expect(AIModelDraft().model == nil)
+        #expect(model { _ in } == .init(id: "m", readsImages: false))
+        #expect(model { $0.contextWindow = "128,000" }?.contextWindow == 128_000)
+        #expect(model { $0.maxTokens = "0" } == nil)
+        #expect(model { $0.thinks = true }?.reasoning == ["off", "minimal", "low", "medium", "high"])
+        #expect(model { ($0.thinks, $0.levels) = (true, []) } == nil)
+        #expect(model { $0.inputPrice = "1" } == nil)
+        #expect(model { $0.cachePrice = "1" } == nil)
+        for price in ["-1", "nan", "1,5", "x"] {
+            #expect(model { ($0.inputPrice, $0.outputPrice) = (price, "1") } == nil, "\(price)")
+        }
+    }
+
+    /// Otherwise, an update would also take the keys of all providers.
+    @Test func `reads accounts from before models had details`() {
+        let storage = MemoryStorage()
+        storage.data = Data(#"""
+        {"credentials":{"openai":{"type":"api_key","key":"k"}},"endpoints":[{"id":"e","name":"E","baseURL":"http://x",
+        "models":[{"id":"m","readsImages":true,"reasons":true,"contextWindow":8192}]}]}
+        """#.utf8)
+        let accounts = AIAccounts(storage: storage)
+        #expect(accounts.problem == nil && accounts.providers == ["openai"])
+        #expect(accounts.endpoints.first?.models == [.init(id: "m", readsImages: true, contextWindow: 8192)])
+    }
+}
+
 struct AIUsageTests {
     private func event(_ type: String, _ model: String, cacheRead: Int = 0) -> String {
         let message = #"{"role":"assistant","content":[{"type":"text","text":"secret"}],"provider":"p","model":"\#(model)","#
