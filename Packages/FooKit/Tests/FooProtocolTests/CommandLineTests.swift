@@ -79,7 +79,9 @@ struct CommandLineTests {
             ]),
             PluginInfo(id: "x", name: "X", version: nil, interfaces: [
                 .init(name: "get", description: "Reads it", arguments: []),
-            ], views: [.init(id: "main", title: "X")], commands: [.init(id: "go", title: "Go")]),
+            ], views: [
+                .init(id: "main", title: "X"), .init(id: "mini", title: "Y", placement: .menubar),
+            ], commands: [.init(id: "go", title: "Go")]),
         ]
         #expect(Plugin.List.describe(plugins) == """
         call  game  status  Status
@@ -90,6 +92,7 @@ struct CommandLineTests {
         call  x     get     Reads it
         run   x     go      Go
         open  x     main    X
+        open  x     mini    \(text("Y (menu bar)", "Y（状态栏）"))
         """)
     }
 

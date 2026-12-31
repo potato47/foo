@@ -18,7 +18,7 @@ final class PluginViewOptions {
         self.settings = settings
     }
 
-    /// Whether the window stays above those of other apps.
+    /// Whether the window stays above those of other apps, or the panel stays open.
     var isPinned: Bool {
         get { settings[pinned] }
         set {
@@ -41,13 +41,15 @@ final class PluginViewOptions {
     private func apply() {
         guard let window else { return }
         window.appearance = settings[appearance].nsAppearance
+        // A panel is always on top while it is open. Its owner asks for the choice.
+        if window is NSPanel { return }
         window.level = isPinned ? .floating : .normal
         // Mission Control and full screen leave out floating windows by default.
         window.collectionBehavior = [.managed, .participatesInCycle, .fullScreenPrimary]
     }
 }
 
-private extension NSAppearance {
+extension NSAppearance {
     var isDark: Bool {
         bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
     }

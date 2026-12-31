@@ -133,6 +133,17 @@
         }
       }
     },
+    "It has ended unexpectedly." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "页面意外结束。"
+          }
+        }
+      }
+    },
     "It runs “%@” in the background, as you." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -151,6 +162,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "它的程序、文件夹或权限已更改，需要重新启用。"
+          }
+        }
+      }
+    },
+    "Keep Open" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保持打开"
           }
         }
       }
@@ -250,6 +272,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "权限：%@"
+          }
+        }
+      }
+    },
+    "Plugin Settings…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "插件设置…"
           }
         }
       }
@@ -639,6 +672,17 @@
         }
       }
     },
+    "The view “%@” is not in the menu bar." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "视图“%@”不在状态栏中。"
+          }
+        }
+      }
+    },
     "There are no plugins in the folder." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -723,6 +767,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "启用“%@”？"
+          }
+        }
+      }
+    },
+    "macOS has no symbol “%@”." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS 没有名为“%@”的图标。"
           }
         }
       }

@@ -121,6 +121,11 @@ public final class StatusItemPanel: NSObject {
         guard let panel, let anchor else { return }
         let margin = content?.margin ?? 0
         let limits = anchor.screen.visibleFrame
+        // The content decides its size without knowing the display.
+        let size = CGSize(
+            width: min(size.width, limits.width - 16 + 2 * margin),
+            height: min(size.height, limits.height - 14 + 2 * margin),
+        )
         let x = min(
             max(anchor.frame.midX - size.width / 2, limits.minX + 8 - margin),
             limits.maxX - 8 + margin - size.width,

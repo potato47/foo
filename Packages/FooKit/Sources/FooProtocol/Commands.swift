@@ -650,12 +650,20 @@ public struct PluginInfo: Codable, Sendable, Equatable {
 
     /// A page that Foo can show.
     public struct View: Codable, Sendable, Equatable {
+        public enum Placement: String, Codable, Sendable, CaseIterable {
+            case window
+            /// Below an icon of its own in the menu bar.
+            case menubar
+        }
+
         public let id: String
         public let title: String
+        public let placement: Placement
 
-        public init(id: String, title: String) {
+        public init(id: String, title: String, placement: Placement = .window) {
             self.id = id
             self.title = title
+            self.placement = placement
         }
     }
 
@@ -760,6 +768,52 @@ public struct PluginRunCommand: RemoteCommand, Codable {
 
     public var auditDetail: String? {
         "\(plugin) \(command)"
+    }
+}
+
+/// Changes the icon of a view in the menu bar. What is left out becomes the default again.
+public struct PluginMenuBarCommand: RemoteCommand, Codable {
+    public typealias Response = Acknowledgement
+    public static let module = APIModule.plugin
+    public static let action = "menubar"
+    /// A timer changes its title every second.
+    public static let isRecorded = false
+    /// Longer ones would hide the icons of other apps.
+    public static let maximumTitleLength = 40
+
+    public static func isValid(title: String) -> Bool {
+        title.count <= maximumTitleLength && !title.contains(where: \.isNewline)
+    }
+
+    public let plugin: String
+    public let view: String
+    /// Text beside the icon. There is none by default.
+    public let title: String?
+    /// The name of an SF Symbol. By default the one from `plugin.json`.
+    public let symbol: String?
+
+    public init(plugin: String, view: String, title: String? = nil, symbol: String? = nil) {
+        self.plugin = plugin
+        self.view = view
+        self.title = title
+        self.symbol = symbol
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        plugin = try container.decode(String.self, forKey: .plugin)
+        view = try container.decode(String.self, forKey: .view)
+        title = try container.decode(.title, where: Self.isValid(title:))
+        symbol = try container.decodeIfPresent(String.self, forKey: .symbol)
+    }
+
+    public var targetPlugin: String? {
+        plugin
+    }
+
+    /// Not the title, because it can be about anything.
+    public var auditDetail: String? {
+        "\(plugin) \(view)"
     }
 }
 

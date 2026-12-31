@@ -15,13 +15,17 @@ public final class PluginsModule: FooModule {
     /// Runs after `commands` has changed.
     public var commandsDidChange: () -> Void = {}
 
-    public convenience init(api: PluginAPI) {
+    /// `openSettings` shows the settings of this module.
+    public convenience init(api: PluginAPI, openSettings: @escaping () -> Void) {
         let approvals = KeychainItem(
             service: "\(AppIdentity.current.bundleID).plugins", account: "approvals", label: "Foo Plugins",
         )
         let store = PluginStore(approvals: approvals, api: api)
         // To add a kind of extension, add its slot here.
-        self.init(store: store, slots: [PluginWindows(store: store), PluginCommands(store: store)])
+        self.init(store: store, slots: [
+            PluginWindows(store: store), PluginMenuBar(store: store, openSettings: openSettings),
+            PluginCommands(store: store),
+        ])
     }
 
     init(store: PluginStore, slots: [any PluginSlot]) {
@@ -72,7 +76,7 @@ public final class PluginsModule: FooModule {
                 interfaces: (manifest.service?.interfaces ?? []).map {
                     .init(name: $0.name, description: $0.description, arguments: $0.arguments)
                 },
-                views: manifest.views.map { .init(id: $0.id, title: $0.title) },
+                views: manifest.views.map { .init(id: $0.id, title: $0.title, placement: $0.placement) },
                 commands: manifest.commands.map { .init(id: $0.id, title: $0.title, description: $0.description) },
             )
         }
@@ -92,6 +96,22 @@ public final class PluginsModule: FooModule {
                     ?? tr("The plugin “\(plugin.id)” has no views."))
             }
             show(view, of: plugin)
+            return Acknowledgement()
+        }
+        router.handle(PluginMenuBarCommand.self) { [unowned self] command in
+            let plugin = try plugin(command.plugin)
+            guard let view = plugin.manifest.views.first(where: { $0.id == command.view }) else {
+                throw FooError.invalid(tr("The plugin “\(plugin.id)” has no view “\(command.view)”."))
+            }
+            guard view.placement == .menubar, let slot = slots.lazy.compactMap({ $0 as? PluginMenuBar }).first else {
+                throw FooError.invalid(tr("The view “\(view.id)” is not in the menu bar."))
+            }
+            if let symbol = command.symbol, PluginManifest.symbol(symbol) == nil {
+                throw FooError.invalid(tr("macOS has no symbol “\(symbol)”."))
+            }
+            slot.setLabel(
+                .init(title: command.title, symbol: command.symbol), for: .init(plugin: plugin.id, view: view.id),
+            )
             return Acknowledgement()
         }
         router.handle(PluginRunCommand.self) { [unowned self] request in

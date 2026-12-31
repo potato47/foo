@@ -8,6 +8,7 @@ import Foundation
 struct Plugin: AsyncParsableCommand {
     static let commands = CommandList(
         .init(List.self, .plugin), .init(Call.self, .plugin), .init(Run.self, .plugin), .init(Open.self, .plugin),
+        .init(MenuBar.self, .plugin),
         .init(Guide.self),
         .init(Install.self, .plugin), .init(Status.self, .plugin), .init(Restart.self, .plugin), .init(
             Log.self,
@@ -67,7 +68,10 @@ struct Plugin: AsyncParsableCommand {
                             .map { text("\(command.title): \($0)", "\(command.title)：\($0)") }
                         return (["run", plugin.id, command.id, title ?? command.title], [])
                     }
-                    + plugin.views.map { (["open", plugin.id, $0.id, $0.title], []) }
+                    + plugin.views.map { view in
+                        let place = view.placement == .menubar ? text(" (menu bar)", "（状态栏）") : ""
+                        return (["open", plugin.id, view.id, view.title + place], [])
+                    }
             }
             // Below the name of the interface, a little further to the right.
             let indent = String(repeating: " ", count: 6 + (plugins.map(\.id.count).max() ?? 0) + 4)
@@ -185,6 +189,37 @@ struct Plugin: AsyncParsableCommand {
         @OptionGroup var options: GlobalOptions
         func run() async throws {
             try await send(PluginOpenCommand(plugin: plugin, view: view)) { _ in nil }
+        }
+    }
+
+    struct MenuBar: FooSubcommand {
+        static let configuration = CommandConfiguration(
+            commandName: "menubar",
+            abstract: text("Change the menu bar icon of a view.", "更改视图在状态栏中的图标和文字。"),
+            discussion: text(
+                "What you leave out becomes the default again. A restart of the plugin also restores it.",
+                "省略的项恢复为默认值。重新启动插件后也会恢复。",
+            ),
+        )
+        @Argument(help: ArgumentHelp(text("Plugin from `foo plugin list`.", "插件，见 `foo plugin list`。")))
+        var plugin: String
+        @Argument(help: ArgumentHelp(text("View in the menu bar.", "状态栏中的视图。")))
+        var view: String
+        @Option(help: ArgumentHelp(text("Text beside the icon, at most 40 characters.", "图标旁的文字，最多 40 个字符。")))
+        var title: String?
+        @Option(help: ArgumentHelp(text("Name of an SF Symbol.", "SF Symbols 图标的名称。")))
+        var symbol: String?
+        @OptionGroup var options: GlobalOptions
+
+        func validate() throws {
+            if let title, !PluginMenuBarCommand.isValid(title: title) { throw ValidationError(text(
+                "--title must be a single line with at most 40 characters.",
+                "--title 只能有一行，且不超过 40 个字符。",
+            )) }
+        }
+
+        func run() async throws {
+            try await send(PluginMenuBarCommand(plugin: plugin, view: view, title: title, symbol: symbol)) { _ in nil }
         }
     }
 

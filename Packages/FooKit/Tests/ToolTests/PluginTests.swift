@@ -69,6 +69,10 @@ struct PluginManifestTests {
         #expect(view.size == CGSize(width: 900, height: 640))
         #expect(try self.view(["width": 1, "height": 1e9]).size == CGSize(width: 240, height: 4000))
         #expect(try self.view(["title": "B", "symbol": "number"]).symbol == "number")
+        #expect(view.placement == .window)
+        let icon = try self.view(["placement": "menubar"])
+        #expect(icon.placement == .menubar && icon.size == CGSize(width: 360, height: 480))
+        #expect(throws: FooError.self) { try self.view(["placement": "dock"]) }
     }
 
     /// The members of the older format are only unknown ones.
@@ -856,7 +860,9 @@ struct PluginSiteTests {
     }
 
     private var files: PluginFiles {
-        PluginFiles(root: folder.url.appending(path: "ui"), page: "index.html", plugin: "a", manifest: manifest)
+        PluginFiles(
+            root: folder.url.appending(path: "ui"), page: "index.html", plugin: "a", name: "A", permissions: [.ui],
+        )
     }
 
     private func request(
@@ -942,6 +948,90 @@ struct PluginSiteTests {
         #expect(answer as? String == "200 Hi!")
         await browser.open(nil)
         #expect(browser.page.url?.scheme == "about")
+    }
+}
+
+@MainActor
+struct PluginMenuBarTests {
+    private let support: TemporaryFolder
+    private let store: PluginStore
+    private let slot: PluginMenuBar
+    private let router: RemoteRouter
+    private let module: PluginsModule
+    private let id = PluginViewID(plugin: "a", view: "mini")
+
+    init() throws {
+        support = try TemporaryFolder()
+        let folder = support.url.appending(path: "Plugins/a")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        router = RemoteRouter(
+            access: AccessControl(storage: MemoryStorage()),
+            audit: AuditLog(folder: support.url.appending(path: "log")),
+        )
+        store = PluginStore(support: support.url, approvals: MemoryStorage(), api: PluginAPI(router: router)) { "" }
+        slot = PluginMenuBar(store: store) {}
+        module = PluginsModule(store: store, slots: [slot])
+        module.register(with: router, settings: .shared)
+        try write()
+        // The page uses its own icon, which needs no permission.
+        try Data("""
+        <script>
+        fetch(foo.url + '/plugin/menubar', {
+            method: 'POST', headers: { Authorization: `Bearer ${foo.token}` },
+            body: JSON.stringify({ plugin: 'a', view: 'mini', title: '5:00' }),
+        }).then((answer) => { document.title = answer.status })
+        </script>
+        """.utf8).write(to: folder.appending(path: "index.html"))
+        store.reload()
+        try store.installed.forEach { try store.setEnabled(true, $0) }
+    }
+
+    private func write(title: String = "Mini") throws {
+        let views = [
+            ["id": "mini", "title": title, "file": "index.html", "placement": "menubar", "symbol": "timer"],
+            ["id": "main", "file": "index.html"],
+        ]
+        try JSONSerialization.data(withJSONObject: ["id": "a", "name": "A", "views": views])
+            .write(to: support.url.appending(path: "Plugins/a/plugin.json"))
+    }
+
+    @Test func `loads the page before the panel opens, and keeps it`() async throws {
+        let icon = try #require(slot[id])
+        #expect(slot[PluginViewID(plugin: "a", view: "main")] == nil)
+        try await wait { icon.current.title == "5:00" }
+        try await wait { icon.browser.page.title == "200" }
+        _ = try await icon.browser.page.callJavaScript("window.state = 1")
+
+        // Another title is no reason to lose what the user has done.
+        try write(title: "New")
+        store.reload()
+        #expect(slot[id] === icon && icon.current.title == "5:00")
+        #expect(try await icon.browser.page.callJavaScript("return window.state") as? Int == 1)
+
+        try store.setEnabled(false, #require(store.installed.first))
+        #expect(slot[id] == nil)
+        try await wait { icon.browser.source == nil }
+        await module.stop()
+    }
+
+    @Test func `changes the icon`() async throws {
+        let icon = try #require(slot[id])
+        try await wait { icon.current.title == "5:00" }
+        func set(_ view: String = "mini", title: String? = nil, symbol: String? = nil) async throws {
+            _ = try await router.send(PluginMenuBarCommand(plugin: "a", view: view, title: title, symbol: symbol))
+        }
+        try await set(title: "1", symbol: "number")
+        #expect(icon.current == ("1", "number"))
+        try await set()
+        #expect(icon.current == ("", "timer"))
+        for (view, title, symbol) in [
+            ("mini", nil, "no such symbol"), ("main", nil, nil), ("other", nil, nil),
+            ("mini", String(repeating: "a", count: 41), nil), ("mini", "a\nb", nil),
+        ] as [(String, String?, String?)] {
+            await #expect { try await set(view, title: title, symbol: symbol) }
+                throws: { ($0 as? RemoteError)?.code == .invalidRequest }
+        }
+        await module.stop()
     }
 }
 
@@ -1226,11 +1316,8 @@ struct PluginBrowserTests {
     }
 
     @Test func `follows links between the files of A plugin`() throws {
-        let manifest = try PluginManifest(data: Data(
-            #"{"id":"a","name":"A","views":[{"id":"main","file":"a.html"}]}"#.utf8,
-        ))
         let source = PluginSource.files(PluginFiles(
-            root: URL(filePath: "/a"), page: "a.html", plugin: "a", manifest: manifest,
+            root: URL(filePath: "/a"), page: "a.html", plugin: "a", name: "A", permissions: [],
         ))
         func decide(_ url: String) throws -> PluginNavigation {
             try PluginNavigation.decide(#require(URL(string: url)), from: source, isNewWindow: false)

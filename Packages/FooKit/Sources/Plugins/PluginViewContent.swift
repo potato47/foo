@@ -5,6 +5,7 @@ import SwiftUI
 import WebKit
 
 /// The page of a view, or why there is none. It is the same wherever the view is.
+/// Its owner decides when the page is loaded.
 struct PluginViewContent: View {
     let id: PluginViewID
     let symbol: String
@@ -21,10 +22,7 @@ struct PluginViewContent: View {
     }
 
     var body: some View {
-        content
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            // A service that starts again has another secret.
-            .task(id: source) { await browser.open(source) }
+        content.frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     @ViewBuilder private var content: some View {
@@ -88,7 +86,8 @@ extension ActivePlugin {
         case let .file(name):
             let file = folder.appending(path: name)
             return .files(PluginFiles(
-                root: file.deletingLastPathComponent(), page: file.lastPathComponent, plugin: id, manifest: manifest,
+                root: file.deletingLastPathComponent(), page: file.lastPathComponent, plugin: id, name: manifest.name,
+                permissions: manifest.permissions,
             ))
         case nil:
             return nil

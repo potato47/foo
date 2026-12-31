@@ -176,6 +176,8 @@ enum PluginGuide {
       "/plugin/run": [body: { plugin: string; command: string }, answer: { output: string }];
       /** Without `view`, opens the first one. */
       "/plugin/open": [body: { plugin: string; view?: string }, answer: {}];
+      /** Changes the icon of a view in the menu bar. What is left out becomes the default again. */
+      "/plugin/menubar": [body: { plugin: string; view: string; title?: string; symbol?: string }, answer: {}];
       "/plugin/status": [body: {}, answer: PluginStatus[]];
       "/plugin/install": [body: { path: string }, answer: PluginStatus];
       "/plugin/restart": [body: { plugin: string }, answer: PluginStatus];
@@ -228,7 +230,7 @@ enum PluginGuide {
       id: string;
       name: string;
       interfaces: { name: string; description?: string; arguments?: unknown[] }[];
-      views: { id: string; title: string }[];
+      views: { id: string; title: string; placement: "window" | "menubar" }[];
       commands: { id: string; title: string; description?: string }[];
     };
     type PluginStatus = { id: string; state: string; problem?: string; folder: string };

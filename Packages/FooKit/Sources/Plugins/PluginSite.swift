@@ -1,4 +1,5 @@
 import FooCore
+import FooProtocol
 import Foundation
 import UniformTypeIdentifiers
 import WebKit
@@ -10,8 +11,9 @@ struct PluginFiles: Equatable {
     /// The first page, in `root`.
     let page: String
     let plugin: String
-    /// What the page may use of Foo belongs to its plugin.
-    let manifest: PluginManifest
+    let name: String
+    /// What the page may use of Foo.
+    let permissions: Set<APIModule>
 
     var url: URL? {
         // Some pages look at their own address, and expect the usual one.
@@ -44,7 +46,7 @@ final class PluginSite {
     /// Nil when the plugin is turned off. Its page can then do nothing more.
     func show(_ files: PluginFiles?) {
         self.files = files
-        access = files.map { api.pageAccess(for: $0.manifest.permissions, ofPlugin: $0.plugin, name: $0.manifest.name) }
+        access = files.map { api.pageAccess(for: $0.permissions, ofPlugin: $0.plugin, name: $0.name) }
     }
 
     /// Tells the page how to reach Foo. Only the page itself must see this, and

@@ -20,8 +20,8 @@ final class PluginWindows: PluginViewSlot {
         self.store = store
     }
 
-    func hosts(_: PluginManifest.View) -> Bool {
-        true
+    func hosts(_ view: PluginManifest.View) -> Bool {
+        view.placement == .window
     }
 
     /// The window of a plugin that is turned off stays, and says so.
@@ -37,7 +37,7 @@ final class PluginWindows: PluginViewSlot {
     /// A new start of the service loads its pages again anyway.
     func reload(_ plugin: ActivePlugin) {
         for (id, reference) in windows where id.plugin == plugin.id {
-            if case .files = reference.browser?.source { reference.browser?.reload() }
+            reference.browser?.reloadFiles()
         }
     }
 
@@ -76,6 +76,8 @@ private struct PluginWindowView: View {
 
     var body: some View {
         PluginViewContent(id: id, symbol: view.symbol, store: store, browser: browser)
+            // A service that starts again has another secret.
+            .task(id: source) { await browser.open(source) }
             .navigationTitle(browser.page.title.isEmpty ? view.title : browser.page.title)
             .toolbar {
                 Button(tr("Reload"), systemImage: "arrow.clockwise") { browser.reload() }
@@ -86,6 +88,10 @@ private struct PluginWindowView: View {
                 Toggle(tr("Keep on Top"), systemImage: options.isPinned ? "pin.fill" : "pin", isOn: isPinned)
                     .help(tr("Keep on Top"))
             }
+    }
+
+    private var source: PluginSource? {
+        store.active[id.plugin]?.source(of: id.view)
     }
 
     private var isPinned: Binding<Bool> {
