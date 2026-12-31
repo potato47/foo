@@ -14,9 +14,6 @@ public protocol RemoteCommand: Sendable {
     static var isAlwaysAllowed: Bool { get }
     /// Whether the list of calls contains it. Failures always appear there.
     static var isRecorded: Bool { get }
-    /// The plugin that the command uses. A plugin may always use itself, so only
-    /// commands that need no more trust than that name one.
-    var targetPlugin: String? { get }
     /// What the list of calls shows besides the name. It is stored on disk, so
     /// it must not contain anything private, like text the user has entered.
     var auditDetail: String? { get }
@@ -48,10 +45,6 @@ public extension RemoteCommand {
 
     static var isRecorded: Bool {
         true
-    }
-
-    var targetPlugin: String? {
-        nil
     }
 
     var auditDetail: String? {

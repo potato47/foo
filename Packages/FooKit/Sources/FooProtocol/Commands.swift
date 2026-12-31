@@ -711,10 +711,6 @@ public struct PluginCallCommand: RemoteCommand, Codable {
         timeout = try container.decodeTimeout(.timeout)
     }
 
-    public var targetPlugin: String? {
-        plugin
-    }
-
     public var auditDetail: String? {
         "\(plugin) \(interface)"
     }
@@ -737,10 +733,6 @@ public struct PluginRunCommand: RemoteCommand, Codable {
     public init(plugin: String, command: String) {
         self.plugin = plugin
         self.command = command
-    }
-
-    public var targetPlugin: String? {
-        plugin
     }
 
     public var auditDetail: String? {
