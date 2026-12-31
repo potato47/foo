@@ -287,13 +287,13 @@
         }
       }
     },
-    "“Authorization” must be “Bearer” and the token in FOO_TOKEN." : {
+    "“Authorization” must be “Bearer” and the token that Foo has given to the plugin." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "“Authorization”必须是“Bearer”加上 FOO_TOKEN 中的 token。"
+            "value" : "“Authorization”必须是“Bearer”加上 Foo 提供给插件的 token。"
           }
         }
       }

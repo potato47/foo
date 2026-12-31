@@ -15,7 +15,7 @@ struct PluginGuideTests {
     @Test func `the example is valid`() throws {
         let manifest = try PluginManifest(data: Data(PluginGuide.manifest.utf8))
         #expect(manifest.symbol == "hand.wave")
-        #expect(manifest.views.map(\.path) == ["/"])
+        #expect(manifest.views.map(\.content) == [.path("/")])
         let service = try #require(manifest.service)
         #expect(service.interfaces.map(\.path).allSatisfy(PluginGuide.server.contains))
         #expect(service.interfaces.first?.arguments == [

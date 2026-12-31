@@ -122,11 +122,11 @@ public final class PluginsModule: FooModule {
         let (state, problem): (PluginStatus.State, String?) = if let manifest {
             if let plugin = store.active[manifest.id] {
                 switch plugin.service?.state {
-                case .running: (.running, nil)
+                case .running: (.running, plugin.missingFile.map { tr("“\($0)” does not exist.") })
                 case .starting: (.starting, plugin.service?.crash)
                 case let .failed(problem): (.failed, problem)
                 case .stopped: (.off, nil)
-                case nil: (.on, nil)
+                case nil: (.on, plugin.missingFile.map { tr("“\($0)” does not exist.") })
                 }
             } else {
                 store.changed.contains(manifest.id) ? (.changed, PluginStore.changeNote) : (.off, nil)

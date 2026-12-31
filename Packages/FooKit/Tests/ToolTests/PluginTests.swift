@@ -65,7 +65,7 @@ struct PluginManifestTests {
         #expect(try manifest(["symbol": "number"]).symbol == "number")
         #expect(try manifest(["symbol": "no such symbol"]).symbol == "puzzlepiece.extension")
         let view = try view()
-        #expect(view.title == "A" && view.symbol == "puzzlepiece.extension" && view.path == "/")
+        #expect(view.title == "A" && view.symbol == "puzzlepiece.extension" && view.content == .path("/"))
         #expect(view.size == CGSize(width: 900, height: 640))
         #expect(try self.view(["width": 1, "height": 1e9]).size == CGSize(width: 240, height: 4000))
         #expect(try self.view(["title": "B", "symbol": "number"]).symbol == "number")
@@ -115,6 +115,20 @@ struct PluginManifestTests {
         let views = [["id": "a", "path": "/"], ["id": "a", "path": "/b"]]
         #expect(throws: FooError.self) { try manifest(["views": views]) }
         #expect(throws: FooError.self) { try PluginManifest(data: Data("{".utf8)) }
+    }
+
+    @Test func `reads the file of A view`() throws {
+        func content(_ view: [String: Any]) throws -> PluginManifest.View.Content? {
+            let view = ["id": "main"].merging(view) { $1 }
+            let file: [String: Any] = ["id": "a", "name": "A", "views": [view]]
+            return try PluginManifest(data: JSONSerialization.data(withJSONObject: file)).views.first?.content
+        }
+        #expect(try content(["file": "ui/index.html"]) == .file("ui/index.html"))
+        for name in ["", "/etc/hosts", "../a.html", "ui/../../a.html", "./a.html", "ui/", "a\0.html"] {
+            #expect(throws: FooError.self, "\(name)") { try content(["file": name]) }
+        }
+        #expect(throws: FooError.self) { try content([:]) }
+        #expect(throws: FooError.self) { try view(["file": "a.html"]) }
     }
 
     @Test func `reads the commands`() throws {
@@ -630,7 +644,7 @@ struct PluginStoreTests {
         try write("a", views: [["id": "main", "path": "/new"], ["id": "more", "path": "/"]], listen)
         store.reload()
         #expect(store.services["a"] === service && store.changed.isEmpty)
-        #expect(store.active["a"]?.manifest.views.map(\.path) == ["/new", "/"])
+        #expect(store.active["a"]?.manifest.views.map(\.content) == [.path("/new"), .path("/")])
 
         // Without views, it no longer gets the address of Foo.
         try write("a", listen)
@@ -809,6 +823,129 @@ struct PluginCommandsTests {
     }
 }
 
+struct PluginSiteTests {
+    private let folder: TemporaryFolder
+    private let api: PluginAPI
+    private let manifest: PluginManifest
+
+    init() throws {
+        folder = try TemporaryFolder()
+        let files = FileManager.default, ui = folder.url.appending(path: "ui")
+        try files.createDirectory(at: ui.appending(path: "assets"), withIntermediateDirectories: true)
+        for (name, text) in [
+            "secret.txt": "secret", "ui/index.html": "<script type=module src=/assets/main.js></script>",
+            "ui/assets/main.js": "document.title = 'ready'", "ui/ä b.css": "a {}",
+        ] {
+            try Data(text.utf8).write(to: folder.url.appending(path: name))
+        }
+        try files.createSymbolicLink(
+            at: ui.appending(path: "out.txt"), withDestinationURL: folder.url.appending(path: "secret.txt"),
+        )
+        try files.createSymbolicLink(
+            at: ui.appending(path: "in.js"), withDestinationURL: ui.appending(path: "assets/main.js"),
+        )
+        let router = RemoteRouter(
+            access: AccessControl(storage: MemoryStorage()), audit: AuditLog(folder: folder.url.appending(path: "log")),
+        )
+        router.handle(InputCommand.self) { .init(text: "\($0.question.message)!") }
+        router.handle(ShowPanelCommand.self) { _ in Acknowledgement() }
+        api = PluginAPI(router: router)
+        manifest = try PluginManifest(data: Data(
+            #"{"id":"a","name":"A","permissions":["ui"],"views":[{"id":"main","file":"ui/index.html"}]}"#.utf8,
+        ))
+    }
+
+    private var files: PluginFiles {
+        PluginFiles(root: folder.url.appending(path: "ui"), page: "index.html", plugin: "a", manifest: manifest)
+    }
+
+    private func request(
+        _ address: String, token: String? = nil, method: String = "GET", body: String = "",
+    ) throws -> URLRequest {
+        var request = try URLRequest(url: #require(URL(string: address)))
+        request.httpMethod = method
+        request.httpBody = Data(body.utf8)
+        if let token { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
+        return request
+    }
+
+    @Test func `reads only its own folder`() async throws {
+        let site = PluginSite(api: api)
+        func answer(_ path: String) async throws -> PluginSite.Response {
+            try await site.respond(to: request("foo-plugin://a\(path)")) { _ in }
+        }
+        #expect(try await answer("/").status == 403)
+        site.show(files)
+        let page = try await answer("/")
+        #expect(page.status == 200 && page.type == "text/html; charset=utf-8")
+        #expect(try await answer("/assets/main.js?v=1").type == "text/javascript; charset=utf-8")
+        #expect(try await answer("/%C3%A4%20b.css").type == "text/css; charset=utf-8")
+        #expect(try await answer("/in.js").status == 200)
+        for path in [
+            "/missing", "/assets", "/out.txt", "/../secret.txt", "/%2e%2e/secret.txt", "/..%2Fsecret.txt",
+            "/assets/%2e%2e%2f%2e%2e%2fsecret.txt", "/a%00",
+        ] {
+            #expect(try await answer(path).status == 404, "\(path)")
+        }
+        #expect(try await site.respond(to: request("foo-plugin://b/")) { _ in }.status == 403)
+        #expect(try await site.respond(to: request("foo-plugin://a/", method: "POST")) { _ in }.status == 405)
+        site.show(nil)
+        #expect(try await answer("/").status == 403 && site.script == nil)
+    }
+
+    @Test func `reaches Foo only with the token of the page`() async throws {
+        let site = PluginSite(api: api)
+        site.show(files)
+        let script = try #require(site.script)
+        #expect(script.isForMainFrameOnly && script.injectionTime == .atDocumentStart)
+        let token = try #require(script.source.firstMatch(of: /token: '(\w+)'/)).1
+        func status(_ path: String, _ token: String?, method: String = "POST") async throws -> Int {
+            let request = try self.request(
+                "foo-plugin://a/_foo/v1\(path)", token: token, method: method, body: #"{"message":"Hi"}"#,
+            )
+            return await site.respond(to: request) { _ in }.status
+        }
+        #expect(try await status("/ui/input", String(token)) == 200)
+        #expect(try await status("/ui/input", nil) == 401)
+        #expect(try await status("/ui/input", "wrong") == 401)
+        #expect(try await status("/ui/input", String(token), method: "GET") == 405)
+        #expect(try await status("/ui/nothing", String(token)) == 404)
+        // The plugin has no permission for this.
+        #expect(try await status("/app/panel", String(token)) == 403)
+
+        // Other programs can reach the port, so it does not know this token.
+        let access = try await api.grant([.ui], toPlugin: "b", name: "B")
+        var request = try URLRequest(url: #require(URL(string: access.url + "/ui/input")))
+        request.httpMethod = "POST"
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        let (_, response) = try await URLSession.shared.data(for: request)
+        #expect((response as? HTTPURLResponse)?.statusCode == 401)
+        api.withdraw(access.token)
+
+        // It ends with the page.
+        site.show(files)
+        #expect(try await status("/ui/input", String(token)) == 401)
+    }
+
+    /// The parts above, as WebKit uses them.
+    @Test func `shows A page that uses Foo`() async throws {
+        let browser = PluginBrowser(manifest, api: api)
+        await browser.open(.files(files))
+        #expect(browser.problem == nil)
+        try await wait { browser.page.title == "ready" }
+        let answer = try await browser.page.callJavaScript("""
+        const response = await fetch(foo.url + '/ui/input', {
+            method: 'POST', headers: { Authorization: `Bearer ${foo.token}` }, body: '{"message":"Hi"}',
+        })
+        return `${response.status} ${(await response.json()).text}`
+        """)
+        #expect(answer as? String == "200 Hi!")
+        await browser.open(nil)
+        #expect(browser.page.url?.scheme == "about")
+    }
+}
+
+@MainActor
 struct PluginRequestTests {
     private func send(
         timeout: Duration? = nil, _ answer: @escaping @Sendable (String) -> String?,
@@ -1086,6 +1223,21 @@ struct PluginBrowserTests {
         let url = try #require(URL(string: url))
         #expect(PluginNavigation.decide(url, from: source, isNewWindow: false) == same)
         #expect(PluginNavigation.decide(url, from: source, isNewWindow: true) == new)
+    }
+
+    @Test func `follows links between the files of A plugin`() throws {
+        let manifest = try PluginManifest(data: Data(
+            #"{"id":"a","name":"A","views":[{"id":"main","file":"a.html"}]}"#.utf8,
+        ))
+        let source = PluginSource.files(PluginFiles(
+            root: URL(filePath: "/a"), page: "a.html", plugin: "a", manifest: manifest,
+        ))
+        func decide(_ url: String) throws -> PluginNavigation {
+            try PluginNavigation.decide(#require(URL(string: url)), from: source, isNewWindow: false)
+        }
+        #expect(try decide("foo-plugin://a/b.html") == .allow)
+        #expect(try decide("foo-plugin://b/b.html") == .block)
+        #expect(try decide("https://a/") == .openOutside)
     }
 
     @Test func `sends the secret only to the plugin`() throws {

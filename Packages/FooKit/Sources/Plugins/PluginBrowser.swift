@@ -15,15 +15,22 @@ final class PluginBrowser {
     private(set) var problem: String?
 
     @ObservationIgnored private let cookies: WKHTTPCookieStore
+    @ObservationIgnored private let scripts: WKUserContentController
+    @ObservationIgnored private let site: PluginSite
     @ObservationIgnored private let navigator = Navigator()
     @ObservationIgnored private let dialogs: Dialogs
 
-    init(_ manifest: PluginManifest) {
+    init(_ manifest: PluginManifest, api: PluginAPI) {
+        site = PluginSite(api: api)
         dialogs = Dialogs(title: manifest.name)
         var configuration = WebPage.Configuration()
         configuration.websiteDataStore = WKWebsiteDataStore(forIdentifier: Self.storeID(of: manifest.id))
         // The microphone would be used with the permission of Foo.
         configuration.deviceSensorAuthorization = .init(decision: .deny)
+        if let scheme = URLScheme(PluginSite.scheme) {
+            configuration.urlSchemeHandlers[scheme] = PluginSiteHandler(site: site)
+        }
+        scripts = configuration.userContentController
         cookies = configuration.websiteDataStore.httpCookieStore
         page = WebPage(configuration: configuration, navigationDecider: navigator, dialogPresenter: dialogs)
         page.isInspectable = true
@@ -41,6 +48,9 @@ final class PluginBrowser {
         guard source != self.source else { return }
         self.source = source
         navigator.source = source
+        scripts.removeAllUserScripts()
+        if case let .files(files) = source { site.show(files) } else { site.show(nil) }
+        site.script.map(scripts.addUserScript)
         await load()
     }
 
@@ -52,7 +62,11 @@ final class PluginBrowser {
             guard let cookie = Self.cookie(for: endpoint) else { return }
             await cookies.setCookie(cookie)
             address = endpoint.url(path)
-        case nil: return
+        case let .files(files):
+            address = files.url
+        case nil:
+            // What is left of the page must not go on.
+            address = URL(string: "about:blank")
         }
         guard let address else { return }
         do {

@@ -10,6 +10,7 @@ final class PluginWindows: PluginViewSlot {
     /// A closed window must not stay in memory.
     private struct Reference {
         weak var window: NSWindow?
+        weak var browser: PluginBrowser?
     }
 
     private let store: PluginStore
@@ -33,6 +34,13 @@ final class PluginWindows: PluginViewSlot {
         }
     }
 
+    /// A new start of the service loads its pages again anyway.
+    func reload(_ plugin: ActivePlugin) {
+        for (id, reference) in windows where id.plugin == plugin.id {
+            if case .files = reference.browser?.source { reference.browser?.reload() }
+        }
+    }
+
     func isOpen(_ id: PluginViewID) -> Bool {
         WindowCoordinator.shared.isOpen(id: id.name)
     }
@@ -40,7 +48,7 @@ final class PluginWindows: PluginViewSlot {
     func show(_ view: PluginManifest.View, of plugin: ActivePlugin) {
         let id = PluginViewID(plugin: plugin.id, view: view.id)
         WindowCoordinator.shared.show(id: id.name) {
-            let browser = PluginBrowser(plugin.manifest), options = PluginViewOptions(id)
+            let browser = PluginBrowser(plugin.manifest, api: store.api), options = PluginViewOptions(id)
             // The page starts below the title bar, as it would in a browser.
             let window = NSWindow.hosting(
                 PluginWindowView(id: id, view: view, store: store, browser: browser, options: options),
@@ -52,7 +60,7 @@ final class PluginWindows: PluginViewSlot {
             window.appearsInCaptures = true
             browser.window = window
             options.window = window
-            windows[id] = Reference(window: window)
+            windows[id] = Reference(window: window, browser: browser)
             return window
         }
     }

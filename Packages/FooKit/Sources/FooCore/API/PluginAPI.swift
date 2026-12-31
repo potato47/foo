@@ -22,6 +22,13 @@ public final class PluginAPI {
         public let token: String
     }
 
+    /// What a page needs that Foo shows itself. Its requests do not come through
+    /// the port, and the port does not accept its token.
+    public nonisolated struct PageAccess: Sendable {
+        let caller: PluginCaller
+        public let token: String
+    }
+
     private let router: RemoteRouter
     private var callers: [String: PluginCaller] = [:]
     private var server: Task<HTTPServer, any Error>?
@@ -55,6 +62,11 @@ public final class PluginAPI {
         guard callers.isEmpty, let server else { return }
         self.server = nil
         Task { try? await server.value.stop() }
+    }
+
+    /// Ends together with the page.
+    public func pageAccess(for modules: Set<APIModule>, ofPlugin id: String, name: String) -> PageAccess {
+        PageAccess(caller: PluginCaller(id: id, name: name, modules: modules), token: Self.makeToken())
     }
 
     private static func makeToken() -> String {
@@ -92,7 +104,32 @@ public final class PluginAPI {
     ) async -> HTTPServer.Response {
         // The plugin may have ended while the body was read.
         guard let caller = caller(of: head) else { return refusal(401) }
-        guard let name = Self.command(at: head.path), router.handles(name) else { return refusal(404) }
+        guard head.path.hasPrefix("/v1/") else { return refusal(404) }
+        return await respond(to: String(head.path.dropFirst(3)), body, from: caller, emit)
+    }
+
+    /// The same for a page. `path` begins after the version, such as `/ui/input`.
+    public func respond(
+        to path: String, method: String, authorization: String?, _ body: Data, with access: PageAccess,
+        emit: @escaping @Sendable (Data) async throws -> Void,
+    ) async -> (status: Int, body: Data) {
+        let response = if authorization != "Bearer \(access.token)" {
+            // Another website in a frame of the page.
+            refusal(401)
+        } else if method != "POST" {
+            refusal(405)
+        } else if body.count > HTTPServer.maximumBodyLength {
+            refusal(413)
+        } else {
+            await respond(to: path, body, from: access.caller, emit)
+        }
+        return (response.status, response.body)
+    }
+
+    private func respond(
+        to path: String, _ body: Data, from caller: PluginCaller, _ emit: @escaping HTTPServer.Emit,
+    ) async -> HTTPServer.Response {
+        guard let name = Self.command(at: path), router.handles(name) else { return refusal(404) }
         let command = body.isEmpty ? Data("{}".utf8) : body
         return switch await router.respond(to: name, command, from: .plugin(caller), emit: emit) {
         case let .result(json), let .event(json): .init(status: 200, body: json)
@@ -101,14 +138,14 @@ public final class PluginAPI {
     }
 
     private static func command(at path: String) -> String? {
-        guard path.hasPrefix("/v1/"), !path.contains(".") else { return nil }
-        return String(path.dropFirst(4)).replacing("/", with: ".")
+        guard path.hasPrefix("/"), !path.contains(".") else { return nil }
+        return String(path.dropFirst()).replacing("/", with: ".")
     }
 
     /// Mistakes that do not reach a command.
     private func refusal(_ status: Int) -> HTTPServer.Response {
         let (code, message): (RemoteError.Code, String) = switch status {
-        case 401: (.notAllowed, tr("“Authorization” must be “Bearer” and the token in FOO_TOKEN."))
+        case 401: (.notAllowed, tr("“Authorization” must be “Bearer” and the token that Foo has given to the plugin."))
         case 403: (.notAllowed, tr("Websites cannot call Foo. Call it from the program of the plugin."))
         case 404: (.invalidRequest, tr("There is no such address. See “foo plugin guide”."))
         case 405: (.invalidRequest, tr("Every address needs POST."))

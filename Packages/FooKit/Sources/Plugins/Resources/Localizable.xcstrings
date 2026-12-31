@@ -749,6 +749,17 @@
         }
       }
     },
+    "“%@” does not exist." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@”不存在。"
+          }
+        }
+      }
+    },
     "“%@” has the wrong type." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -859,6 +870,17 @@
         }
       }
     },
+    "“%@” must be a path inside of the plugin." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@”必须是插件文件夹内的路径。"
+          }
+        }
+      }
+    },
     "“%@” must be one of %@." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -899,6 +921,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "“%@”需要有“%@”或“%@”，且只能有一个。"
+          }
+        }
+      }
+    },
+    "“%@” was not found in the folder of the page." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在页面所在的文件夹中找不到“%@”。"
           }
         }
       }

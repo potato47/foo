@@ -67,11 +67,13 @@ struct PluginViewContent: View {
 /// Where the page of a view comes from.
 enum PluginSource: Equatable {
     case service(PluginEndpoint, path: String)
+    case files(PluginFiles)
 
     /// Whether the address belongs to the plugin.
     func contains(_ url: URL) -> Bool {
         switch self {
         case let .service(endpoint, _): endpoint.contains(url)
+        case let .files(files): url.scheme == PluginSite.scheme && url.host() == files.plugin
         }
     }
 }
@@ -79,9 +81,27 @@ enum PluginSource: Equatable {
 extension ActivePlugin {
     /// Nil while the view has nothing to show.
     func source(of view: String) -> PluginSource? {
-        guard let view = manifest.views.first(where: { $0.id == view }),
-              case let .running(endpoint) = service?.state else { return nil }
-        return .service(endpoint, path: view.path)
+        switch manifest.views.first(where: { $0.id == view })?.content {
+        case let .path(path):
+            guard case let .running(endpoint) = service?.state else { return nil }
+            return .service(endpoint, path: path)
+        case let .file(name):
+            let file = folder.appending(path: name)
+            return .files(PluginFiles(
+                root: file.deletingLastPathComponent(), page: file.lastPathComponent, plugin: id, manifest: manifest,
+            ))
+        case nil:
+            return nil
+        }
+    }
+
+    /// The first file of a view that does not exist.
+    var missingFile: String? {
+        manifest.views.lazy.compactMap { view in
+            guard case let .file(name) = view.content else { return nil }
+            let path = folder.appending(path: name).path(percentEncoded: false)
+            return FileManager.default.fileExists(atPath: path) ? nil : name
+        }.first
     }
 }
 
