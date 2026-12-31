@@ -64,7 +64,8 @@ public final class WindowCoordinator: NSObject, NSWindowDelegate {
 
 public extension NSWindow {
     /// A titled window with SwiftUI content. Without a title, the content sets
-    /// it with `navigationTitle`.
+    /// it with `navigationTitle`. Captures show it, as the user expects of any
+    /// regular window.
     static func hosting(
         _ content: some View,
         title: String? = nil,
@@ -78,6 +79,7 @@ public extension NSWindow {
         if let title { window.title = title }
         window.setContentSize(size)
         window.center()
+        window.appearsInCaptures = true
         return window
     }
 }

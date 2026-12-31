@@ -1,6 +1,7 @@
 import AppKit
 @testable import CaptureEngine
 @testable import CaptureUI
+import FooCore
 import FooUI
 @testable import ScreenshotTool
 import SwiftUI
@@ -21,6 +22,12 @@ struct CapturedWindowsTests {
         #expect(NSWindow.windowsInCaptures == [CGWindowID(window.windowNumber)])
         window.appearsInCaptures = false
         #expect(NSWindow.windowsInCaptures.isEmpty)
+    }
+
+    @Test func `regular windows of Foo appear but panels do not`() {
+        let size = CGSize(width: 100, height: 100)
+        #expect(NSWindow.hosting(Text(verbatim: "Settings"), title: "Settings", size: size).appearsInCaptures)
+        #expect(!FloatingPanel().appearsInCaptures)
     }
 }
 

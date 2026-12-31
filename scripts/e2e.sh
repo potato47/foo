@@ -327,7 +327,7 @@ if $foo plugin list counter 2>/dev/null | grep -q '^run  *counter  *open'; then
     # Its page stops while the window is covered by another app.
     is "in front of other apps" "$($dir/front $app_pid)" $app_pid
     exits "opens again" 0 $foo plugin run counter open
-    # Foo leaves out its own windows, but not those of plugins.
+    # Foo leaves out its panels, but not the windows of plugins.
     line=$($foo tool screenshot windows | grep -m1 计数器)
     frame=$(print -r -- $line | grep -oE -m1 -- '-?[0-9]+,-?[0-9]+,[0-9]+,[0-9]+')
     $foo tool screenshot window --window ${line%% *} -o $dir/plugin.png >/dev/null
@@ -339,6 +339,14 @@ if $foo plugin list counter 2>/dev/null | grep -q '^run  *counter  *open'; then
     # The few colors of a GIF make the last character hard to read.
     has "recording of the area" "$($foo tool screenshot ocr $dir/plugin.gif)" 计数
 fi
+
+# After the plugin, because this brings Foo to the front.
+print "Settings window"
+exits "opens" 0 $foo app settings general
+sleep 1
+line=$($foo tool screenshot windows | grep -m1 -E '(General|通用)$')
+$foo tool screenshot window --window ${line%% *} -o $dir/settings.png >/dev/null
+is "screenshot of the settings" "$($foo tool screenshot ocr $dir/settings.png | grep -cE '^(General|通用)$' | sed 's/[1-9][0-9]*/yes/')" yes
 
 print
 print "$passed passed, $failed failed"
