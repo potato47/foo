@@ -50,6 +50,9 @@ targets:
       - path: build/sidecar
         type: folder
         buildPhase: resources
+      - path: build/sdk
+        type: folder
+        buildPhase: resources
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(FOO_BUNDLE_ID)

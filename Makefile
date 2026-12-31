@@ -5,11 +5,12 @@ APP := $(DERIVED)/Build/Products/$(CONFIG)/Foo.app
 
 .PHONY: sidecar gen build test run stop install format e2e dist publish clean
 
-sidecar: ## Bundle the program for AI models, which needs Bun
-	@rm -rf $(DERIVED)/sidecar
+sidecar: ## Bundle the program for AI models and the SDK for plugins, which needs Bun
+	@rm -rf $(DERIVED)/sidecar $(DERIVED)/sdk
 	@cd sidecar && bun install --frozen-lockfile --ignore-scripts --silent
 	@cd sidecar && bun run --silent build >/dev/null
 	@cp sidecar/runtime.json $(DERIVED)/sidecar/
+	@cd sdk && bun run --silent build --outdir ../$(DERIVED)/sdk
 
 gen: sidecar ## Generate Foo.xcodeproj from project.yml
 	@xcodegen generate --quiet
@@ -20,6 +21,7 @@ build: gen ## Build the app (CONFIG=Debug|Release)
 test: ## Check the translations and run the unit tests
 	@python3 scripts/strings.py
 	@cd sidecar && bun install --frozen-lockfile --ignore-scripts --silent && bun run --silent check && bun test
+	@cd sdk && bun run --silent check && bun test
 	@cd Packages/FooKit && xcodebuild test -scheme FooKit-Package -destination 'platform=macOS,arch=arm64' -derivedDataPath ../../$(DERIVED)/tests -quiet
 
 run: build stop ## Build and launch the app

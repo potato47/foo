@@ -31,8 +31,8 @@ function connect(stored: Record<string, Credential> = {}, builtin?: Parameters<t
     },
   });
   sidecar.handle(createService(sidecar, builtin));
-  void foo.read(toFoo.readable);
-  void sidecar.read(toSidecar.readable);
+  void foo.read(toFoo.readable as unknown as AsyncIterable<Uint8Array>);
+  void sidecar.read(toSidecar.readable as unknown as AsyncIterable<Uint8Array>);
   const events = () => lines.map((line) => JSON.parse(line)).flatMap((message) => ("event" in message ? [JSON.parse(message.event)] : []));
   return { foo, stored, events, lines, sendToSidecar };
 }

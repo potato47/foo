@@ -1,0 +1,9 @@
+{
+  "name": "foo",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "bun build.ts",
+    "check": "../sidecar/node_modules/.bin/tsc --noEmit"
+  }
+}

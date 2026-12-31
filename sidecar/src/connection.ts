@@ -1,7 +1,7 @@
 /** A failure that Foo reports to its caller. The codes are those of `RemoteError` in FooProtocol. */
 export class Failure extends Error {
   constructor(
-    readonly code: "invalidRequest" | "failed" | "cancelled",
+    readonly code: "invalidRequest" | "notAllowed" | "permissionDenied" | "cancelled" | "failed" | "unavailable",
     message: string,
     /** What the caller can do about it. */
     readonly reason?: "contextOverflow" | "temporary",
@@ -18,7 +18,14 @@ export interface Call {
 
 export type Methods = Record<string, (params: any, call: Call) => Promise<unknown>>;
 
-type Pending = { resolve(value: unknown): void; reject(error: Error): void };
+export interface RequestOptions {
+  /** Ends the request on the other side as well. */
+  signal?: AbortSignal;
+  /** What the other side sends before its answer. */
+  onEvent?(event: string): void;
+}
+
+type Pending = { resolve(value: unknown): void; reject(error: Error): void; onEvent?(event: string): void };
 
 /**
  * Requests in both directions, one JSON object per line.
@@ -36,6 +43,7 @@ export class Connection {
   private running = new Map<number, AbortController>();
   private pending = new Map<number, Pending>();
   private lastID = 0;
+  private isClosed = false;
 
   constructor(private readonly write: (line: string) => Promise<void> | void) {}
 
@@ -43,20 +51,33 @@ export class Connection {
     this.methods = methods;
   }
 
-  request<Result>(method: string, params: unknown = {}): Promise<Result> {
+  request<Result>(method: string, params: unknown = {}, { signal, onEvent }: RequestOptions = {}): Promise<Result> {
     const id = ++this.lastID;
-    return new Promise((resolve, reject) => {
-      this.pending.set(id, { resolve: resolve as Pending["resolve"], reject });
+    return new Promise<Result>((resolve, reject) => {
+      if (signal?.aborted) return reject(new Failure("cancelled", "The request was cancelled."));
+      if (this.isClosed) return reject(new Failure("unavailable", "The other side has gone."));
+      const cancel = () => {
+        if (!this.pending.delete(id)) return;
+        void this.send({ cancel: id });
+        reject(new Failure("cancelled", "The request was cancelled."));
+      };
+      const finish = () => signal?.removeEventListener("abort", cancel);
+      signal?.addEventListener("abort", cancel, { once: true });
+      this.pending.set(id, {
+        resolve: (value) => (finish(), resolve(value as Result)),
+        reject: (error) => (finish(), reject(error)),
+        onEvent,
+      });
       void this.send({ id, method, params });
     });
   }
 
   /** Returns at the end of the input. */
-  async read(input: ReadableStream<Uint8Array>) {
+  async read(input: AsyncIterable<Uint8Array>) {
     const decoder = new TextDecoder();
     // A line with images is long, so its parts are joined only once.
     let parts: string[] = [];
-    for await (const chunk of input as unknown as AsyncIterable<Uint8Array>) {
+    for await (const chunk of input) {
       const lines = decoder.decode(chunk, { stream: true }).split("\n");
       for (const line of lines.slice(0, -1)) {
         parts.push(line);
@@ -65,7 +86,10 @@ export class Connection {
       }
       parts.push(lines.at(-1)!);
     }
+    this.isClosed = true;
     for (const controller of this.running.values()) controller.abort();
+    for (const { reject } of this.pending.values()) reject(new Failure("unavailable", "The other side has gone."));
+    this.pending.clear();
   }
 
   private receive(line: string) {
@@ -75,7 +99,9 @@ export class Connection {
       this.running.get(message.cancel)?.abort();
     } else if (message.method !== undefined) {
       void this.run(message.id, message.method, message.params ?? {});
-    } else if (message.event === undefined) {
+    } else if (message.event !== undefined) {
+      this.pending.get(message.id)?.onEvent?.(message.event);
+    } else {
       const pending = this.pending.get(message.id);
       this.pending.delete(message.id);
       if (message.error) pending?.reject(new Failure(message.error.code, message.error.message, message.error.reason));

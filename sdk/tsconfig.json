@@ -1,0 +1,9 @@
+{
+  "extends": "../sidecar/tsconfig.json",
+  "compilerOptions": {
+    "lib": ["esnext", "dom", "dom.iterable"],
+    "typeRoots": ["../sidecar/node_modules/@types"],
+    "paths": { "bun": ["../sidecar/node_modules/bun-types"], "bun:test": ["../sidecar/node_modules/bun-types"] }
+  },
+  "include": ["foo.d.ts", "build.ts", "src", "test"]
+}
