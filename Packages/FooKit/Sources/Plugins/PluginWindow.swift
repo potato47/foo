@@ -115,6 +115,7 @@ final class PluginWindow {
     var didClose: () -> Void = {}
     private var isPlaced = false
     private var monitor: DismissalMonitor?
+    private var isAsking = false
 
     init(_ id: PluginViewID, _ options: PluginWindowOptions, of plugin: ActivePlugin, store: PluginStore) {
         self.options = options
@@ -129,6 +130,7 @@ final class PluginWindow {
             frame.didCancel = { [weak self] in self?.hide() }
         }
         frame.didClose = { [weak self] in self?.end() }
+        follow(options)
         page.staysAwake = !options.isShown
     }
 
@@ -137,6 +139,33 @@ final class PluginWindow {
         page.content = options.content
         page.title = title
         frame.allowsResizing = options.isResizable
+        follow(options)
+    }
+
+    private func follow(_ options: PluginWindowOptions) {
+        frame.mayClose = { [weak self] in
+            guard options.hasClose, let self, let service = page.plugin?.service, service.isReady else { return true }
+            askToClose(service)
+            return false
+        }
+    }
+
+    private nonisolated struct Closing: Decodable {
+        let isPrevented: Bool
+    }
+
+    /// Closes the window unless the program is against it. Without an answer, the
+    /// user would otherwise never get rid of it.
+    private func askToClose(_ service: PluginService) {
+        guard !isAsking else { return }
+        isAsking = true
+        Task {
+            let answer: Closing? = try? await service.request(
+                "window.closing", ["id": page.id.id], until: .now + .seconds(2),
+            )
+            isAsking = false
+            if answer?.isPrevented != true { close() }
+        }
     }
 
     /// `place` is for this time only.

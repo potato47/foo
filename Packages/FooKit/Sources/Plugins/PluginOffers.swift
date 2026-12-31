@@ -103,6 +103,31 @@ struct PluginTray: Equatable, Identifiable {
     let symbol: String?
     let title: String?
     let view: View?
+    /// The program has the menu, and Foo asks for it each time.
+    let hasMenu: Bool
+    /// The program decides what a click does.
+    let hasClick: Bool
+}
+
+/// What the program answers when a menu is about to open.
+nonisolated struct PluginMenu: Decodable {
+    struct Item: Decodable {
+        enum Kind: String, Decodable {
+            case item, header, separator
+        }
+
+        let kind: Kind
+        let label: String?
+        let detail: String?
+        let symbol: String?
+        let checked: Bool?
+        let enabled: Bool?
+        /// The number of its function in the program.
+        let click: Int?
+        let submenu: [Item]?
+    }
+
+    let items: [Item]
 }
 
 /// How the program creates a window.
@@ -117,6 +142,8 @@ struct PluginWindowOptions: Equatable {
     /// Whether Foo becomes the active app with it.
     let isInDock: Bool
     let isShown: Bool
+    /// The program wants to know when the user closes it.
+    let hasClose: Bool
 }
 
 /// Where a page of the plugin is.
@@ -235,7 +262,7 @@ private extension PluginInfo.Argument.Kind {
 
 extension PluginTray: Decodable {
     private enum CodingKeys: CodingKey {
-        case id, symbol, title, view
+        case id, symbol, title, view, hasMenu, hasClick
     }
 
     init(from decoder: any Decoder) throws {
@@ -244,6 +271,8 @@ extension PluginTray: Decodable {
         symbol = try container.decodeIfPresent(String.self, forKey: .symbol)
         title = try container.decodeIfPresent(String.self, forKey: .title)
         view = try container.decodeIfPresent(View.self, forKey: .view)
+        hasMenu = try container.decodeIfPresent(Bool.self, forKey: .hasMenu) ?? false
+        hasClick = try container.decodeIfPresent(Bool.self, forKey: .hasClick) ?? false
         if let title, title.count > Self.maximumTitleLength || title.contains(where: \.isNewline) {
             throw FooError.invalid(
                 tr("The title of an icon is a single line with at most \(Self.maximumTitleLength) characters."),
@@ -267,7 +296,7 @@ extension PluginTray.View: Decodable {
 
 extension PluginWindowOptions: Decodable {
     private enum CodingKeys: CodingKey {
-        case id, title, resizable, frame, hideOnBlur, dock, show
+        case id, title, resizable, frame, hideOnBlur, dock, show, hasClose
     }
 
     init(from decoder: any Decoder) throws {
@@ -285,6 +314,7 @@ extension PluginWindowOptions: Decodable {
         // A window that disappears with the next click must not take the place of the active app.
         isInDock = try flag(.dock, true) && !hidesOnBlur
         isShown = try flag(.show, true)
+        hasClose = try flag(.hasClose, false)
     }
 }
 

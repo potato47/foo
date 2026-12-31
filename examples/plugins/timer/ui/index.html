@@ -89,6 +89,11 @@
         set({ left: minutes.value * 60_000 });
       };
 
+      foo.on("start", (value) => {
+        localStorage.minutes = minutes.value = value;
+        set({ end: Date.now() + value * 60_000 });
+      });
+
       update();
       // More often than every second, because timers are not exact while the page is hidden.
       setInterval(update, 500);

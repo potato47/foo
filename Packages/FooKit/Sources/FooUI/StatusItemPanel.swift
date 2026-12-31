@@ -8,7 +8,7 @@ public final class StatusItemPanel: NSObject {
         /// Runs each time the panel opens. The same panel may come back. Without
         /// one, every click shows the menu.
         let panel: (() -> FloatingPanel)?
-        public let menu: () -> NSMenu
+        public let menu: () async -> NSMenu
         /// Space around the content for its shadow.
         let margin: CGFloat
         /// The panel is used again with what is in it, so it does not fade out. It
@@ -19,7 +19,7 @@ public final class StatusItemPanel: NSObject {
 
         public init(
             margin: CGFloat = 0, isPersistent: Bool = false, staysOpen: @escaping () -> Bool = { false },
-            menu: @escaping () -> NSMenu, panel: (() -> FloatingPanel)? = nil,
+            menu: @escaping () async -> NSMenu, panel: (() -> FloatingPanel)? = nil,
         ) {
             self.margin = margin
             self.isPersistent = isPersistent
@@ -66,18 +66,33 @@ public final class StatusItemPanel: NSObject {
     // MARK: Menu
 
     private func showMenu() {
+        guard !isShowingMenu, let content else { return }
         close()
-        guard let button = item.button, let menu = content?.menu() else { return }
         isShowingMenu = true
-        button.highlight(true)
-        // Returns when the menu has closed.
+        // Its content may take a moment.
+        item.button?.highlight(true)
+        Task {
+            nonisolated(unsafe) let menu = await content.menu()
+            // The menu has a loop of its own. In a task, nothing else on the main
+            // actor would go on until it closes.
+            RunLoop.main.perform(inModes: [.common]) { [self] in
+                MainActor.assumeIsolated { open(menu) }
+            }
+        }
+    }
+
+    private func open(_ menu: NSMenu) {
+        defer {
+            item.button?.highlight(false)
+            isShowingMenu = false
+            item.expandedInterfaceSession?.cancel()
+        }
+        // The icon may have gone in the meantime.
+        guard clicks != nil, let button = item.button else { return }
         // Like the panel. A menu that touches the menu bar scrolls, and hides its first item.
         let icon = button.window?.convertToScreen(button.convert(button.bounds, to: nil)) ?? .zero
         let limit = button.window?.screen?.visibleFrame.maxY ?? icon.minY
         menu.popUp(positioning: nil, at: CGPoint(x: icon.minX, y: min(icon.minY, limit) - 6), in: nil)
-        button.highlight(false)
-        isShowingMenu = false
-        item.expandedInterfaceSession?.cancel()
     }
 
     // MARK: Panel

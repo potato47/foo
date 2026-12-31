@@ -86,7 +86,7 @@ struct PluginOffersTests {
         let window: PluginWindowOptions = try read(["id": "main", "path": "/"])
         #expect(window == .init(
             id: "main", title: nil, content: .path("/"), size: CGSize(width: 900, height: 640), isResizable: true,
-            hasFrame: true, hidesOnBlur: false, isInDock: true, isShown: true,
+            hasFrame: true, hidesOnBlur: false, isInDock: true, isShown: true, hasClose: false,
         ))
         let popup: PluginWindowOptions = try read([
             "id": "main", "file": "a.html", "width": 1, "height": 1e9, "hideOnBlur": true, "frame": false,
@@ -365,7 +365,7 @@ struct PluginStoreTests {
         let service = try first.enable("a")
         #expect(changes == 1)
         #expect(first.enabled.map(\.id) == ["a"])
-        try await wait { service.isRunning }
+        try await wait { service.isReady }
         await first.stop()
         #expect(service.state == .stopped)
         #expect(bench.starts("a").allSatisfy { !isAlive($0) })
@@ -373,7 +373,7 @@ struct PluginStoreTests {
         // The next time Foo opens.
         let second = bench.store()
         let again = try #require(second.services["a"])
-        try await wait { again.isRunning }
+        try await wait { again.isReady }
         try second.disable("a")
         #expect(second.enabled.isEmpty)
         try await wait { again.state == .stopped }
@@ -396,7 +396,7 @@ struct PluginStoreTests {
         #expect(store.services.isEmpty && store.changed == ["a"])
         let repaired = try store.enable("a")
         #expect(store.changed.isEmpty)
-        try await wait { repaired.isRunning }
+        try await wait { repaired.isReady }
         await store.stop()
     }
 
@@ -408,11 +408,11 @@ struct PluginStoreTests {
         var counts: [Int] = []
         store.didHappen = { counts.append($0.service.offers.commands.items.count); _ = $1 }
         let service = try store.enable("a")
-        try await wait { service.isRunning }
+        try await wait { service.isReady }
         counts = []
         try bench.support.write([["command.add", ["id": "two", "title": "Two"]]], to: "Plugins/a/offers.json")
         try kill(#require(bench.starts("a").first), SIGKILL)
-        try await wait { bench.starts("a").count == 2 && service.isRunning }
+        try await wait { bench.starts("a").count == 2 && service.isReady }
         #expect(service.offers.commands.items.map(\.id) == ["two"])
         #expect(counts.dropLast().allSatisfy { $0 == 2 } && counts.last == 1)
         await store.stop()
@@ -499,7 +499,7 @@ struct PluginStoreTests {
         try bench.write("a")
         let first = bench.store()
         let service = try first.enable("a")
-        try await wait { service.isRunning }
+        try await wait { service.isReady }
         await first.stop()
         #expect(!bench.support.text("plugins.json").contains("perl"))
         let second = bench.store()
@@ -529,7 +529,7 @@ struct PluginStoreTests {
         try bench.write("b")
         let store = bench.store()
         let old = try store.enable("a")
-        try await wait { old.isRunning }
+        try await wait { old.isReady }
         // What only Foo shows is no reason to start again.
         let file = bench.support.text("Plugins/a/plugin.json")
         try bench.support.write(
@@ -543,7 +543,7 @@ struct PluginStoreTests {
         store.reload()
         let new = try #require(store.services["a"])
         #expect(new !== old && store.enabled.first?.manifest.name == "Renamed")
-        try await wait { new.isRunning && old.state == .stopped }
+        try await wait { new.isReady && old.state == .stopped }
 
         // Nobody can tell which of the two was meant.
         try bench.write("b", id: "a")

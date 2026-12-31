@@ -227,6 +227,29 @@ struct PluginWindowTests {
         await module.stop()
     }
 
+    @Test func `asks the program before it closes`() async throws {
+        let log = { bench.support.text("PluginLogs/a.log") }
+        try bench.support.write(["isPrevented": true], to: "Plugins/a/window.closing.json")
+        try await open(["hasClose": .boolean(true)])
+        let first = try #require(window)
+        first.frame.performClose(nil)
+        try await wait { log().contains("window.closing") }
+        // A round trip later, the answer has arrived.
+        try await tell("window.set")
+        #expect(window === first && first.frame.isVisible)
+
+        try bench.support.write(["isPrevented": false], to: "Plugins/a/window.closing.json")
+        first.frame.performClose(nil)
+        try await wait { window == nil }
+
+        // Nobody can answer.
+        try await open(["hasClose": .boolean(true)])
+        try store.disable("a")
+        try #require(window).frame.performClose(nil)
+        #expect(window == nil)
+        await module.stop()
+    }
+
     @Test func `sends messages to A hidden page`() async throws {
         try await open(["show": .boolean(false)])
         let window = try #require(window)
@@ -247,7 +270,7 @@ struct PluginWindowTests {
         ])
         #expect(module.host.windows["a", "hidden"] != nil)
         try kill(#require(bench.starts("a").first), SIGKILL)
-        try await wait { bench.starts("a").count == 2 && service.isRunning }
+        try await wait { bench.starts("a").count == 2 && service.isReady }
         #expect(self.window === window && window.frame.isVisible)
         // Nobody could show this one again.
         #expect(module.host.windows["a", "hidden"] == nil)
@@ -458,7 +481,7 @@ struct PluginMenuBarTests {
         #expect(self.icon() === icon && icon.view === view && icon.current == ("1", "number"))
         // Neither is a crash of the program.
         try kill(#require(bench.starts("a").first), SIGKILL)
-        try await wait { bench.starts("a").count == 2 && service.isRunning }
+        try await wait { bench.starts("a").count == 2 && service.isReady }
         #expect(self.icon() === icon && icon.view === view && icon.current == ("5:00", "timer"))
         #expect(try await view.page.browser.page.callJavaScript("return window.state") as? Int == 1)
 
@@ -469,6 +492,32 @@ struct PluginMenuBarTests {
         try await wait { view.page.browser.source == nil }
         try store.disable("a")
         #expect(self.icon("plain") == nil)
+        await module.stop()
+    }
+
+    @Test func `shows the menu of the program`() async throws {
+        try await wait { icon("plain") != nil && service.isReady }
+        #expect(await icon("plain")?.menu().items.count == 1)
+        #expect(await icon()?.menu().items.count == 6)
+        try bench.support.write(["items": [
+            ["kind": "header", "label": "Count"], ["kind": "separator"],
+            ["kind": "item", "label": "Reset", "detail": "To 0", "checked": true, "click": 0],
+            ["kind": "item", "label": "More", "submenu": [["kind": "item", "label": "Ten", "click": 1]]],
+            ["kind": "item", "label": "Text"],
+        ]], to: "Plugins/a/tray.menu.json")
+        try bench.support.write("null", to: "Plugins/a/menu.click.json")
+        try await service.tell("tray.add", ["id": .string("plain"), "hasMenu": .boolean(true)])
+        let menu = try #require(await icon("plain")?.menu())
+        #expect(menu.items.map(\.title).dropLast() == ["Count", "", "Reset", "More", "Text", ""])
+        #expect(menu.items[2].state == .on && menu.items[2].subtitle == "To 0" && !menu.items[4].isEnabled)
+        let ten = try #require(menu.items[3].submenu)
+        ten.performActionForItem(at: 0)
+        try await wait { bench.support.text("PluginLogs/a.log").contains("menu.click 1") }
+
+        // A program that does not answer must not take the settings away.
+        try await service.tell("tray.add", ["id": .string("wait"), "hasMenu": .boolean(true)])
+        try FileManager.default.removeItem(at: bench.support.url.appending(path: "Plugins/a/tray.menu.json"))
+        #expect(await icon("wait")?.menu().items.count == 1)
         await module.stop()
     }
 
@@ -541,6 +590,10 @@ struct PluginMenuBarTests {
         try await wait { ["25:00", "24:59"].contains(icon.current.title) }
         _ = try await page.callJavaScript("document.getElementById('toggle').click()")
         try await wait { icon.current.title.isEmpty }
+        // From the menu, through the program, to the page that nobody sees.
+        let menu = await icon.menu()
+        try menu.performActionForItem(at: #require(menu.items.firstIndex { $0.title == "15 分钟" }))
+        try await wait { ["15:00", "14:59"].contains(icon.current.title) }
         // The next test begins with nothing.
         _ = try await page.callJavaScript("localStorage.clear()")
         await module.stop()

@@ -74,6 +74,10 @@ final class PluginBench {
             next;
         }
         my $name = $params->{name} // $params->{id};
+        # What it answers to these is in a file.
+        if (open(my $file, "<", "$method.json")) { local $/;
+            print "$method ", $params->{item} // "", "\n";
+            say_line({ id => $id, result => $json->decode(<$file>) }); next }
         if ($name eq "tell") { ask(@{ $params->{arguments} }, $id) }
         elsif ($name eq "wait") { print "waiting\n" }
         elsif ($name eq "fails") { say_line({ id => $id, error => { code => "failed", message => "why" } }) }
@@ -149,9 +153,5 @@ extension PluginService {
     /// Lets the program of `PluginBench` ask Foo for something.
     @discardableResult func tell(_ method: String, _ parameters: [String: JSONValue] = [:]) async throws -> JSONValue {
         try await invoke("tell", .array([.string(method), .object(parameters)]))
-    }
-
-    var isRunning: Bool {
-        state == .running
     }
 }

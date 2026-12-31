@@ -6,6 +6,11 @@ const tray = foo.tray({
   id: "main",
   symbol: "timer",
   view: { file: "ui/index.html", width: 260, height: 210 },
+  // For a right click.
+  menu: [
+    { header: "开始倒计时" },
+    ...[5, 15, 25].map((minutes) => ({ label: `${minutes} 分钟`, click: () => foo.send("start", minutes) })),
+  ],
 });
 
 // macOS hides icons when the menu bar is full, so there is another way to the view.

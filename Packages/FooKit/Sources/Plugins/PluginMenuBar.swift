@@ -1,5 +1,6 @@
 import AppKit
 import FooCore
+import FooProtocol
 import FooUI
 import SwiftUI
 
@@ -66,6 +67,7 @@ final class PluginIcon {
     private(set) var view: PluginIconView?
     private let store: PluginStore
     private let icon: StatusItemPanel
+    private let openSettings: () -> Void
     private var tray: PluginTray
     private var plugin: PluginManifest
 
@@ -77,8 +79,9 @@ final class PluginIcon {
         self.tray = tray
         self.plugin = plugin.manifest
         self.store = store
+        self.openSettings = openSettings
         icon = StatusItemPanel(autosaveName: id.name)
-        icon.content = .init(menu: { [unowned self] in menu(openSettings) })
+        icon.content = .init(menu: { [weak self] in await self?.menu() ?? NSMenu() })
         update(tray, of: plugin)
     }
 
@@ -95,6 +98,19 @@ final class PluginIcon {
         } else {
             view?.remove()
             view = nil
+            icon.action = tray.hasClick ? { [weak self] in self?.tell("tray.click", ["id": tray.id]) } : nil
+        }
+    }
+
+    /// Runs something in the program, for the user.
+    private func tell(_ method: String, _ parameters: some Encodable) {
+        guard let plugin = store.active[id.plugin] else { return }
+        Task {
+            do {
+                let _: JSONValue = try await plugin.service.request(method, parameters)
+            } catch {
+                plugin.showError(error, in: plugin.manifest.name)
+            }
         }
     }
 
@@ -129,15 +145,55 @@ final class PluginIcon {
         button.setAccessibilityValue(title.isEmpty ? nil : title)
     }
 
-    private func menu(_ openSettings: @escaping () -> Void) -> NSMenu {
+    /// The items of the plugin come first. When it does not answer, there are at
+    /// least those of Foo.
+    func menu() async -> NSMenu {
         let menu = NSMenu()
         menu.autoenablesItems = false
+        if tray.hasMenu, let service = store.active[id.plugin]?.service {
+            let answer: PluginMenu? = try? await service.request(
+                "tray.menu", ["id": tray.id], until: .now + .seconds(1),
+            )
+            if let items = answer?.items, !items.isEmpty {
+                items.map(item).forEach(menu.addItem)
+                menu.addItem(.separator())
+            }
+        }
         if let view {
             view.items.forEach(menu.addItem)
             menu.addItem(.separator())
         }
         menu.addItem(.action(tr("Plugin Settings…"), symbol: "gearshape", handler: openSettings))
         return menu
+    }
+
+    private struct Click: Encodable {
+        let id: String
+        let item: Int
+    }
+
+    private func item(_ item: PluginMenu.Item) -> NSMenuItem {
+        let title = item.label ?? ""
+        switch item.kind {
+        case .separator: return .separator()
+        case .header: return .sectionHeader(title: title)
+        case .item: break
+        }
+        let result = NSMenuItem.action(title, symbol: NSImage.existingSymbol(item.symbol)) { [weak self] in
+            guard let self, let click = item.click else { return }
+            tell("menu.click", Click(id: tray.id, item: click))
+        }
+        result.subtitle = item.detail
+        result.state = item.checked == true ? .on : .off
+        // One that does nothing is only a text.
+        result.isEnabled = item.enabled ?? (item.click != nil || item.submenu != nil)
+        if let items = item.submenu {
+            let submenu = NSMenu()
+            submenu.autoenablesItems = false
+            items.map(self.item).forEach(submenu.addItem)
+            result.submenu = submenu
+        }
+        return result
     }
 }
 
@@ -175,7 +231,8 @@ final class PluginIconView {
         // Otherwise nobody would see the question of the page.
         page.browser.willAsk = { [weak self] in self?.show() }
         icon.content = .init(
-            isPersistent: true, staysOpen: { [page] in page.options.isPinned }, menu: icon.content?.menu ?? NSMenu.init,
+            isPersistent: true, staysOpen: { [page] in page.options.isPinned },
+            menu: icon.content?.menu ?? { NSMenu() },
             panel: { [unowned self] in
                 // It may have been smaller on another display.
                 panel.setContentSize(self.declaration.size)

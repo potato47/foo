@@ -76,6 +76,10 @@ final class PluginService {
         self.timing = timing
     }
 
+    var isReady: Bool {
+        state == .running
+    }
+
     // MARK: Control
 
     /// `prepare` runs first, for example to end what still uses the port.
