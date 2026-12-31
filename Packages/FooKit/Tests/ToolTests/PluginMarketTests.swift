@@ -742,6 +742,7 @@ struct MarketCommandTests {
     @Test func `says when A source cannot be read`() async throws {
         // Neither when there is none.
         await #expect(throws: RemoteError.self) { try await router.send(PluginSearchCommand(text: nil)) }
+        #expect(throws: FooError.self) { try bench.module.market.source(of: "a", named: nil) }
         try await bench.publish(MarketBench.manifest("a", "1.0.0"))
         let source = try await bench.sources.add(bench.index.absoluteString)
         #expect(try await router.send(PluginSearchCommand(text: "nothing")).isEmpty)
