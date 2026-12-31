@@ -79,7 +79,7 @@ declare module "foo" {
     dock?: boolean;
     /** `true` by default. Without it, the page loads and runs, but nobody sees it yet. */
     show?: boolean;
-    /** The user closes the window. `preventDefault` keeps it, for example to hide it instead. */
+    /** The user closes the window. `preventDefault` keeps it, for example to hide it instead. Call it before the first `await`. */
     onClose?(event: { preventDefault(): void }, window: Window): unknown;
   } & Content;
 

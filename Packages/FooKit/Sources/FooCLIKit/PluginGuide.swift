@@ -188,7 +188,7 @@ enum PluginGuide {
     - `width` and `height` are the size of the page in points when the window opens for the first time. Later, it opens where
       and as large as the user has left it.
     - `hide()` keeps the page running, `close()` ends it. Use `onClose` with `event.preventDefault()` to hide the window
-      instead, or to ask first. Foo closes it anyway when the program does not answer within 2 seconds.
+      instead, or to ask first. Call it before the first `await`. Foo closes the window anyway when the program does not answer within 2 seconds.
     - `show: false` loads the page without showing it.
 
     ## Icons in the menu bar
@@ -384,7 +384,7 @@ enum PluginGuide {
       用于点按别处就消失的窗口。
     - `width` 和 `height` 是首次打开时页面的大小，单位为点。之后按用户上次的位置和大小打开。
     - `hide()` 之后页面继续运行，`close()` 则结束页面。要改为隐藏或先询问，请使用 `onClose` 和 `event.preventDefault()`。
-      程序 2 秒内没有回答时，Foo 会直接关闭窗口。
+      `preventDefault()` 要在第一个 `await` 之前调用。程序 2 秒内没有回答时，Foo 会直接关闭窗口。
     - `show: false` 只载入页面，不显示窗口。
 
     ## 状态栏图标
