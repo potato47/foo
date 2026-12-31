@@ -31,6 +31,8 @@ public final class StatusItemPanel: NSObject {
     public let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     /// Set before the icon can be used.
     public var content: Content?
+    /// Runs for a click on the icon instead of opening the panel, if there is one.
+    public var action: (() -> Void)?
     private var panel: FloatingPanel?
     private var anchor: (frame: CGRect, screen: NSScreen)?
     private var clicks: Any?
@@ -97,11 +99,8 @@ public final class StatusItemPanel: NSObject {
 
     /// Also works without a click on the icon.
     public func show() {
-        guard panel == nil, let content else { return }
-        let icon = visibleFrame
-        guard let screen = icon?.screen ?? NSScreen.withPointer else { return }
-        let corner = CGRect(x: screen.visibleFrame.maxX, y: screen.visibleFrame.maxY, width: 0, height: 0)
-        anchor = (icon?.frame ?? corner, screen)
+        guard panel == nil, let content, let anchor = findAnchor() else { return }
+        self.anchor = anchor
         let panel = content.panel()
         self.panel = panel
         place(panel.frame.size)
@@ -117,10 +116,26 @@ public final class StatusItemPanel: NSObject {
         return (window.frame, screen)
     }
 
+    /// The icon, or the corner of the display while macOS hides it.
+    private func findAnchor() -> (frame: CGRect, screen: NSScreen)? {
+        if let visibleFrame { return visibleFrame }
+        guard let screen = NSScreen.withPointer else { return nil }
+        return (CGRect(x: screen.visibleFrame.maxX, y: screen.visibleFrame.maxY, width: 0, height: 0), screen)
+    }
+
     /// The content may change its size while it is open. The top edge stays
     /// below the menu bar.
     public func place(_ size: CGSize) {
         guard let panel, let anchor else { return }
+        panel.setFrame(frame(size, below: anchor), display: true)
+    }
+
+    /// Where a window of this size belongs when it opens for the first time.
+    public func frameBelowIcon(_ size: CGSize) -> CGRect? {
+        findAnchor().map { frame(size, below: $0) }
+    }
+
+    private func frame(_ size: CGSize, below anchor: (frame: CGRect, screen: NSScreen)) -> CGRect {
         let margin = content?.margin ?? 0
         let limits = anchor.screen.visibleFrame
         // The content decides its size without knowing the display.
@@ -133,7 +148,7 @@ public final class StatusItemPanel: NSObject {
             limits.maxX - 8 + margin - size.width,
         )
         let top = min(anchor.frame.minY, limits.maxY) - 6 + margin
-        panel.setFrame(CGRect(x: x, y: top - size.height, width: size.width, height: size.height), display: true)
+        return CGRect(x: x, y: top - size.height, width: size.width, height: size.height)
     }
 
     private func dismiss(animated: Bool) {
@@ -196,9 +211,14 @@ public final class StatusItemPanel: NSObject {
 }
 
 extension StatusItemPanel: @MainActor NSStatusItemExpandedInterfaceDelegate {
-    public func statusItem(_: NSStatusItem, didBegin _: NSStatusItemExpandedInterfaceSession) {
+    public func statusItem(_: NSStatusItem, didBegin session: NSStatusItemExpandedInterfaceSession) {
         // macOS also begins a session for a secondary click.
         guard !isShowingMenu else { return }
+        if let action {
+            // Otherwise the icon would stay highlighted.
+            session.cancel()
+            return action()
+        }
         show()
     }
 

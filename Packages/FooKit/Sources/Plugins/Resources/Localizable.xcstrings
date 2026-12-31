@@ -166,6 +166,17 @@
         }
       }
     },
+    "Show in a Window" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在窗口中显示"
+          }
+        }
+      }
+    },
     "Keep Open" : {
       "extractionState" : "manual",
       "localizations" : {

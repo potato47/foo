@@ -26,7 +26,7 @@ struct PluginGuideTests {
         // The guide says which host gets the cookie.
         #expect(PluginEndpoint(port: 1, secret: "").url("/")?.host() == "localhost")
         let small = try PluginManifest(data: Data(PluginGuide.staticManifest.utf8))
-        #expect(small.service == nil && small.views.map(\.placement) == [.menubar] && small.commands.count == 1)
+        #expect(small.service == nil && small.views.map(\.menubar) == [.panel] && small.commands.count == 1)
         #expect(PluginGuide.staticPage.contains(#"plugin: "\#(small.id)", view: "\#(small.views[0].id)""#))
         for part in [
             PluginGuide.manifest, PluginGuide.server, PluginGuide.test, PluginGuide.api, PluginGuide.staticManifest,

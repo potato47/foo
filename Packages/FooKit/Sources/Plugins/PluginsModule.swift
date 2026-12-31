@@ -76,7 +76,7 @@ public final class PluginsModule: FooModule {
                 interfaces: (manifest.service?.interfaces ?? []).map {
                     .init(name: $0.name, description: $0.description, arguments: $0.arguments)
                 },
-                views: manifest.views.map { .init(id: $0.id, title: $0.title, placement: $0.placement) },
+                views: manifest.views.map { .init(id: $0.id, title: $0.title, menubar: $0.menubar) },
                 commands: manifest.commands.map { .init(id: $0.id, title: $0.title, description: $0.description) },
             )
         }
@@ -103,7 +103,7 @@ public final class PluginsModule: FooModule {
             guard let view = plugin.manifest.views.first(where: { $0.id == command.view }) else {
                 throw FooError.invalid(tr("The plugin “\(plugin.id)” has no view “\(command.view)”."))
             }
-            guard view.placement == .menubar, let slot = slots.lazy.compactMap({ $0 as? PluginMenuBar }).first else {
+            guard view.menubar != nil, let slot = slots.lazy.compactMap({ $0 as? PluginMenuBar }).first else {
                 throw FooError.invalid(tr("The view “\(view.id)” is not in the menu bar."))
             }
             if let symbol = command.symbol, PluginManifest.symbol(symbol) == nil {

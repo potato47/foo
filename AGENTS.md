@@ -58,7 +58,7 @@ make format   # SwiftFormat
 - 用户的同意保存在钥匙串中，不要移到文件或 `UserDefaults`：其他程序可以改写它们，悄悄启用有截图权限的插件。
 - `permissions` 可以包含所有模块。增加模块时，在 [PluginPermission.swift](Packages/FooKit/Sources/Plugins/PluginPermission.swift) 中说明它允许插件做什么，这段文字会显示在启用时的确认框中。
 - 静态视图只能读取 `file` 所在文件夹中的内容，解析符号链接后再检查。`window.foo` 只注入主框架，否则嵌入的网站可以得到 token。
-- 状态栏视图的页面要一直放在面板中，并定时唤醒（见 `PluginMenuBarIcon`），否则 macOS 会把隐藏的页面挂起几十秒。
+- 状态栏视图的页面要一直放在面板或窗口中，并定时唤醒（见 `PluginMenuBarIcon`），否则 macOS 会把隐藏的页面挂起几十秒。一个页面只能有一个 `WebView`，再建一个会崩溃，换到另一种形态时要移动原来的视图。
 - 插件的 token 由 `PluginAPI` 在每次启动时生成，只存在内存中，不要写入文件或日志。插件提问时，面板上显示插件自己的名称，不接受它填写的来源。
 
 ## 提交日志

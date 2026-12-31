@@ -36,7 +36,7 @@ enum PluginGuide {
       "name": "Notes",
       "symbol": "note.text",
       "permissions": ["ui"],
-      "views": [{ "id": "main", "placement": "menubar", "file": "ui/index.html", "width": 320, "height": 240 }],
+      "views": [{ "id": "main", "menubar": "panel", "file": "ui/index.html", "width": 320, "height": 240 }],
       "commands": [
         { "id": "today", "title": "Copy the date", "run": "date +%F", "output": "copy" }
       ]
@@ -278,7 +278,7 @@ enum PluginGuide {
       id: string;
       name: string;
       interfaces: { name: string; description?: string; arguments?: unknown[] }[];
-      views: { id: string; title: string; placement: "window" | "menubar" }[];
+      views: { id: string; title: string; menubar?: "panel" | "window" }[];
       commands: { id: string; title: string; description?: string }[];
     };
     type PluginStatus = { id: string; state: string; problem?: string; folder: string };
@@ -441,11 +441,13 @@ enum PluginGuide {
     - `id` (required), `title`, `symbol`: the last two are those of the plugin by default.
     - `path` or `file` (one of them is required): `path` is an address of the service, such as `/`. `file` is a file in
       the folder of the plugin, such as `ui/index.html`, and needs no service.
-    - `placement`: `window` by default, or `menubar`.
-      - `window`: the page ends when the user closes the window.
-      - `menubar`: the view has an icon of its own. Its page loads when the plugin is turned on or Foo starts, and stays.
-        A click shows it below the icon, and a click somewhere else only hides it.
-    - `width` and `height`: the first size of a window, or the size of the panel in the menu bar, in points.
+    - `menubar`: gives the view an icon of its own. Without it, the view opens in a window, and its page ends when the
+      user closes the window. With it, the page loads when the plugin is turned on or Foo starts, and stays; closing
+      only hides it. The value is what a click on the icon shows:
+      - `panel`: hangs below the icon, always has the same size, and hides with a click somewhere else. For a quick look.
+      - `window`: can be moved and resized, and stays open. For something to use beside other apps.
+      The user can change this in the menu of the icon, so the page has to work in both.
+    - `width` and `height`: the size of the page in points, without the title bar. The user can resize windows.
 
     ### commands
 
@@ -676,11 +678,12 @@ enum PluginGuide {
     - `id`（必填）、`title`、`symbol`：后两项默认与插件相同。
     - `path` 或 `file`（二选一，必填）：`path` 是服务中的地址，例如 `/`。`file` 是插件文件夹中的文件，例如
       `ui/index.html`，不需要服务。
-    - `placement`：默认为 `window`，也可以是 `menubar`。
-      - `window`：独立的窗口，关闭后页面随之结束。
-      - `menubar`：视图有自己的状态栏图标。启用插件或 Foo 启动时载入页面，并一直保留。点按图标时在下方显示，点按别处
-        只是隐藏。
-    - `width`、`height`：窗口最初的大小，或状态栏面板的大小，单位为点。
+    - `menubar`：让视图有自己的状态栏图标。省略时，视图在窗口中打开，关闭后页面随之结束。填写后，启用插件或 Foo 启动
+      时就载入页面，并一直保留，关闭只是隐藏。它的值决定点按图标后显示什么：
+      - `panel`：固定在图标下方，大小不变，点按别处就隐藏。适合看一眼的内容。
+      - `window`：可以移动和调整大小，不会自动隐藏。适合放在其他应用旁边使用。
+      用户可以在图标的右键菜单中更改，所以页面在两种形态下都要能用。
+    - `width`、`height`：页面的大小，不含标题栏，单位为点。窗口的大小可以由用户调整。
 
     ### commands
 

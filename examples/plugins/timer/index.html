@@ -34,7 +34,7 @@
   </head>
   <body>
     <output id="time"></output>
-    <label><input id="minutes" type="number" min="1" max="999" value="25" /> 分钟</label>
+    <label><input id="minutes" type="number" min="1" max="999" /> 分钟</label>
     <div>
       <button id="toggle"></button>
       <button id="reset">重置</button>
@@ -55,6 +55,8 @@
         if (!response.ok) throw new Error(answer.error.message);
         return answer;
       }
+
+      minutes.value = localStorage.minutes ?? 25;
 
       // Either the time when it ends, or what is left while it does not run.
       // Survives a restart of Foo.
@@ -95,6 +97,7 @@
         set(state.end ? { left: state.end - Date.now() } : { end: Date.now() + state.left });
       reset.onclick = minutes.onchange = () => {
         if (!minutes.checkValidity()) minutes.value = 25;
+        localStorage.minutes = minutes.value;
         set({ left: minutes.value * 60_000 });
       };
 

@@ -70,10 +70,11 @@ struct PluginManifestTests {
         #expect(view.size == CGSize(width: 900, height: 640))
         #expect(try self.view(["width": 1, "height": 1e9]).size == CGSize(width: 240, height: 4000))
         #expect(try self.view(["title": "B", "symbol": "number"]).symbol == "number")
-        #expect(view.placement == .window)
-        let icon = try self.view(["placement": "menubar"])
-        #expect(icon.placement == .menubar && icon.size == CGSize(width: 360, height: 480))
-        #expect(throws: FooError.self) { try self.view(["placement": "dock"]) }
+        #expect(view.menubar == nil)
+        let icon = try self.view(["menubar": "panel"])
+        #expect(icon.menubar == .panel && icon.size == CGSize(width: 360, height: 480))
+        #expect(try self.view(["menubar": "window"]).menubar == .window)
+        #expect(throws: FooError.self) { try self.view(["menubar": "dock"]) }
     }
 
     /// The members of the older format are only unknown ones.
@@ -1021,9 +1022,9 @@ struct PluginMenuBarTests {
         try store.installed.forEach { try store.setEnabled(true, $0) }
     }
 
-    private func write(title: String = "Mini") throws {
+    private func write(title: String = "Mini", menubar: String = "panel") throws {
         let views = [
-            ["id": "mini", "title": title, "file": "index.html", "placement": "menubar", "symbol": "timer"],
+            ["id": "mini", "title": title, "file": "index.html", "menubar": menubar, "symbol": "timer"],
             ["id": "main", "file": "index.html"],
         ]
         try JSONSerialization.data(withJSONObject: ["id": "a", "name": "A", "views": views])
@@ -1046,6 +1047,40 @@ struct PluginMenuBarTests {
         try store.setEnabled(false, #require(store.installed.first))
         #expect(slot[id] == nil)
         try await wait { icon.browser.source == nil }
+        await module.stop()
+    }
+
+    @Test func `moves the page between the panel and A window`() async throws {
+        // The choice of the user is kept in the settings of the tests.
+        let setting = "\(id.name).menubar"
+        defer { UserDefaults.standard.removeObject(forKey: setting) }
+        let icon = try #require(slot[id])
+        try await wait { icon.current.title == "5:00" }
+        _ = try await icon.browser.page.callJavaScript("window.state = 1")
+        let panel = icon.host
+        #expect(icon.form == .panel && !(panel is PluginIconWindow))
+
+        // The plugin decides first.
+        try write(menubar: "window")
+        store.reload()
+        #expect(slot[id] === icon && icon.form == .window && icon.host is PluginIconWindow)
+        #expect(icon.host.styleMask.contains(.resizable) && icon.browser.window === icon.host)
+        #expect(!panel.isVisible && icon.host.contentView?.bounds.height == 480 + PluginTitleBar.height)
+        icon.show()
+        #expect(icon.host.isVisible)
+        icon.host.performClose(nil)
+        #expect(!icon.host.isVisible)
+
+        // Then the user does, whatever the plugin says.
+        icon.form = .panel
+        #expect(icon.host === panel && icon.browser.window === panel)
+        try write(menubar: "panel")
+        store.reload()
+        try write(menubar: "window")
+        store.reload()
+        #expect(icon.form == .panel && icon.host === panel)
+        // It is still the same page.
+        #expect(try await icon.browser.page.callJavaScript("return window.state") as? Int == 1)
         await module.stop()
     }
 

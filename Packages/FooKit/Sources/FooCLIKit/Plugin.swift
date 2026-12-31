@@ -69,7 +69,7 @@ struct Plugin: AsyncParsableCommand {
                         return (["run", plugin.id, command.id, title ?? command.title], [])
                     }
                     + plugin.views.map { view in
-                        let place = view.placement == .menubar ? text(" (menu bar)", "（状态栏）") : ""
+                        let place = view.menubar != nil ? text(" (menu bar)", "（状态栏）") : ""
                         return (["open", plugin.id, view.id, view.title + place], [])
                     }
             }

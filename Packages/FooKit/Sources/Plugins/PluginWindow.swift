@@ -21,7 +21,7 @@ final class PluginWindows: PluginViewSlot {
     }
 
     func hosts(_ view: PluginManifest.View) -> Bool {
-        view.placement == .window
+        view.menubar == nil
     }
 
     /// The window of a plugin that is turned off stays, and says so.
@@ -49,13 +49,17 @@ final class PluginWindows: PluginViewSlot {
         let id = PluginViewID(plugin: plugin.id, view: view.id)
         WindowCoordinator.shared.show(id: id.name) {
             let browser = PluginBrowser(plugin.manifest, api: store.api), options = PluginViewOptions(id)
-            // The page starts below the title bar, as it would in a browser.
-            let window = NSWindow.hosting(
-                PluginWindowView(id: id, view: view, store: store, browser: browser, options: options),
-                title: view.title, size: view.size, style: [.titled, .closable, .miniaturizable, .resizable],
+            let window = NSWindow(
+                contentRect: .zero, styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+                backing: .buffered, defer: false,
             )
-            window.toolbarStyle = .unifiedCompact
-            window.minSize = CGSize(width: 240, height: 160)
+            let page = NSView.filled(with: PluginWindowPage(id: id, view: view, store: store, browser: browser))
+            window.title = view.title
+            window.setPluginContent(
+                PluginWindowContent(page, id: id, title: view.title, store: store, browser: browser, options: options),
+                size: view.size,
+            )
+            window.center()
             window.setFrameAutosaveName(id.name)
             window.appearsInCaptures = true
             browser.window = window
@@ -66,42 +70,17 @@ final class PluginWindows: PluginViewSlot {
     }
 }
 
-private struct PluginWindowView: View {
+private struct PluginWindowPage: View {
     let id: PluginViewID
     let view: PluginManifest.View
     let store: PluginStore
     let browser: PluginBrowser
-    let options: PluginViewOptions
-    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
+        let source = store.active[id.plugin]?.source(of: id.view)
         PluginViewContent(id: id, symbol: view.symbol, store: store, browser: browser)
             // A service that starts again has another secret.
             .task(id: source) { await browser.open(source) }
-            .navigationTitle(browser.page.title.isEmpty ? view.title : browser.page.title)
-            .toolbar {
-                Button(tr("Reload"), systemImage: "arrow.clockwise") { browser.reload() }
-                    .help(tr("Reload"))
-                    .keyboardShortcut("r")
-                    .disabled(browser.source == nil)
-                appearanceButton
-                Toggle(tr("Keep on Top"), systemImage: options.isPinned ? "pin.fill" : "pin", isOn: isPinned)
-                    .help(tr("Keep on Top"))
-            }
-    }
-
-    private var source: PluginSource? {
-        store.active[id.plugin]?.source(of: id.view)
-    }
-
-    private var isPinned: Binding<Bool> {
-        Binding { options.isPinned } set: { options.isPinned = $0 }
-    }
-
-    private var appearanceButton: some View {
-        let isDark = colorScheme == .dark
-        let title = isDark ? tr("Switch to Light") : tr("Switch to Dark")
-        return Button(title, systemImage: isDark ? "sun.max" : "moon") { options.switchAppearance(isDark: isDark) }
-            .help(title)
+            .background(.background)
     }
 }

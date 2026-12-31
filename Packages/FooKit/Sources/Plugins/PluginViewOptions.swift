@@ -1,11 +1,14 @@
 import AppKit
 import FooCore
+import FooProtocol
+import FooUI
 
 /// What the user has chosen for one view. It is the same the next time the view
 /// opens.
 final class PluginViewOptions {
     private let pinned: SettingKey<Bool>
     private let appearance: SettingKey<Appearance>
+    private let menubar: String
     private let settings: SettingsStore
 
     weak var window: NSWindow? {
@@ -15,7 +18,17 @@ final class PluginViewOptions {
     init(_ id: PluginViewID, settings: SettingsStore = .shared) {
         pinned = .init("\(id.name).pinned", default: false)
         appearance = .init("\(id.name).appearance", default: .system)
+        menubar = "\(id.name).menubar"
         self.settings = settings
+    }
+
+    /// What the icon shows. The plugin decides until the user has chosen.
+    func menubar(default form: PluginInfo.View.MenuBar) -> PluginInfo.View.MenuBar {
+        settings[SettingKey(menubar, default: form)]
+    }
+
+    func setMenubar(_ form: PluginInfo.View.MenuBar, default standard: PluginInfo.View.MenuBar) {
+        settings[SettingKey(menubar, default: standard)] = form
     }
 
     /// Whether the window stays above those of other apps, or the panel stays open.
@@ -41,13 +54,18 @@ final class PluginViewOptions {
     private func apply() {
         guard let window else { return }
         window.appearance = settings[appearance].nsAppearance
-        // A panel is always on top while it is open. Its owner asks for the choice.
-        if window is NSPanel { return }
+        // The panel is always on top while it is open. Its owner asks for the choice.
+        if window is FloatingPanel { return }
         window.level = isPinned ? .floating : .normal
         // Mission Control and full screen leave out floating windows by default.
-        window.collectionBehavior = [.managed, .participatesInCycle, .fullScreenPrimary]
+        window.collectionBehavior = window is PluginIconWindow
+            // It comes to the user, who has clicked its icon.
+            ? [.managed, .participatesInCycle, .moveToActiveSpace, .fullScreenAuxiliary]
+            : [.managed, .participatesInCycle, .fullScreenPrimary]
     }
 }
+
+extension PluginInfo.View.MenuBar: SettingValue {}
 
 extension NSAppearance {
     var isDark: Bool {

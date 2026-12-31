@@ -650,20 +650,23 @@ public struct PluginInfo: Codable, Sendable, Equatable {
 
     /// A page that Foo can show.
     public struct View: Codable, Sendable, Equatable {
-        public enum Placement: String, Codable, Sendable, CaseIterable {
+        /// What a click on the icon of the view shows.
+        public enum MenuBar: String, Codable, Sendable, CaseIterable {
+            /// Hangs below the icon until the user clicks somewhere else.
+            case panel
+            /// Can be moved and resized, and stays open.
             case window
-            /// Below an icon of its own in the menu bar.
-            case menubar
         }
 
         public let id: String
         public let title: String
-        public let placement: Placement
+        /// Nil without an icon in the menu bar. The user may have chosen the other one.
+        public let menubar: MenuBar?
 
-        public init(id: String, title: String, placement: Placement = .window) {
+        public init(id: String, title: String, menubar: MenuBar? = nil) {
             self.id = id
             self.title = title
-            self.placement = placement
+            self.menubar = menubar
         }
     }
 

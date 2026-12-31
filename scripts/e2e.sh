@@ -172,7 +172,7 @@ timer=$root/examples/plugins/timer
 if $foo plugin status | grep -q '^timer  *on '; then
     has "runs a command" "$($foo plugin run timer now)" "$(date +%Y-%m-%d)"
     exits "unknown command of a plugin" 64 $foo plugin run timer nonsense
-    has "lists a view in the menu bar" "$($foo plugin list --json | tr -d ' \n')" '"placement":"menubar"'
+    has "lists a view in the menu bar" "$($foo plugin list --json | tr -d ' \n')" '"menubar":"panel"'
     exits "changes an icon" 0 $foo plugin menubar timer main --title e2e --symbol bell
     exits "unknown symbol" 64 $foo plugin menubar timer main --symbol no.such.symbol
     exits "title that is too long" 64 $foo plugin menubar timer main --title $(printf 'x%.0s' {1..41})
@@ -302,6 +302,8 @@ if $foo plugin list | grep -q '^open  *counter  *main'; then
     print "Plugin window"
     # The test windows float, and may be at the same place.
     for pid in $windows; do kill $pid 2>/dev/null; done
+    # macOS then brings the app before them to the front, which may take a moment.
+    sleep 1
     exits "opens" 0 $foo plugin open counter main
     sleep 1
     # Its page stops while the window is covered by another app.

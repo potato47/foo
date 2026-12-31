@@ -15,7 +15,8 @@ extension PluginManifest {
         let id: String
         let title: String
         let symbol: String
-        let placement: PluginInfo.View.Placement
+        /// What the icon in the menu bar shows, unless the user has chosen. Nil without an icon.
+        let menubar: PluginInfo.View.MenuBar?
         let content: Content
         let size: CGSize
 
@@ -24,11 +25,11 @@ extension PluginManifest {
             id = try PluginManifest.identifier(file.id, "views")
             self.title = try PluginManifest.text(file.title ?? title, "views.\(id).title")
             self.symbol = PluginManifest.symbol(file.symbol) ?? symbol
-            guard let placement = PluginInfo.View.Placement(rawValue: file.placement ?? "window") else {
-                let known = PluginInfo.View.Placement.allCases.map(\.rawValue).joined(separator: ", ")
-                throw FooError.invalid(tr("“\("views.\(id).placement")” must be one of \(known)."))
+            menubar = try file.menubar.map { [id] name in
+                if let menubar = PluginInfo.View.MenuBar(rawValue: name) { return menubar }
+                let known = PluginInfo.View.MenuBar.allCases.map(\.rawValue).joined(separator: ", ")
+                throw FooError.invalid(tr("“\("views.\(id).menubar")” must be one of \(known)."))
             }
-            self.placement = placement
             switch (file.path, file.file) {
             case let (path?, nil):
                 guard hasService else {
@@ -44,7 +45,7 @@ extension PluginManifest {
             default:
                 throw FooError.invalid(tr("“\("views.\(id)")” needs either “\("path")” or “\("file")”."))
             }
-            let standard = placement == .window ? CGSize(width: 900, height: 640) : CGSize(width: 360, height: 480)
+            let standard = menubar == nil ? CGSize(width: 900, height: 640) : CGSize(width: 360, height: 480)
             size = CGSize(
                 width: min(max(file.width ?? standard.width, 240), 4000),
                 height: min(max(file.height ?? standard.height, 160), 4000),
@@ -55,7 +56,7 @@ extension PluginManifest {
             let id: String
             let title: String?
             let symbol: String?
-            let placement: String?
+            let menubar: String?
             let path: String?
             let file: String?
             let width: Double?
