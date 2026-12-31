@@ -47,7 +47,7 @@ struct BunRuntimeTests {
     }
 
     private func runtime(_ version: String, sha256: String? = nil, team: String? = nil) async throws -> BunRuntime {
-        let hash = try await BunRuntime.hash(of: archive)
+        let hash = try await FileDownload.hash(of: archive)
         return BunRuntime(
             release: .init(version: version, url: archive, sha256: sha256 ?? hash, size: 1, team: team),
             folder: folder.url.appending(path: "Runtime"),

@@ -78,28 +78,6 @@
         }
       }
     },
-    "The downloaded file cannot be unpacked." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "无法解压下载的文件。"
-          }
-        }
-      }
-    },
-    "The downloaded file is not the expected one." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "下载的文件与预期不符。"
-          }
-        }
-      }
-    },
     "The downloaded program has no valid signature." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -107,17 +85,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "下载的程序没有有效的签名。"
-          }
-        }
-      }
-    },
-    "The server answered with status %lld." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "服务器返回了状态 %lld。"
           }
         }
       }

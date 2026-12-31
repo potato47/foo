@@ -1,4 +1,3 @@
-import CryptoKit
 import FooCore
 import FooProtocol
 import Foundation
@@ -138,38 +137,13 @@ public final class BunRuntime {
         try manager.createDirectory(at: work, withIntermediateDirectories: true)
         defer { try? manager.removeItem(at: work) }
 
-        let archive = work.appending(path: "bun.zip")
-        let observer = ProgressObserver()
-        let progress = Task {
-            while !Task.isCancelled {
-                try await Task.sleep(for: .milliseconds(200))
-                // The time may be up just before the end. The state must then stay what it is.
-                try Task.checkCancellation()
-                state = .downloading(observer.fraction)
-            }
-        }
-        defer { progress.cancel() }
-        let (file, response) = try await URLSession.shared.download(from: release.url, delegate: observer)
-        try manager.moveItem(at: file, to: archive)
-        if let status = (response as? HTTPURLResponse)?.statusCode, status != 200 {
-            throw FooError.failed(tr("The server answered with status \(status)."))
-        }
-        guard try await Self.hash(of: archive) == release.sha256 else {
-            throw FooError.failed(tr("The downloaded file is not the expected one."))
-        }
-
-        let unpacked = work.appending(path: "unpacked", directoryHint: .isDirectory)
-        let unpacking = try SidecarProcess(.init(
-            executable: "/usr/bin/ditto",
-            arguments: ["-xk", archive.path(percentEncoded: false), unpacked.path(percentEncoded: false)],
-            folder: work, output: work.appending(path: "log"),
-        ))
+        let download = FileDownload(url: release.url, sha256: release.sha256)
+        let unpacked = try await download.unpack(in: work) { [weak self] in self?.state = .downloading($0) }
         // The archive contains one folder with the program.
-        let contents = await unpacking.waitForExit() == .status(0)
-            ? (try? manager.contentsOfDirectory(at: unpacked, includingPropertiesForKeys: nil)) ?? [] : []
+        let contents = try manager.contentsOfDirectory(at: unpacked, includingPropertiesForKeys: nil)
         guard let result = contents.first(where: {
             manager.isExecutableFile(atPath: $0.appending(path: "bun").path(percentEncoded: false))
-        }) else { throw FooError.failed(tr("The downloaded file cannot be unpacked.")) }
+        }) else { throw FileDownload.unreadable }
         try await Self.checkSignature(of: result.appending(path: "bun"), team: release.team)
         try Task.checkCancellation()
 
@@ -181,16 +155,6 @@ public final class BunRuntime {
         try manager.moveItem(at: result, to: program.deletingLastPathComponent())
     }
 
-    @concurrent static func hash(of file: URL) async throws -> String {
-        let handle = try FileHandle(forReadingFrom: file)
-        defer { try? handle.close() }
-        var hash = SHA256()
-        while let data = try handle.read(upToCount: 1 << 20), !data.isEmpty {
-            hash.update(data: data)
-        }
-        return hash.finalize().map { String(format: "%02x", $0) }.joined()
-    }
-
     @concurrent private static func checkSignature(of program: URL, team: String?) async throws {
         guard let team else { return }
         var code: SecStaticCode?, requirement: SecRequirement?
@@ -199,19 +163,5 @@ public final class BunRuntime {
               SecRequirementCreateWithString(text, [], &requirement) == errSecSuccess, let requirement,
               SecStaticCodeCheckValidity(code, SecCSFlags(rawValue: kSecCSStrictValidate), requirement) == errSecSuccess
         else { throw await FooError.failed(tr("The downloaded program has no valid signature.")) }
-    }
-}
-
-/// Makes the progress of a download available.
-private final nonisolated class ProgressObserver: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
-    private let lock = NSLock()
-    private var progress: Progress?
-
-    var fraction: Double {
-        lock.withLock { progress?.fractionCompleted ?? 0 }
-    }
-
-    func urlSession(_: URLSession, didCreateTask task: URLSessionTask) {
-        lock.withLock { progress = task.progress }
     }
 }
