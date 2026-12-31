@@ -15,7 +15,7 @@ struct MarketCatalog {
         let version: PluginVersion
         /// The version of Foo that it was made for.
         let foo: PluginVersion
-        /// Nil when only a later version of Foo understands it.
+        /// Nil when only another version of Foo understands it.
         let manifest: PluginManifest?
         let package: Package
 
@@ -206,11 +206,6 @@ extension MarketCatalog.Release {
 
     /// `id` is what the index calls it.
     init(manifest data: Data, id: String?, foo: PluginVersion, package: MarketCatalog.Package) throws {
-        do {
-            manifest = try PluginManifest(data: data, foo: foo)
-        } catch is PluginManifest.NeedsFoo {
-            manifest = nil
-        }
         let identity = try Identity(manifest: data)
         guard id == nil || identity.id == id else {
             throw FooError.invalid(tr("Its plugin.json has the id “\(identity.id)”."))
@@ -221,6 +216,13 @@ extension MarketCatalog.Release {
         }
         guard let made = identity.requires?["foo"].flatMap(PluginVersion.init) else {
             throw FooError.invalid(tr("Its plugin.json needs “\("requires.foo")”."))
+        }
+        do {
+            manifest = try PluginManifest(data: data, foo: foo)
+        } catch where PluginCompatibility.obstacle(requiring: made, foo: foo) != nil {
+            // Old versions stay in an index as they are, also when a permission has
+            // another name today. They must not make the whole index unusable.
+            manifest = nil
         }
         self.version = version
         self.foo = made

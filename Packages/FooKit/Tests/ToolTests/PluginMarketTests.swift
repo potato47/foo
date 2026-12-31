@@ -139,6 +139,26 @@ struct MarketCatalogTests {
         ))
     }
 
+    /// As `scripts/build.ts` of the official source writes it.
+    @Test func `reads the index of the official source`() throws {
+        let json = #"""
+        { "format": 1, "name": "Foo 官方插件", "plugins": [{
+          "id": "timer", "homepage": "https://github.com/potato47/foo-plugins/tree/main/plugins/timer",
+          "versions": [{
+            "manifest": {
+              "id": "timer", "name": "倒计时", "version": "2.0.0", "description": "在状态栏中倒计时", "symbol": "timer",
+              "command": ["bun", "main.ts"], "permissions": ["ui"], "requires": { "foo": "0.6.0" }
+            },
+            "url": "https://github.com/potato47/foo-plugins/releases/download/v1/timer-2.0.0.zip",
+            "sha256": "07af6b7d1f00175b95552af41a8c63737386f3bb43512a8f46af0079309afc10", "size": 2481,
+            "content": "82c8a154adf8d8582841f60b3ee9a1440c77b8a9e8dd8e80b975c0dbb6370e1a"
+          }]
+        }] }
+        """#
+        let catalog = try MarketCatalog(index: Data(json.utf8), from: MarketSource.official.url, foo: "0.6.0")
+        #expect(catalog["timer"]?.best(for: "0.6.0")?.manifest?.permissions == [.ui])
+    }
+
     @Test func `refuses an index with A mistake`() throws {
         #expect(throws: FooError.self) { try read(["format": 2]) }
         #expect(throws: FooError.self) { try read(["name": ""]) }
@@ -166,10 +186,14 @@ struct MarketCatalogTests {
     }
 
     /// It is no mistake that this Foo does not know everything yet.
-    @Test func `keeps versions for A later Foo`() throws {
+    @Test func `keeps versions for another Foo`() throws {
         let manifest = MarketBench.manifest("a", "2.0.0", foo: "0.8.0", permissions: ["future"])
         let release = try #require(read(version: ["manifest": manifest])["a"]?.releases.first)
         #expect(release.manifest == nil && release.obstacle(in: "0.6.0") == .needsFoo("0.8.0"))
+        // Nobody can change what has been published for an earlier Foo.
+        let old = MarketBench.manifest("a", "0.1.0", foo: "0.5.0", permissions: ["past"])
+        let past = try #require(read(version: ["manifest": old])["a"]?.releases.first)
+        #expect(past.manifest == nil && past.obstacle(in: "0.6.0") != nil)
         #expect(throws: FooError.self) {
             try read(version: ["manifest": MarketBench.manifest("a", "2.0.0", permissions: ["future"])])
         }
