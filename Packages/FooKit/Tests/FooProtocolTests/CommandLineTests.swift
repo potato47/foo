@@ -67,9 +67,9 @@ struct CommandLineTests {
         #expect(Console.table([["访达", "x"], ["Safari", "y"]]) == "访达    x\nSafari  y")
     }
 
-    @Test func `lists the arguments of plugins`() {
+    @Test func `lists plugins and how to use one`() {
         let plugins = [
-            PluginInfo(id: "game", name: "Game", version: nil, interfaces: [
+            PluginInfo(id: "game", name: "Game", version: nil, description: "Plays", interfaces: [
                 .init(name: "status", description: "Status"),
                 .init(name: "set", description: "Changes it", arguments: [
                     .init(name: "path", type: .string, required: true, description: "Folder"),
@@ -81,14 +81,20 @@ struct CommandLineTests {
                 .init(name: "get", description: "Reads it", arguments: []),
             ], commands: [.init(id: "go", title: "Go")]),
         ]
-        #expect(Plugin.List.describe(plugins) == """
+        #expect(Plugin.List.overview(plugins) == """
+        game  Game\(text(": ", "："))Plays
+        x     X
+        """)
+        #expect(Plugin.List.usage(of: plugins[0]) == """
         call  game  status  Status
         call  game  set     Changes it
                       path  string   \(text("Folder (required)", "Folder（必填）"))
                       side  string   \(text("a | b, default a", "a | b，默认 a"))
                       on    boolean
-        call  x     get     Reads it
-        run   x     go      Go
+        """)
+        #expect(Plugin.List.usage(of: plugins[1]) == """
+        call  x  get  Reads it
+        run   x  go   Go
         """)
     }
 

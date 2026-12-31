@@ -663,15 +663,18 @@ public struct PluginInfo: Codable, Sendable, Equatable {
     public let id: String
     public let name: String
     public let version: String?
+    public let description: String?
     public let interfaces: [Interface]
     public let commands: [Command]
 
     public init(
-        id: String, name: String, version: String?, interfaces: [Interface] = [], commands: [Command] = [],
+        id: String, name: String, version: String?, description: String? = nil,
+        interfaces: [Interface] = [], commands: [Command] = [],
     ) {
         self.id = id
         self.name = name
         self.version = version
+        self.description = description
         self.interfaces = interfaces
         self.commands = commands
     }
@@ -681,7 +684,15 @@ public struct PluginListCommand: RemoteCommand, Codable {
     public typealias Response = [PluginInfo]
     public static let module = APIModule.plugin
     public static let action = "list"
-    public init() {}
+    /// Nil for all of them.
+    public let plugin: String?
+    public init(plugin: String? = nil) {
+        self.plugin = plugin
+    }
+
+    public var auditDetail: String? {
+        plugin
+    }
 }
 
 public struct PluginCallCommand: RemoteCommand, Codable {

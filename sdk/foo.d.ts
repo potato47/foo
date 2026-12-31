@@ -258,7 +258,8 @@ declare module "foo" {
     };
     /** Permission "plugin". */
     plugin: {
-      list: Method<{}, PluginInfo[]>;
+      /** All that are turned on, or only one of them. */
+      list: Method<{ plugin?: string }, PluginInfo[]>;
       call: Method<{ plugin: string; interface: string; arguments?: unknown; timeout?: number }, unknown>;
       /** The same commands as in the search of Foo. */
       run: Method<{ plugin: string; command: string }, { output: string }>;
@@ -331,6 +332,8 @@ declare module "foo" {
   export type PluginInfo = {
     id: string;
     name: string;
+    version?: string;
+    description?: string;
     interfaces: { name: string; description?: string; arguments?: unknown[] }[];
     commands: { id: string; title: string; description?: string }[];
   };

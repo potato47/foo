@@ -22,6 +22,7 @@ struct Plugin: AsyncParsableCommand {
                 To write a plugin, begin with `foo plugin guide`.
 
                   foo plugin list
+                  foo plugin list counter
                   foo plugin call counter add '{"by": 2}'
                   foo plugin run counter open
                   foo plugin search timer
@@ -32,6 +33,7 @@ struct Plugin: AsyncParsableCommand {
                 编写插件请先阅读 `foo plugin guide`。
 
                   foo plugin list
+                  foo plugin list counter
                   foo plugin call counter add '{"by": 2}'
                   foo plugin run counter open
                   foo plugin search timer
@@ -43,33 +45,72 @@ struct Plugin: AsyncParsableCommand {
     }
 
     struct List: FooSubcommand {
-        static let configuration = CommandConfiguration(abstract: text(
-            "List the plugins that are turned on, with what they offer.", "列出已启用的插件和它们提供的内容。",
-        ))
+        static let configuration = CommandConfiguration(
+            abstract: text(
+                "List the plugins that are turned on, or show how to use one.", "列出已启用的插件，或显示一个插件的用法。",
+            ),
+            discussion: text(
+                """
+                With a plugin, each line begins with `call` or `run`, the command of `foo plugin` that uses it. The \
+                arguments of an interface follow. --json always prints everything.
+
+                  foo plugin list
+                  foo plugin list counter
+                """,
+                """
+                指定插件时，每行以 `call` 或 `run` 开头，对应 `foo plugin` 中使用它的命令，接口的参数列在下方。\
+                --json 总是输出全部内容。
+
+                  foo plugin list
+                  foo plugin list counter
+                """,
+            ),
+        )
+        @Argument(help: ArgumentHelp(text("Show how to use this plugin.", "显示这个插件的用法。")))
+        var plugin: String?
         @OptionGroup var options: GlobalOptions
         func run() async throws {
-            try await send(PluginListCommand()) { plugins in
-                if plugins.isEmpty { Console.note(text(
-                    "No plugin is turned on. See Foo › Settings › Plugins.",
-                    "没有启用的插件，见 Foo ›“设置”›“插件”。",
-                )) }
-                return plugins.isEmpty ? nil : Self.describe(plugins)
+            try await send(PluginListCommand(plugin: plugin)) { plugins in
+                if plugin != nil {
+                    let usage = plugins.map(Self.usage(of:)).joined()
+                    if usage.isEmpty { Console.note(text(
+                        "The plugin offers no interfaces or commands.", "这个插件没有提供接口或指令。",
+                    )) }
+                    return usage.isEmpty ? nil : usage
+                }
+                Console.note(plugins.isEmpty
+                    ? text(
+                        "No plugin is turned on. See Foo › Settings › Plugins.",
+                        "没有启用的插件，见 Foo ›“设置”›“插件”。",
+                    )
+                    : text(
+                        "`foo plugin list <plugin>` shows how to use one.",
+                        "用 `foo plugin list <插件>` 查看一个插件的用法。",
+                    ))
+                return plugins.isEmpty ? nil : Self.overview(plugins)
             }
         }
 
-        /// A line for everything that a plugin offers, beginning with the command
+        /// A line for each plugin.
+        static func overview(_ plugins: [PluginInfo]) -> String {
+            Console.table(plugins.map { plugin in
+                [plugin.id, [plugin.name, plugin.description].compactMap(\.self).joined(separator: text(": ", "："))]
+            })
+        }
+
+        /// A line for everything that the plugin offers, beginning with the command
         /// of `foo plugin` that uses it. The arguments of an interface follow.
-        static func describe(_ plugins: [PluginInfo]) -> String {
-            let entries: [(row: [String], arguments: [PluginInfo.Argument])] = plugins.flatMap { plugin in
-                plugin.interfaces.map { (["call", plugin.id, $0.name, $0.description ?? ""], $0.arguments) }
-                    + plugin.commands.map { command in
-                        let title = command.description
-                            .map { text("\(command.title): \($0)", "\(command.title)：\($0)") }
-                        return (["run", plugin.id, command.id, title ?? command.title], [])
-                    }
+        static func usage(of plugin: PluginInfo) -> String {
+            let interfaces: [(row: [String], arguments: [PluginInfo.Argument])] = plugin.interfaces.map {
+                (["call", plugin.id, $0.name, $0.description ?? ""], $0.arguments)
+            }
+            let entries = interfaces + plugin.commands.map { command in
+                let title = command.description
+                    .map { text("\(command.title): \($0)", "\(command.title)：\($0)") }
+                return (["run", plugin.id, command.id, title ?? command.title], [])
             }
             // Below the name of the interface, a little further to the right.
-            let indent = String(repeating: " ", count: 6 + (plugins.map(\.id.count).max() ?? 0) + 4)
+            let indent = String(repeating: " ", count: 6 + plugin.id.count + 4)
             return zip(Console.lines(entries.map(\.row)), entries).flatMap { line, entry in
                 [line] + Console.lines(entry.arguments.map(describe)).map { indent + $0 }
             }.joined(separator: "\n")
@@ -102,7 +143,9 @@ struct Plugin: AsyncParsableCommand {
         @Argument(help: ArgumentHelp(text("Plugin from `foo plugin list`.", "插件，见 `foo plugin list`。")))
         var plugin: String
 
-        @Argument(help: ArgumentHelp(text("Interface of the plugin.", "插件的接口。")))
+        @Argument(help: ArgumentHelp(text(
+            "Interface from `foo plugin list <plugin>`.", "接口，见 `foo plugin list <插件>`。",
+        )))
         var interface: String
 
         @Argument(help: ArgumentHelp(text(
@@ -160,7 +203,9 @@ struct Plugin: AsyncParsableCommand {
         )
         @Argument(help: ArgumentHelp(text("Plugin from `foo plugin list`.", "插件，见 `foo plugin list`。")))
         var plugin: String
-        @Argument(help: ArgumentHelp(text("Command of the plugin.", "插件的指令。")))
+        @Argument(help: ArgumentHelp(text(
+            "Command from `foo plugin list <plugin>`.", "指令，见 `foo plugin list <插件>`。",
+        )))
         var command: String
         @OptionGroup var options: GlobalOptions
         func run() async throws {

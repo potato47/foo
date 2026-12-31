@@ -103,16 +103,22 @@ public final class PluginsModule: FooModule {
 
     // MARK: Command line
 
-    /// The plugins that other programs can call. One that has just been started
-    /// may not have registered everything yet, so this waits a little.
-    func available(until deadline: ContinuousClock.Instant = .now + .seconds(5)) async -> [PluginInfo] {
-        while store.enabled.contains(where: { $0.service.state == .starting }), ContinuousClock.now < deadline {
+    /// The plugins that other programs can call, or only one of them. One that has
+    /// just been started may not have registered everything yet, so this waits a little.
+    func available(
+        _ id: String? = nil, until deadline: ContinuousClock.Instant = .now + .seconds(5),
+    ) async throws -> [PluginInfo] {
+        func plugins() throws -> [ActivePlugin] {
+            try id.map { try [plugin($0)] } ?? store.enabled
+        }
+        while try plugins().contains(where: { $0.service.state == .starting }), ContinuousClock.now < deadline {
             do { try await Task.sleep(for: .milliseconds(20)) } catch { break }
         }
-        return store.enabled.map { plugin in
+        return try plugins().map { plugin in
             let manifest = plugin.manifest, offers = plugin.service.offers
             return PluginInfo(
                 id: manifest.id, name: manifest.name, version: manifest.version?.description,
+                description: manifest.description,
                 interfaces: offers.interfaces.items.map {
                     .init(name: $0.id, description: $0.description, arguments: $0.arguments)
                 },
@@ -125,7 +131,7 @@ public final class PluginsModule: FooModule {
 
     public func register(with router: RemoteRouter, settings: SettingsStore) {
         settings.register(.checksPluginUpdates)
-        router.handle(PluginListCommand.self) { [unowned self] _ in await available() }
+        router.handle(PluginListCommand.self) { [unowned self] in try await available($0.plugin) }
         router.handle(PluginCallCommand.self) { [unowned self] command in
             try await plugin(command.plugin).service.call(
                 command.interface, command.arguments,

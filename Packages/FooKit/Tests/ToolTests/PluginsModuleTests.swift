@@ -49,6 +49,8 @@ struct PluginsModuleTests {
         let list = try await bench.router.send(PluginListCommand())
         #expect(list.map(\.id) == ["a"] && list[0].interfaces.map(\.name) == ["add", "wait"])
         #expect(list[0].commands.map(\.id) == ["go", "wait", "fails"])
+        #expect(try await bench.router.send(PluginListCommand(plugin: "a")) == list)
+        await fails(.invalidRequest, PluginListCommand(plugin: "b"))
         #expect(try await bench.router.send(call()) == .object(["by": .string("private")]))
         await fails(.invalidRequest, call("remove"))
         await fails(.invalidRequest, call("wait"))

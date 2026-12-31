@@ -107,7 +107,7 @@ enum PluginGuide {
     5. `foo plugin status` shows whether it runs, and `foo plugin log <id>` what it has written to its output.
     6. After a change, run `foo plugin restart <id>`. It also loads pages from files again, and fails if the program ends
        before it is ready.
-    7. `foo plugin list` shows what the plugin offers, `foo plugin call <id> <interface> '<json>'` calls an interface, and
+    7. `foo plugin list <id>` shows what the plugin offers, `foo plugin call <id> <interface> '<json>'` calls an interface, and
        `foo plugin run <id> <command>` runs a command, for example one that opens a window.
 
     Exit status 6 means that a part of `foo` is not open to the command line. Ask the user to turn it on in
@@ -196,7 +196,7 @@ enum PluginGuide {
     - `foo.command`: the user starts it from the search, with a shortcut, or with `inPanel` from the panel of Foo. It takes no
       arguments; ask with `foo.ui.input` and the like. `{ copy }` copies a text, `{ toast }` shows it for a moment, and
       a string is only for `foo plugin run`. The user sees an error. A command runs only once at a time.
-    - `foo.interface`: `foo plugin call` starts it, and `foo plugin list` shows its `description` and `arguments`, which are
+    - `foo.interface`: `foo plugin call` starts it, and `foo plugin list <id>` shows its `description` and `arguments`, which are
       all that a caller knows. Foo checks the arguments and fills in the defaults. Answer with JSON, at most 4 MB. To return
       a file, write it and return its path.
     - `foo.handle`: only the own pages can start it, with `foo.invoke`. They can start interfaces as well.
@@ -336,7 +336,7 @@ enum PluginGuide {
        打开这一页。
     5. `foo plugin status` 显示是否在运行，`foo plugin log <id>` 显示程序的输出。
     6. 修改后运行 `foo plugin restart <id>`，文件页面也会重新载入。程序在就绪之前退出时，这个命令会失败。
-    7. `foo plugin list` 列出插件提供的内容，`foo plugin call <id> <接口> '<json>'` 调用接口，
+    7. `foo plugin list <id>` 列出插件提供的内容，`foo plugin call <id> <接口> '<json>'` 调用接口，
        `foo plugin run <id> <指令>` 运行指令，例如打开窗口的指令。
 
     退出码 6 表示 `foo` 的这一部分没有对命令行开放。此时请用户在 Foo ›“设置”›“命令行”中打开，不要改用别的办法。
@@ -416,7 +416,7 @@ enum PluginGuide {
     - `foo.command`：由用户从搜索或用快捷键启动，加上 `inPanel` 时也在 Foo 的面板中。它没有参数，需要时用 `foo.ui.input`
       等提问。`{ copy }` 复制文字，`{ toast }` 短暂显示，字符串只供 `foo plugin run` 使用。出错时用户会看到错误。同一条
       指令同时只运行一次。
-    - `foo.interface`：由 `foo plugin call` 调用。`foo plugin list` 显示它的 `description` 和 `arguments`，调用方
+    - `foo.interface`：由 `foo plugin call` 调用。`foo plugin list <id>` 显示它的 `description` 和 `arguments`，调用方
       只知道这些。Foo 检查参数并填入默认值。用 JSON 回答，最大 4 MB。要返回文件时，写入文件并返回路径。
     - `foo.handle`：只有自己的页面能用 `foo.invoke` 调用。页面也可以调用接口。
     - 调用方有误时 `throw new foo.Invalid("…")`（退出码 64）。其他错误都表示插件出错（退出码 1）。

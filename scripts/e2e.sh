@@ -169,10 +169,12 @@ exits "removes the link" 0 $foo plugin uninstall $temporary
 is "leaves the folder alone" "$(ls $dir/$temporary)" plugin.json
 is "nothing is left" "$($foo plugin status | grep -c "^$temporary ")" 0
 # Only the user can turn it on.
-if $foo plugin status | grep -q '^counter  *running' && $foo plugin list | grep -q '^call  *counter '; then
+if $foo plugin status | grep -q '^counter  *running' && $foo plugin list counter 2>/dev/null | grep -q '^call  *counter '; then
     exits "installing again" 0 $foo plugin install $example
-    has "lists the arguments" "$($foo plugin list)" "by  integer"
-    is "arguments as JSON" "$($foo plugin list --json | tr -d ' \n' | grep -c '"default":1,.*"name":"by"')" 1
+    is "a line for each plugin" "$($foo plugin list 2>/dev/null | grep -c '^counter ')" 1
+    has "lists the arguments" "$($foo plugin list counter)" "by  integer"
+    exits "usage of an unknown plugin" 64 $foo plugin list no.such.plugin
+    is "arguments as JSON" "$($foo plugin list counter --json | tr -d ' \n' | grep -c '"default":1,.*"name":"by"')" 1
     count=$($foo plugin call counter get | plutil -extract count raw -)
     is "calls a plugin" "$($foo plugin call counter add '{"by": 2}' | plutil -extract count raw -)" $((count + 2))
     is "arguments from standard input" \
@@ -314,7 +316,7 @@ inspect $dir/clip.mp4
 near "trimmed duration" $seconds 1.5 0.15
 
 # Last, because the window stays open and would cover the others.
-if $foo plugin list | grep -q '^run  *counter  *open'; then
+if $foo plugin list counter 2>/dev/null | grep -q '^run  *counter  *open'; then
     print "Plugin window"
     # The test windows float, and may be at the same place.
     for pid in $windows; do kill $pid 2>/dev/null; done
