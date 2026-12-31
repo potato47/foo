@@ -42,7 +42,8 @@ struct PluginManifestTests {
     @Test func `rejects other mistakes`() {
         let wrong: [[String: Any]] = [
             ["name": " "], ["command": [String]()], ["command": [""]], ["command": "node main.js"],
-            ["command": ["a\0b"]], ["permissions": ["capture"]],
+            ["command": ["a\0b"]], ["permissions": ["capture"]], ["version": "2"], ["description": ""], ["id": "foo"],
+            ["requires": ["foo": "0.6"]], ["requires": ["a": "1.0.0"]], ["requires": ["B": "1.0.0"]],
         ]
         for changes in wrong {
             #expect(throws: FooError.self, "\(changes)") { try manifest(changes) }
@@ -533,7 +534,7 @@ struct PluginStoreTests {
         // What only Foo shows is no reason to start again.
         let file = bench.support.text("Plugins/a/plugin.json")
         try bench.support.write(
-            file.replacing("{", with: #"{"version":"2","symbol":"number","#, maxReplacements: 1),
+            file.replacing("{", with: #"{"symbol":"number","#, maxReplacements: 1),
             to: "Plugins/a/plugin.json",
         )
         store.reload()

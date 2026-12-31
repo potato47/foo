@@ -82,7 +82,7 @@ public final class PluginsModule: FooModule {
         return store.enabled.map { plugin in
             let manifest = plugin.manifest, offers = plugin.service.offers
             return PluginInfo(
-                id: manifest.id, name: manifest.name, version: manifest.version,
+                id: manifest.id, name: manifest.name, version: manifest.version?.description,
                 interfaces: offers.interfaces.items.map {
                     .init(name: $0.id, description: $0.description, arguments: $0.arguments)
                 },
@@ -129,14 +129,16 @@ public final class PluginsModule: FooModule {
                 case let .failed(problem): (.failed, problem)
                 case .stopped: (.off, nil)
                 }
+            } else if let obstacle = store.obstacles[manifest.id] {
+                (.incompatible, obstacle.explanation)
             } else {
                 store.changed.contains(manifest.id) ? (.changed, PluginStore.changeNote) : (.off, nil)
             }
         } else {
-            (.invalid, plugin.problem)
+            (plugin.needsNewerFoo ? .incompatible : .invalid, plugin.problem)
         }
         return PluginStatus(
-            id: manifest?.id ?? plugin.id, name: manifest?.name, version: manifest?.version,
+            id: manifest?.id ?? plugin.id, name: manifest?.name, version: manifest?.version?.description,
             state: state, problem: problem, folder: plugin.folder.resolvingSymlinksInPath().path,
         )
     }
@@ -162,6 +164,7 @@ public final class PluginsModule: FooModule {
 
     private func isOff(_ id: String) -> FooError {
         if store.changed.contains(id) { return .failed(PluginStore.changeNote) }
+        if let obstacle = store.obstacles[id] { return .failed(obstacle.explanation) }
         let problem = store.installed.first { $0.manifest == nil && $0.id == id }?.problem
         return .invalid(problem ?? tr("No plugin with the id “\(id)” is turned on."))
     }

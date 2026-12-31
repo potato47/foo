@@ -2,7 +2,9 @@
   "id": "timer",
   "name": "倒计时",
   "version": "2.0.0",
+  "description": "在状态栏中倒计时",
   "symbol": "timer",
   "command": ["bun", "main.ts"],
-  "permissions": ["ui"]
+  "permissions": ["ui"],
+  "requires": { "foo": "0.6.0" }
 }

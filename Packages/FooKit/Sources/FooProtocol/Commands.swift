@@ -746,6 +746,9 @@ public struct PluginStatus: Codable, Sendable, Equatable {
         case off, starting, running, failed
         /// The program or its folder is not the one that the user has agreed to.
         case changed
+        /// It is on, but does not work with this version of Foo, or with the
+        /// other plugins that it needs.
+        case incompatible
         /// `plugin.json` has a mistake.
         case invalid
     }

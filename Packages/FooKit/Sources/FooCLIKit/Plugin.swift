@@ -305,9 +305,10 @@ struct Plugin: AsyncParsableCommand {
         static let configuration = CommandConfiguration(
             abstract: text("Show all plugins and what is wrong with them.", "显示所有插件的状态和问题。"),
             discussion: text(
-                "The state is off, starting, running, failed, changed or invalid.",
+                "The state is off, starting, running, failed, changed, incompatible or invalid.",
                 "状态为 off（未启用）、starting（正在启动）、running（运行中）、failed（出错）、"
-                    + "changed（内容已更改，需要重新启用）或 invalid（plugin.json 有误）。",
+                    + "changed（内容已更改，需要重新启用）、"
+                    + "incompatible（与 Foo 或所需的插件不兼容）或 invalid（plugin.json 有误）。",
             ),
         )
         @OptionGroup var options: GlobalOptions

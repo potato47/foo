@@ -11,13 +11,15 @@ struct InstalledPlugin: Identifiable {
     let manifest: PluginManifest?
     /// Why it cannot be used.
     let problem: String?
+    /// The problem is only the version of Foo.
+    var needsNewerFoo = false
 
     var id: String {
         folder.lastPathComponent
     }
 }
 
-/// A plugin that is turned on.
+/// A plugin that is turned on and has nothing in its way.
 struct ActivePlugin: Identifiable {
     let manifest: PluginManifest
     let folder: URL
@@ -42,6 +44,11 @@ final class PluginStore {
 
     let folder: URL
     private(set) var installed: [InstalledPlugin] = []
+    /// The plugins that the user has turned on. Not all of them can run.
+    private(set) var on: Set<String> = []
+    /// Why some of them do not run at the moment. They start by themselves once
+    /// nothing is in the way, because the user has already agreed.
+    private(set) var obstacles: [String: PluginObstacle] = [:]
     private(set) var active: [String: ActivePlugin] = [:]
     /// The plugins that wait for a new question.
     private(set) var changed: Set<String> = []
@@ -58,6 +65,8 @@ final class PluginStore {
         ActivePlugin, _ method: String, _ line: Data, _ emit: @escaping SidecarConnection.Emit,
     ) async throws -> Data = { _, method, _, _ in throw FooError.invalid(method) }
 
+    /// The version of Foo that the plugins have to work with.
+    @ObservationIgnored let foo: PluginVersion
     @ObservationIgnored private let support: URL
     @ObservationIgnored private let timing: PluginService.Timing
     @ObservationIgnored private let approvals: PluginApprovals
@@ -77,8 +86,10 @@ final class PluginStore {
     init(
         support: URL = AppIdentity.current.supportDirectory, timing: PluginService.Timing = .init(),
         approvals: any SecretStorage, api: PluginAPI, bun: BunRuntime, sdk: URL = PluginSDK.folder,
+        foo: PluginVersion = .foo,
         path: @escaping () async -> String = { await PluginEnvironment.shellPath() },
     ) {
+        self.foo = foo
         self.support = support
         self.timing = timing
         self.approvals = PluginApprovals(storage: approvals)
@@ -106,7 +117,7 @@ final class PluginStore {
 
     // MARK: Plugins
 
-    /// The plugins that are turned on, in the order of the list.
+    /// The plugins that run, or try to, in the order of the list.
     var enabled: [ActivePlugin] {
         installed.compactMap { $0.manifest.flatMap { active[$0.id] } }
     }
@@ -115,11 +126,7 @@ final class PluginStore {
     func reload() {
         installed = scan()
         approvals.load()
-        let known = installed.compactMap { plugin in plugin.manifest.map { ($0, plugin.folder) } }
-        let ids = Set(known.map(\.0.id))
-        for id in active.keys where !ids.contains(id) {
-            remove(id)
-        }
+        let ids = Set(installed.compactMap(\.manifest?.id))
         // A plugin that comes back later is off. A manifest that cannot be read is
         // only being edited.
         if !installed.contains(where: { $0.manifest == nil }) {
@@ -131,32 +138,44 @@ final class PluginStore {
                 }
             }
         }
-        changed = []
-        for (manifest, folder) in known {
-            guard let approval = approvals[manifest.id] else { continue }
-            guard approval == .init(manifest, folder: Self.realPath(folder)) else {
-                changed.insert(manifest.id)
-                remove(manifest.id)
-                continue
-            }
-            add(manifest, folder)
-        }
-        didChange()
+        update()
     }
 
     func setEnabled(_ isEnabled: Bool, _ plugin: InstalledPlugin) throws {
-        guard let manifest = plugin.manifest, isEnabled != (active[manifest.id] != nil) else { return }
+        guard let manifest = plugin.manifest, isEnabled != on.contains(manifest.id) else { return }
         let approval = PluginApprovals.Approval(manifest, folder: Self.realPath(plugin.folder))
         try approvals.set(isEnabled ? approval : nil, for: manifest.id)
-        changed.remove(manifest.id)
-        if isEnabled { add(manifest, plugin.folder) } else { remove(manifest.id) }
+        update()
+    }
+
+    /// Starts and ends services until they are what the user has agreed to, as
+    /// far as nothing is in their way.
+    private func update() {
+        let known = installed.compactMap { plugin in plugin.manifest.map { ($0, plugin.folder) } }
+        (on, changed) = ([], [])
+        for (manifest, folder) in known {
+            guard let approval = approvals[manifest.id] else { continue }
+            if approval == .init(manifest, folder: Self.realPath(folder)) {
+                on.insert(manifest.id)
+            } else {
+                changed.insert(manifest.id)
+            }
+        }
+        obstacles = PluginCompatibility.obstacles(among: known.map(\.0), on: on, foo: foo)
+        let running = on.subtracting(obstacles.keys)
+        for id in active.keys where !running.contains(id) {
+            remove(id)
+        }
+        for (manifest, folder) in known where running.contains(manifest.id) {
+            add(manifest, folder)
+        }
         didChange()
     }
 
     /// Puts a link to a folder next to the other plugins, so that its files can
     /// still be edited in their place. Nothing runs until the user turns it on.
     func install(_ source: URL) throws -> InstalledPlugin {
-        let manifest = try PluginManifest(folder: source), path = Self.realPath(source)
+        let manifest = try PluginManifest(folder: source, foo: foo), path = Self.realPath(source)
         reload()
         if let plugin = installed.first(where: { Self.realPath($0.folder) == path }) { return plugin }
         guard !installed.contains(where: { $0.manifest?.id == manifest.id }) else {
@@ -291,9 +310,16 @@ final class PluginStore {
             FileManager.default.fileExists(atPath: folder.path(percentEncoded: false), isDirectory: &isFolder)
             guard isFolder.boolValue else { return nil }
             do {
-                return try InstalledPlugin(folder: folder, manifest: PluginManifest(folder: folder), problem: nil)
+                return try InstalledPlugin(
+                    folder: folder,
+                    manifest: PluginManifest(folder: folder, foo: foo),
+                    problem: nil,
+                )
             } catch {
-                return InstalledPlugin(folder: folder, manifest: nil, problem: error.localizedDescription)
+                return InstalledPlugin(
+                    folder: folder, manifest: nil, problem: error.localizedDescription,
+                    needsNewerFoo: error is PluginManifest.NeedsFoo,
+                )
             }
         }
         let counts = Dictionary(grouping: found.compactMap(\.manifest?.id), by: \.self).mapValues(\.count)

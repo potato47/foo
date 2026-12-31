@@ -12,9 +12,11 @@ enum PluginGuide {
       "id": "notes",
       "name": "Notes",
       "version": "1.0.0",
+      "description": "Keeps short notes in the menu bar",
       "symbol": "note.text",
       "command": ["bun", "main.ts"],
-      "permissions": ["ui"]
+      "permissions": ["ui"],
+      "requires": { "foo": "0.6.0" }
     }
     """#
 
@@ -139,9 +141,14 @@ enum PluginGuide {
     - `command` (required): the program and its arguments. It runs in the folder of the plugin and without a shell.
       `bun` is the Bun of Foo, which the user does not have to install. Any other program is looked up in the PATH of the
       user's shell, or in the folder if it begins with `./`.
-    - `version`, `symbol`: `symbol` is a name from SF Symbols.
+    - `version`: like `1.2.0` or `1.2.0-beta.1`. A new major version tells others that something has changed for them.
+    - `description`: one sentence, for those who do not know the plugin yet. `symbol`: a name from SF Symbols.
     - `permissions`: what the plugin may use of Foo, see “Using Foo”. Ask only for what you need. The program cannot ask for
       more while it runs.
+    - `requires`: what the plugin was made for. `foo` is the version of Foo that you use now, see `foo --version`. The others
+      are plugins with their version: `{ "foo": "0.6.0", "ocr": "1.1.0" }` works with 1.1.0 and everything later before 2.0.0
+      (before 1.0, only with the same minor version). While something is missing, the plugin does not start, and Foo tells
+      the user why. This is not a permission: to call another plugin, it also needs `plugin`.
     - Other members are mistakes.
 
     The user agrees to `command`, `permissions` and the folder. When one of them changes, the user has to turn the plugin on
@@ -342,8 +349,12 @@ enum PluginGuide {
     - `name`（必填）：显示给用户的名称。
     - `command`（必填）：程序和它的参数，在插件的文件夹中运行，不经过 shell。`bun` 是 Foo 的 Bun，用户不需要安装；
       其他程序按用户 shell 的 PATH 查找，以 `./` 开头时在插件的文件夹中查找。
-    - `version`、`symbol`：`symbol` 是 SF Symbols 的名称。
+    - `version`：例如 `1.2.0` 或 `1.2.0-beta.1`。提高主版本号，表示依赖它的插件需要跟着修改。
+    - `description`：一句话，给还不了解这个插件的人看。`symbol`：SF Symbols 的名称。
     - `permissions`：插件可以使用的 Foo 功能，见“使用 Foo 的功能”。只申请需要的权限，运行时不能再申请。
+    - `requires`：插件是按什么编写的。`foo` 是你现在使用的 Foo 的版本，见 `foo --version`；其余是所需的插件和版本。
+      `{ "foo": "0.6.0", "ocr": "1.1.0" }` 表示 1.1.0 以及 2.0.0 之前的更高版本都可以（1.0 之前，次版本号也要相同）。
+      缺少什么时，插件不会启动，Foo 会告诉用户原因。它不是权限：调用其他插件还需要 `plugin`。
     - 写其他字段会报错。
 
     用户同意的是 `command`、`permissions` 和文件夹。其中之一更改后，用户需要重新启用插件。

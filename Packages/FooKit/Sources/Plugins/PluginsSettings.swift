@@ -108,7 +108,7 @@ private struct PluginRow: View {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text(verbatim: plugin.manifest?.name ?? plugin.id)
                     if let version = plugin.manifest?.version {
-                        Text(verbatim: version).font(.callout).foregroundStyle(.secondary)
+                        Text(verbatim: version.description).font(.callout).foregroundStyle(.secondary)
                     }
                 }
                 status.font(.callout)
@@ -132,14 +132,16 @@ private struct PluginRow: View {
     }
 
     private var isEnabled: Binding<Bool> {
-        Binding { active != nil } set: { isOn in
+        Binding { plugin.manifest.map { store.on.contains($0.id) } ?? false } set: { isOn in
             if isOn { turnOn() } else { store.change(plugin, isEnabled: false) }
         }
     }
 
     @ViewBuilder private var status: some View {
         if let problem = plugin.problem {
-            Text(verbatim: problem).foregroundStyle(.red)
+            Text(verbatim: problem).foregroundStyle(plugin.needsNewerFoo ? .orange : .red)
+        } else if let obstacle = plugin.manifest.flatMap({ store.obstacles[$0.id] }) {
+            Text(verbatim: obstacle.explanation).foregroundStyle(.orange)
         } else {
             switch active?.service.state {
             case .running: Text(tr("Running")).foregroundStyle(.green)

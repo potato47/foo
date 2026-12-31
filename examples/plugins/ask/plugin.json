@@ -2,7 +2,9 @@
   "id": "ask",
   "name": "提问",
   "version": "3.0.0",
+  "description": "向 AI 模型提问，并保留对话",
   "symbol": "sparkles",
   "command": ["bun", "main.ts"],
-  "permissions": ["ai"]
+  "permissions": ["ai"],
+  "requires": { "foo": "0.6.0" }
 }

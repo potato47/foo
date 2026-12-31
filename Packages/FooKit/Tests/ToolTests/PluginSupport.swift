@@ -47,6 +47,12 @@ func isAlive(_ pid: Int32) -> Bool {
     kill(pid, 0) == 0
 }
 
+extension PluginVersion: ExpressibleByStringLiteral {
+    public init(stringLiteral text: String) {
+        self.init(text)!
+    }
+}
+
 /// Plugins in a folder of their own, with programs that a test controls.
 final class PluginBench {
     /// Speaks the protocol of the channel without the SDK. It first asks for what
@@ -108,21 +114,28 @@ final class PluginBench {
         )
     }
 
-    func store(_ timing: PluginService.Timing? = nil, bun: BunRuntime? = nil) -> PluginStore {
+    func store(
+        _ timing: PluginService.Timing? = nil, bun: BunRuntime? = nil, foo: PluginVersion = "0.6.0",
+    ) -> PluginStore {
         PluginStore(
             support: support.url, timing: timing ?? self.timing, approvals: approvals, api: PluginAPI(router: router),
-            bun: bun ?? .missing(in: support.url), sdk: Self.sdk,
+            bun: bun ?? .missing(in: support.url), sdk: Self.sdk, foo: foo,
         ) { "/usr/bin:/bin" }
+    }
+
+    func settings() throws -> SettingsStore {
+        try SettingsStore(defaults: #require(UserDefaults(suiteName: support.url.lastPathComponent)))
     }
 
     /// Without a command, it is the program above.
     func write(
         _ folder: String, id: String? = nil, name: String = "Test", command: [String]? = nil,
-        permissions: [String] = [], offers: [(String, [String: Any])] = [],
+        version: String = "1.0.0", permissions: [String] = [], requires: [String: String] = [:],
+        offers: [(String, [String: Any])] = [],
     ) throws {
         try support.write([
             "id": id ?? folder, "name": name, "command": command ?? ["perl", "-e", Self.program],
-            "permissions": permissions,
+            "version": version, "permissions": permissions, "requires": requires,
         ], to: "Plugins/\(folder)/plugin.json")
         try support.write(offers.map { [$0, $1] }, to: "Plugins/\(folder)/offers.json")
     }

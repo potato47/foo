@@ -188,6 +188,72 @@
         }
       }
     },
+    "It needs Foo %@ or later." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "需要 Foo %@ 或更高版本。"
+          }
+        }
+      }
+    },
+    "It needs the plugin “%@”, which cannot run." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "需要插件“%@”，它无法运行。"
+          }
+        }
+      }
+    },
+    "It needs the plugin “%@”, which is not installed." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "需要插件“%@”，它没有安装。"
+          }
+        }
+      }
+    },
+    "It needs the plugin “%@”, which is off." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "需要插件“%@”，它没有启用。"
+          }
+        }
+      }
+    },
+    "It needs “%@” %@, but %@ is installed." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "需要“%1$@”%2$@，已安装的是 %3$@。"
+          }
+        }
+      }
+    },
+    "It needs “%@” %@, but the installed one has no version." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "需要“%1$@”%2$@，已安装的没有写明版本。"
+          }
+        }
+      }
+    },
     "It runs “%@” in the background, as you." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -195,6 +261,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "以你的身份在后台运行“%@”。"
+          }
+        }
+      }
+    },
+    "It was made for Foo %@ and does not work with Foo %@." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "为 Foo %1$@ 编写，与 Foo %2$@ 不兼容。"
           }
         }
       }
@@ -826,6 +903,17 @@
         }
       }
     },
+    "“%@” in “requires” is not another plugin." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“requires”中的“%@”不是其他插件的 id。"
+          }
+        }
+      }
+    },
     "“%@” is empty." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -936,6 +1024,17 @@
         }
       }
     },
+    "“%@” must be a version like 1.2.0, not “%@”." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%1$@”必须是 1.2.0 这样的版本，不能是“%2$@”。"
+          }
+        }
+      }
+    },
     "“%@” must be one of %@." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -954,6 +1053,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "“%@”的类型必须是 %@。"
+          }
+        }
+      }
+    },
+    "“%@” stands for Foo itself." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@”指 Foo 本身，不能用作 id。"
           }
         }
       }
