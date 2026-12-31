@@ -27,39 +27,41 @@ make format   # SwiftFormat
 - `FooProtocol` 由应用和命令行共用，不依赖 AppKit。`CaptureEngine` 和 `ImageStitching` 不含界面。
 - 有界面的模块默认在主 actor 上运行（见 [Package.swift](Packages/FooKit/Package.swift)），需要在别处运行的类型标 `nonisolated`。
 - 代码、注释和提交日志用英文，README、更新说明和本文件用中文。注释说明原因，不复述代码。
-- Swift 以外的代码优先使用 TypeScript 和 Bun，例如辅助程序和插件示例，由 `make test` 检查类型。
+- Swift 以外的代码优先使用 TypeScript 和 Bun，例如辅助程序、`sdk` 和插件示例，由 `make test` 检查类型。
 - 界面文字写成 `tr("English")`，并补上简体中文翻译；`foo` 命令的文字用 `text("English", "中文")`。
 
-## 命令行与 HTTP 接口
+## 命令行与插件的接口
 
-- 命令、接口地址和权限是同一棵树：`tool.screenshot.capture` 属于 `tool.screenshot`，即 `foo tool screenshot` 和 `POST /v1/tool/screenshot/capture`。每个请求用 `module` 和 `action` 声明，只属于一个模块。
+- 命令、插件的 `foo` 模块和权限是同一棵树：`tool.screenshot.capture` 属于 `tool.screenshot`，即 `foo tool screenshot` 和 `foo.tool.screenshot.capture()`。每个请求用 `module` 和 `action` 声明，只属于一个模块。
 - 内置工具放在 `foo tool <工具>` 下，供其他程序调用的界面放在 `foo ui <种类>` 下（由 `RemoteUI` 实现），不另开顶层命令。
 - 命令行只按模块开关，对所有程序一视同仁，不区分调用方。插件只能使用 `permissions` 中的模块，与命令行的开关无关。是否允许只由 `RemoteRouter` 判断，`foo -h` 隐藏命令只是为了简洁。
 - 命令行的总开关和模块开关只能在设置窗口中修改。不要为此增加命令、接口或 `foo app config` 设置，否则调用方可以给自己提权。能看到屏幕、录音或产生费用的新模块默认关闭。
-- 请求的 JSON 是公开的格式。省略的字段取默认值，取值由应用检查，不要只在命令行中检查，因为插件不经过命令行。增加或修改接口时，同时更新 `foo plugin guide` 中的 TypeScript 类型。
-- HTTP 接口只监听 `127.0.0.1`，只在需要它的插件运行时打开；先检查 token 再读取正文，拒绝带 `Origin` 的请求。不要增加 CORS 头，否则网页可以调用。静态视图不经过它：请求由 `PluginSite` 直接交给 `PluginAPI`，token 只在该页面中有效，HTTP 接口不接受。
-- `targetPlugin` 说明命令针对哪个插件，插件对自己使用时不需要 `plugin` 权限。只为插件本来就能做到的事提供它，不要用于 `install`、`restart` 和 `log`。
+- 请求的 JSON 是公开的格式。省略的字段取默认值，取值由应用检查，不要只在命令行中检查，因为插件不经过命令行。增加或修改时，同时更新 [foo.d.ts](sdk/foo.d.ts) 和 [api.ts](sdk/src/api.ts)，由 `make test` 比较。
+- 不要为 Foo 的功能开端口。插件的程序走自己的通道（描述符 3 和 4）；文件页面的请求由 `PluginSite` 直接交给 `PluginAPI`，token 只在该页面中有效。
 - `auditDetail` 会写入调用记录，不要包含用户的内容，例如提问、回答、识别出的文字、设置的值、与 AI 模型的对话，以及插件的参数和结果。
 
 ## AI 模型
 
 - 启用 AI、账户和服务器地址只能在设置窗口中修改。不要为此增加命令、接口或 `foo app config` 设置：能改地址的调用方可以拿到用户的 API key。
-- `foo ai stream` 和 `/v1/ai/*` 只接受白名单中的选项（[request.ts](sidecar/src/request.ts)）。不要加入 `headers`、`env`、`apiKey` 等能改变请求去向或身份的选项，也不要接受模型对象，原因同上。
-- 辅助程序只通过标准输入和输出与 Foo 通信，自己不监听端口。凭据保存在钥匙串中，辅助程序需要时才向 Foo 索取，不要写入文件、环境变量或日志。
+- `foo ai stream` 和插件的 `foo.ai` 只接受白名单中的选项（[request.ts](sidecar/src/request.ts)）。不要加入 `headers`、`env`、`apiKey` 等能改变请求去向或身份的选项，也不要接受模型对象，原因同上。
+- 辅助程序只通过描述符 3 和 4 与 Foo 通信（见 `SidecarConnection`），自己不监听端口；标准输出和标准错误写入日志。凭据保存在钥匙串中，辅助程序需要时才向 Foo 索取，不要写入文件、环境变量或日志。
 - 用量记录（`AIUsage`）只保存数字、日期和模型名称，不要加入调用方或对话的内容。
 - 辅助程序返回的错误信息用 `text("English", "中文")` 书写。
 
 ## 插件
 
-- Foo 提供插槽，插件在 `plugin.json` 中填写，一个字段对应一种。增加一种时，在 `PluginManifest` 中声明，实现 `PluginSlot`，并在 `PluginsModule` 中登记；不要为此修改 `PluginStore` 和其他插槽。不认识的字段要报错。
+- `plugin.json` 只写 Foo 在启动程序之前必须知道的内容：是谁、怎样启动、需要什么权限。其余由程序注册（`PluginOffers`）或创建（`PluginHost`），不要为窗口、图标等增加字段。不认识的字段要报错。
+- 增加一种能力时，在 `sdk/src/foo.ts` 中加一个方法，在 `foo.d.ts` 中写明类型，再由 `PluginOffers` 或 `PluginHost` 处理。注册的内容不能带来新的权限，程序也不能在运行时申请权限。
+- 程序重启期间，注册的内容、窗口和页面都要保留，`ready` 之后才移除没有再次注册的。需要等程序回答的界面操作（菜单、关闭窗口）要限时，超时后按没有插件时处理。
 - 插件的程序、用户的 shell 和 AI 辅助程序都通过 `SidecarProcess` 启动，不要改用 `Process`：普通子进程会获得 Foo 的录屏、麦克风等系统权限。
-- 启用插件只能在设置窗口中操作。不要为此增加命令、接口或 `foo app config` 设置，否则调用方可以让 Foo 运行任意程序。`foo plugin install` 只添加，不启用；用户同意的是 `PluginManifest.programs` 中的全部命令、`permissions` 和文件夹，其中之一改变后要重新询问。新的插槽如果会运行程序，要把它加入 `programs`，确认框由此逐条列出。
-- 插件的约定（`plugin.json`、环境变量、接口、页面）改变时，同时更新 `foo plugin guide`（[PluginGuide.swift](Packages/FooKit/Sources/FooCLIKit/PluginGuide.swift)，中英文两份）、README 和示例。
+- 启用插件只能在设置窗口中操作。不要为此增加命令、接口或 `foo app config` 设置，否则调用方可以让 Foo 运行任意程序。`foo plugin install` 只添加，不启用；用户同意的是 `command`、`permissions` 和文件夹，其中之一改变后要重新询问。
+- 插件的约定（`plugin.json`、`foo` 模块、通道、页面）改变时，同时更新 `foo.d.ts`、`foo plugin guide`（[PluginGuide.swift](Packages/FooKit/Sources/FooCLIKit/PluginGuide.swift)，中英文两份）、README 和示例。
 - 用户的同意保存在钥匙串中，不要移到文件或 `UserDefaults`：其他程序可以改写它们，悄悄启用有截图权限的插件。
 - `permissions` 可以包含所有模块。增加模块时，在 [PluginPermission.swift](Packages/FooKit/Sources/Plugins/PluginPermission.swift) 中说明它允许插件做什么，这段文字会显示在启用时的确认框中。
-- 静态视图只能读取 `file` 所在文件夹中的内容，解析符号链接后再检查。`window.foo` 只注入主框架，否则嵌入的网站可以得到 token。
-- 状态栏视图的页面要一直放在面板或窗口中，并定时唤醒（见 `PluginMenuBarIcon`），否则 macOS 会把隐藏的页面挂起几十秒。一个页面只能有一个 `WebView`，再建一个会崩溃，换到另一种形态时要移动原来的视图。
-- 插件的 token 由 `PluginAPI` 在每次启动时生成，只存在内存中，不要写入文件或日志。插件提问时，面板上显示插件自己的名称，不接受它填写的来源。
+- 文件页面只能读取 `file` 所在文件夹中的内容，解析符号链接后再检查。`window.foo` 只注入主框架，否则嵌入的网站可以得到 token。
+- 图标的页面要一直放在面板或窗口中，并定时唤醒（见 `PluginPage`），否则 macOS 会把隐藏的页面挂起几十秒。一个页面只能有一个 `WebView`，再建一个会崩溃，换到另一种形态时要移动原来的视图。
+- 页面的 token 和插件服务器的密钥每次重新生成，只存在内存中，不要写入文件或日志。插件提问时，面板上显示插件自己的名称，不接受它填写的来源。
+- `foo plugin try` 以终端的身份运行，不经过 Foo，因此不需要同意。不要让它使用 Foo 的功能。
 
 ## 提交日志
 

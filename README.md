@@ -169,126 +169,123 @@ JSON
 
 ## 插件
 
-插件可以用任何语言编写，由下面几部分组成，每一部分都可以省略：
+插件是一个由 Foo 保持运行的程序，可以提供：
 
-| 部分 | 内容 |
+| | |
 |---|---|
-| 服务 | 在后台运行的程序。它的接口供脚本和 AI 代理用 `foo plugin call` 调用 |
-| 视图 | 由 Foo 显示的页面，来自服务或静态文件。可以打开为窗口，也可以常驻状态栏，有自己的图标 |
-| 指令 | 由你在搜索中或用快捷键运行的操作：一行 shell 命令，或服务的一个接口 |
+| 指令 | 由你从搜索、快捷键或 Foo 的面板启动，例如打开一个窗口，或拷贝一段文字 |
+| 窗口 | 由 Foo 显示的页面 |
+| 状态栏图标 | 点按后在图标下方显示页面，或打开菜单 |
+| 接口 | 供脚本和 AI 代理用 `foo plugin call` 调用 |
 
-用 `foo plugin install <文件夹>` 添加，或在“设置 › 插件”中点按“在访达中显示”，把插件的文件夹（或指向它的符号链接）放进去，再打开开关。启用后，服务随 Foo 启动和退出，意外退出时自动重启。
+用 `foo plugin install <文件夹>` 添加，或在“设置 › 插件”中点按“在访达中显示”，把插件的文件夹（或指向它的符号链接）放进去，再打开开关。插件随 Foo 启动和退出，意外退出时自动重启，期间窗口和图标都保留。
 
-- **窗口**：从菜单栏面板、右键菜单、搜索或自定的快捷键打开，关闭后页面随之结束。右上角的按钮可以重新载入页面、切换浅色和深色、让窗口保持在其他应用前面，后两项会按视图记住。插件的窗口可以像其他应用的窗口一样截图和录屏，Foo 自己的其他窗口不会出现在其中。
-- **状态栏**：点按图标打开或隐藏，页面一直保留。插件可以选择在图标下方的面板中显示，点按别处或按 Esc 就隐藏；也可以选择可移动、可调整大小的窗口。右键菜单中的“在窗口中显示”可以更改，还可以重新载入、保持打开（窗口为置顶）、切换浅色和深色。状态栏放不下时 macOS 会隐藏图标，这时仍可从面板、搜索或快捷键打开。
-- **指令**：出现在搜索和“设置 › 键盘快捷键”中。
+- **窗口**：右上角的按钮可以重新载入页面、切换浅色和深色、让窗口保持在其他应用前面，后两项和窗口的位置会记住。打开的窗口也会列在搜索中。插件的窗口可以像其他应用的窗口一样截图和录屏，Foo 自己的其他窗口不会出现在其中。
+- **状态栏图标**：再次点按图标、点按别处或按 Esc 就收起，页面一直保留。在右键菜单中选择“在窗口中显示”，就改用可以移动、可以调整大小的窗口；还可以重新载入、保持打开（窗口为置顶）、切换浅色和深色。状态栏放不下时 macOS 会隐藏图标。
+- **指令**：出现在搜索和“设置 › 键盘快捷键”中，插件也可以把它放进 Foo 的面板。
 
-插件以你的身份运行，请只启用你信任的。启用只能在设置窗口中操作，没有对应的命令，确认框会逐条列出要运行的命令。这些命令、`permissions` 或所在文件夹改变后，需要重新启用。插件的程序不会获得 Foo 的录屏、麦克风等系统权限。
+插件以你的身份运行，请只启用你信任的。启用只能在设置窗口中操作，没有对应的命令，确认框会列出要运行的命令和权限。命令、权限或所在文件夹改变后，需要重新启用。插件的程序不会获得 Foo 的录屏、麦克风等系统权限。
 
 插件可以申请使用 Foo 的截图、录屏、提问、AI 模型等功能。启用时会逐条说明影响，同意后不再询问，所以请特别留意截图和录屏。能修改插件文件的程序也能用到这些权限。
 
 ### 调用插件
 
 ```bash
-foo plugin list                           # 已启用的插件，以及它们的接口、指令和视图
+foo plugin list                           # 已启用的插件，以及它们的接口和指令
 foo plugin call counter add '{"by": 2}'   # 参数为 JSON，- 表示标准输入
 foo plugin call counter get --timeout 10
-foo plugin run timer now                  # 运行指令，并输出结果
-foo plugin open counter main              # 打开视图，省略名称时打开第一个
-foo plugin menubar timer main --title 5   # 更改状态栏中的图标和文字
+foo plugin run counter open               # 运行指令，这里是打开窗口
+foo plugin run timer now                  # 指令返回的文字写到标准输出
 ```
 
-插件的回答写到标准输出；插件认为参数有误时退出码为 64，插件出错时为 1。
+参数有误时退出码为 64，插件出错时为 1。
 
 ### 编写插件
 
 可以让 AI 代理只用命令行编写插件：让它先阅读 `foo plugin guide`。
 
 ```bash
-foo plugin guide              # 开发指引，包括完整的示例、测试方法和 Foo 的全部接口
-foo plugin install ./counter  # 检查 plugin.json，并链接到这个文件夹；不会启用
-foo plugin status             # 所有插件的状态和问题
-foo plugin restart counter    # 重新读取插件的文件并重新启动
-foo plugin log counter        # 插件写到标准输出和标准错误的内容
+foo plugin guide                # 开发指引，包括完整的示例
+foo plugin types > foo.d.ts     # Foo 提供的全部类型
+foo plugin try ./counter        # 不经过 Foo，在终端中运行，列出它注册的内容
+foo plugin install ./counter    # 检查 plugin.json，并链接到这个文件夹；不会启用
+foo plugin status               # 所有插件的状态和问题
+foo plugin restart counter      # 重新读取插件的文件并重新启动
+foo plugin log counter          # 插件写到标准输出和标准错误的内容
 ```
 
-完整的例子见 [counter](examples/plugins/counter)、使用 AI 模型的 [ask](examples/plugins/ask) 和没有服务的状态栏倒计时 [timer](examples/plugins/timer)。前两个用 TypeScript 编写，需要自行安装 [Bun](https://bun.sh)。文件夹中要有 `plugin.json`：
+完整的例子见 [counter](examples/plugins/counter)（窗口、指令和接口）、[timer](examples/plugins/timer)（状态栏图标和菜单）和 [ask](examples/plugins/ask)（自己的服务器和 AI 模型）。它们用 TypeScript 编写，需要自行安装 [Bun](https://bun.sh)。文件夹中要有 `plugin.json`，只说明插件是谁、怎样启动、需要哪些权限：
 
 ```json
 {
   "id": "counter",
   "name": "计数器",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "symbol": "number",
-  "service": {
-    "command": ["bun", "server.ts"],
-    "interfaces": [
-      {
-        "name": "add",
-        "path": "/api/add",
-        "description": "增加计数",
-        "arguments": [
-          { "name": "by", "type": "integer", "description": "增加多少，可以是负数", "default": 1 }
-        ]
-      }
-    ]
-  },
-  "views": [
-    { "id": "main", "path": "/", "width": 420, "height": 320 },
-    { "id": "help", "title": "说明", "menubar": "panel", "file": "ui/index.html" }
-  ],
-  "commands": [
-    { "id": "increase", "title": "计数加一", "interface": "add", "output": "toast" },
-    { "id": "today", "title": "拷贝日期", "run": "date +%F", "output": "copy" }
-  ]
+  "command": ["bun", "main.ts"]
 }
 ```
 
-- `id` 和 `name` 必填，`id` 只能包含小写字母、数字、点和连字符。`service`、`views`、`commands` 至少要有一个。
+- `id`、`name` 和 `command` 必填。`id` 只能包含小写字母、数字、点和连字符。
+- `command` 在插件的文件夹中运行，不经过 shell；程序按终端中的 `PATH` 查找，`./` 开头时从文件夹中查找。
 - `symbol` 是 SF Symbols 的名称。
 - `permissions` 列出插件要使用的 Foo 功能，见[使用 Foo 的功能](#使用-foo-的功能)。
-- `service.command` 在插件的文件夹中运行，不经过 shell；程序按终端中的 `PATH` 查找，`./` 开头时从文件夹中查找。
-- `arguments` 列出接口的参数，显示在 `foo plugin list` 中。`name` 和 `type` 必填，`type` 为 `string`、`integer`、`number`、`boolean`、`array`、`object` 或 `any`（可以是多种类型）；`required`、`description`、`values`（允许的值）和 `default` 可以省略。
-- `views`：`path` 是服务中的地址，`file` 是插件文件夹中的静态文件，二选一。填写 `menubar` 后视图有自己的状态栏图标，页面常驻：`panel` 固定在图标下方，点按别处就隐藏；`window` 是可以移动和调整大小的窗口。用户可以在图标的右键菜单中更改。省略时在普通窗口中打开，关闭后页面随之结束。
-- `commands`：`run` 是一行 shell 命令，`interface` 是服务的一个接口，二选一。`output` 决定怎样处理结果：默认的 `none` 不处理，`toast` 短暂显示，`copy` 拷贝。
 
-服务启动后要在 30 秒内监听 `127.0.0.1` 上由 `PORT` 指定的端口，收到 `SIGTERM` 后在 5 秒内退出。Foo 只传入少量环境变量，其中包括：
+其余都由程序注册和创建：
 
-| 环境变量 | 用途 |
-|---|---|
-| `PORT` | 要监听的端口，通常每次相同 |
-| `FOO_PLUGIN_SECRET` | 每次启动时随机生成的密钥 |
-| `FOO_PLUGIN_DATA` | 保存数据的文件夹，更新插件时不受影响 |
-| `FOO_URL`、`FOO_TOKEN` | Foo 的接口地址和 token，只在声明了 `permissions` 或 `views` 时提供 |
+```ts
+import { foo } from "foo"; // 由 Foo 提供，不需要安装
 
-- **检查密钥**：本机的任何程序和网页都能向这个端口发送请求。Foo 的请求都带有 Cookie `foo_secret=<密钥>`，服务应拒绝没有它的请求。
-- **接口**：收到 `POST` 请求，正文是调用方传入的 JSON。Foo 不会按 `arguments` 检查它，由服务自己检查。返回 2xx 和文本表示成功，4xx 表示参数有误，其他表示出错，此时正文作为错误信息显示。要返回文件时，请写入文件并返回路径。
-- **指令**：`run` 在插件的文件夹中运行，环境变量与服务相同，但没有 `PORT` 和 `FOO_PLUGIN_SECRET`。标准输出是结果，标准错误写入日志，退出码不是 0 即为出错。
-- **静态页面**：不需要服务，也不占用端口。可以读取 `file` 所在文件夹中的全部内容，因此请把页面放在单独的文件夹中。Vite 等工具生成的文件可以直接使用。
-- **服务的页面**：地址是 `http://localhost:<端口>`，Cookie 不会发往 `127.0.0.1`。
-- **所有页面**：不可见时，窗口中的页面几乎停止运行，状态栏中的页面的定时器约每秒一次。用户可以切换浅色和深色，页面用 `color-scheme: light dark` 和 `prefers-color-scheme` 即可跟随。指向其他网站的链接在默认浏览器中打开。页面不能使用麦克风和摄像头，也不能下载文件。在页面上点按右键可以打开网页检查器。
-- **调试**：标准输出和标准错误写入日志。查看日志和修改后的重新启动，也可以在“设置 › 插件”中操作。
+let count = 0;
+
+foo.command({
+  id: "open",
+  title: "计数器",
+  inPanel: true,
+  run: () => foo.window({ id: "main", file: "ui/index.html", width: 420, height: 320 }),
+});
+
+foo.interface({
+  name: "add",
+  description: "增加计数",
+  arguments: { by: { type: "integer", description: "增加多少，可以是负数", default: 1 } },
+  run({ by }) {
+    count += by;
+    foo.send("count", count); // 页面用 foo.on("count", …) 接收
+    return { count };
+  },
+});
+
+foo.tray({
+  id: "main",
+  view: { file: "ui/index.html", width: 260, height: 210 },
+  menu: [{ label: "清零", click: () => (count = 0) }],
+});
+
+await foo.ready();
+```
+
+- **注册**：随时可以增加、替换（同一个 `id` 或 `name`）和移除。启动后 30 秒内要调用 `foo.ready()`。
+- **接口**：Foo 按 `arguments` 检查参数并填入默认值。抛出 `foo.Invalid` 表示调用方有误，其他错误表示插件出错。
+- **页面**：`file` 是插件文件夹中的文件，页面可以读取它所在文件夹中的全部内容，因此请放在单独的文件夹中。页面用 `foo.invoke` 调用程序，用 `foo.on` 接收消息。
+- **自己的服务器**：已有服务器或需要 WebSocket 的插件使用 `foo.serve`，页面用 `path` 代替 `file`。只有自己的页面能访问它。
+- **数据**：保存在 `foo.dataFolder` 中，更新插件时不受影响。
+- **其他语言**：`foo` 模块只是封装了一个协议，每行一个 JSON，见 `foo plugin guide`。
+- **调试**：标准输出和标准错误写入日志。在页面上点按右键可以打开网页检查器。
 
 ### 使用 Foo 的功能
 
-插件的服务、指令和静态页面通过 HTTP 调用 Foo。在 `permissions` 中写明需要的权限，它们与命令行的各部分对应：`tool.screenshot`、`tool.recording`、`ui`、`ai`、`plugin` 和 `app`。使用自己的接口、指令和视图不需要权限。
+程序和页面都可以使用 Foo 的功能，名称与命令行相同，例如 `foo.ui.input()` 就是 `foo ui input`。在 `permissions` 中写明需要的权限：`tool.screenshot`、`tool.recording`、`ui`、`ai`、`plugin` 和 `app`。
 
 ```ts
-// "permissions": ["ui"]
-const response = await fetch(`${process.env.FOO_URL}/ui/input`, {
-  method: "POST",
-  headers: { Authorization: `Bearer ${process.env.FOO_TOKEN}` },
-  body: JSON.stringify({ message: "分支名称" }),
-});
-const { text } = await response.json();
+const { text } = await foo.ui.input({ message: "分支名称" }); // "permissions": ["ui"]
+const { path } = await foo.tool.screenshot.capture({ target: "area" });
+for await (const event of foo.ai.stream({ context: { messages } }, { signal })) { … }
 ```
 
-- 地址与命令对应，例如 `POST /tool/screenshot/windows`、`/tool/recording/stop`、`/ai/complete`。`foo plugin guide` 以 TypeScript 类型列出全部接口，并附有可以直接复制的代码。
-- 请求和回答都是 JSON。出错时回答 `{"error": {"code": "…", "message": "…"}}`，状态码为 400（参数有误）、401（token 无效）、403（没有权限）、404（没有这个地址）、409（用户取消）、500（失败）或 503（不可用）。
-- `/ai/stream` 每行回答一个事件，与 `foo ai stream` 相同；`/ai/complete` 在结束后回答完整的消息。
-- 断开连接即可取消。
-- 接口只在需要它的插件运行时监听 `127.0.0.1`，端口和 token 每次启动都不同，插件停止后失效。网页不能调用，服务提供的页面请由服务转发。
-- 静态页面从 `window.foo.url` 和 `window.foo.token` 得到地址和 token，请求由 Foo 直接处理，不经过端口。这个 token 只在该页面中有效。
+- 出错时抛出的错误带有 `code`：`invalidRequest`（参数有误）、`notAllowed`（没有权限）、`permissionDenied`（Foo 没有系统权限）、`cancelled`（用户取消）、`failed` 或 `unavailable`。
+- 传入 `signal` 即可取消提问、框选或模型的回答。
+- 嵌入页面的其他网站不能使用这些功能。
 
 ## 开发
 
@@ -309,7 +306,7 @@ App/                    应用外壳：菜单栏、面板、设置、引导、�
 CLI/                    foo 命令的入口
 Packages/FooKit/
   FooProtocol           命令行与应用之间的请求和 socket
-  FooCore               模块协议、命令、设置、快捷键、权限，以及插件调用的 HTTP 接口
+  FooCore               模块协议、命令、设置、快捷键、权限，以及与辅助程序和插件通信的通道
   FooUI                 面板、提示等共用控件
   FooCLIKit             foo 的各个子命令
   CaptureEngine         屏幕捕捉、文字识别、视频与 GIF
@@ -320,10 +317,11 @@ Packages/FooKit/
   RecordingTool         录屏模块
   Launcher              应用与指令搜索
   RemoteUI              foo ui：供其他程序调用的界面
-  Plugins               插件：后台服务、视图、指令、foo plugin
+  Plugins               插件：程序、窗口、状态栏图标、指令、foo plugin
   AITool                AI 模型：账户、Bun 的下载、foo ai
   Updates               应用更新（Sparkle）
 sidecar/                AI 模型的辅助程序（TypeScript，pi-ai），由 AITool 启动
+sdk/                    插件使用的 foo 模块、它的类型和 foo plugin try（TypeScript）
 examples/plugins/       插件示例
 ```
 
@@ -338,7 +336,7 @@ examples/plugins/       插件示例
 - `settingsPane`：设置窗口中的页面
 - `register(with:settings:)`：命令行请求，以及 `foo app config` 可读写的设置
 
-每个请求都用 `module` 和 `action` 声明所属的部分和名称，例如 `tool.screenshot.capture`，命令行、插件接口和权限由此对应。新工具在 [APIModule](Packages/FooKit/Sources/FooProtocol/APIModule.swift) 中加一个 `tool.<名称>`，并放在 `foo tool <名称>` 下，再把接口写进 [PluginGuide](Packages/FooKit/Sources/FooCLIKit/PluginGuide.swift)。`auditDetail` 会写入调用记录，不要包含用户的内容。
+每个请求都用 `module` 和 `action` 声明所属的部分和名称，例如 `tool.screenshot.capture`，命令行、插件的 `foo` 模块和权限由此对应。新工具在 [APIModule](Packages/FooKit/Sources/FooProtocol/APIModule.swift) 中加一个 `tool.<名称>`，并放在 `foo tool <名称>` 下，再把类型写进 [foo.d.ts](sdk/foo.d.ts)。`auditDetail` 会写入调用记录，不要包含用户的内容。
 
 界面文字以英文为键，用 `tr("…")` 书写；`scripts/strings.py` 检查是否缺少中文翻译。
 
@@ -371,7 +369,7 @@ Refs #1
 |---|---|
 | `app` | App：菜单栏、面板、设置、引导、快捷指令 |
 | `cli` | CLI、FooCLIKit、FooProtocol，以及命令行的开关和调用记录 |
-| `core` | FooCore，包括供插件调用的 HTTP 接口 |
+| `core` | FooCore，包括与辅助程序和插件通信的通道 |
 | `ui` | FooUI |
 | `capture` | CaptureEngine、CaptureUI |
 | `annotation` | Annotation |
@@ -380,7 +378,7 @@ Refs #1
 | `recording` | RecordingTool |
 | `launcher` | Launcher |
 | `remote-ui` | RemoteUI，即 `foo ui` |
-| `plugins` | Plugins 和插件示例 |
+| `plugins` | Plugins、sdk 和插件示例 |
 | `ai` | AITool 和 sidecar，即 `foo ai` |
 | `updates` | Updates |
 
