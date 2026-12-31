@@ -97,7 +97,9 @@ private extension APIModule {
             tr("Every program you run can then record the screen and sound at any time. macOS does not ask again.")
         case .ui: tr("Show messages and ask you something.")
         case .ai: tr("With your accounts, which may cost money.")
-        case .plugin: tr("Call, install and restart plugins. New ones run only after you turn them on.")
+        case .plugin: tr(
+                "Call, install, update, uninstall and restart plugins. New ones run only after you turn them on, and only you can update those that are on.",
+            )
         case .app: tr("Read and change settings, but not this page, accounts or plugins.")
         }
     }

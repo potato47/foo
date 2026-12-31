@@ -16,7 +16,10 @@ typeset -i passed=0 failed=0
 typeset -A saved
 typeset -a windows
 
+# Never turned on, so nothing of it runs.
+temporary=dev.semicoder.foo.e2e
 cleanup() {
+    [[ -d $dir/$temporary ]] && $foo plugin uninstall $temporary >/dev/null 2>&1
     for pid in $windows; do kill $pid 2>/dev/null; done
     for key value in ${(kv)saved}; do $foo app config set $key $value >/dev/null; done
     rm -rf $dir
@@ -151,6 +154,21 @@ is "tries an interface" "$($foo plugin try $example '{"by": 3}' --call add 2>/de
 exits "tries an unknown command" 64 $foo plugin try $example --run nonsense
 exits "folder without a plugin" 64 $foo plugin install $dir
 exits "restart of an unknown plugin" 64 $foo plugin restart no.such.plugin
+exits "plugin that no source has" 64 $foo plugin install no.such.plugin
+exits "address without https" 64 $foo plugin install http://127.0.0.1/a.zip
+exits "removing an unknown plugin" 64 $foo plugin uninstall no.such.plugin
+exits "looks in the sources" 0 $foo plugin search --json
+mkdir $dir/$temporary
+print '{"id": "'$temporary'", "name": "E2E", "version": "1.0.0", "command": ["true"]}' > $dir/$temporary/plugin.json
+ditto -ck --keepParent $dir/$temporary $dir/plugin.zip
+exits "installs a zip file" 0 $foo plugin install $dir/plugin.zip
+has "leaves it off" "$($foo plugin status | grep "^$temporary ")" "off "
+exits "zip file that is there already" 64 $foo plugin install $dir/plugin.zip
+exits "removes it" 0 $foo plugin uninstall $temporary
+exits "links to a folder" 0 $foo plugin install $dir/$temporary
+exits "removes the link" 0 $foo plugin uninstall $temporary
+is "leaves the folder alone" "$(ls $dir/$temporary)" plugin.json
+is "nothing is left" "$($foo plugin status | grep -c "^$temporary ")" 0
 # Only the user can turn it on.
 if $foo plugin status | grep -q '^counter  *running' && $foo plugin list | grep -q '^call  *counter '; then
     exits "installing again" 0 $foo plugin install $example

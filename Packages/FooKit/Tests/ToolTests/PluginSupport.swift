@@ -100,6 +100,7 @@ final class PluginBench {
 
     let support: TemporaryFolder
     let approvals = MemoryStorage()
+    let origins = MemoryStorage()
     let access = AccessControl(storage: MemoryStorage())
     let audit: AuditLog
     let router: RemoteRouter
@@ -118,7 +119,8 @@ final class PluginBench {
         _ timing: PluginService.Timing? = nil, bun: BunRuntime? = nil, foo: PluginVersion = "0.6.0",
     ) -> PluginStore {
         PluginStore(
-            support: support.url, timing: timing ?? self.timing, approvals: approvals, api: PluginAPI(router: router),
+            support: support.url, timing: timing ?? self.timing, approvals: approvals, origins: origins,
+            api: PluginAPI(router: router),
             bun: bun ?? .missing(in: support.url), sdk: Self.sdk, foo: foo,
         ) { "/usr/bin:/bin" }
     }
@@ -144,6 +146,15 @@ final class PluginBench {
     func starts(_ id: String) -> [Int32] {
         support.text("PluginLogs/\(id).log").split(separator: "\n").filter { $0.hasPrefix("start ") }
             .compactMap { Int32($0.dropFirst(6)) }
+    }
+}
+
+extension PluginsModule {
+    /// Without any source that needs the network.
+    convenience init(store: PluginStore, openSettings: @escaping () -> Void = {}) {
+        let sources = MarketSources(storage: MemoryStorage(), foo: store.foo, schemes: ["file"])
+        try! sources.setEnabled(false, .official)
+        self.init(store: store, sources: sources, openSettings: openSettings)
     }
 }
 

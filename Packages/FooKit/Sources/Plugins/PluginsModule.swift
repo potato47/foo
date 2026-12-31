@@ -13,6 +13,8 @@ public final class PluginsModule: FooModule {
     public let id = "plugins"
     let store: PluginStore
     let host: PluginHost
+    let market: PluginMarket
+    private let openSettings: () -> Void
     private let runner = PluginCommands()
     /// Runs after `commands` has changed.
     public var commandsDidChange: () -> Void = {}
@@ -20,14 +22,22 @@ public final class PluginsModule: FooModule {
 
     /// `openSettings` shows the settings of this module.
     public convenience init(api: PluginAPI, bun: BunRuntime, openSettings: @escaping () -> Void) {
-        let approvals = KeychainItem(
-            service: "\(AppIdentity.current.bundleID).plugins", account: "approvals", label: "Foo Plugins",
+        func secret(_ account: String, _ label: String) -> KeychainItem {
+            KeychainItem(service: "\(AppIdentity.current.bundleID).plugins", account: account, label: label)
+        }
+        self.init(
+            store: PluginStore(
+                approvals: secret("approvals", "Foo Plugins"), origins: secret("origins", "Foo Installed Plugins"),
+                api: api, bun: bun,
+            ),
+            sources: MarketSources(storage: secret("sources", "Foo Plugin Sources")), openSettings: openSettings,
         )
-        self.init(store: PluginStore(approvals: approvals, api: api, bun: bun), openSettings: openSettings)
     }
 
-    init(store: PluginStore, openSettings: @escaping () -> Void = {}) {
+    init(store: PluginStore, sources: MarketSources, openSettings: @escaping () -> Void = {}) {
         self.store = store
+        self.openSettings = openSettings
+        market = PluginMarket(store: store, sources: sources)
         host = PluginHost(store: store, openSettings: openSettings)
         store.answer = { [host] in try await host.answer($0, $1, $2, $3) }
         store.didHappen = { [unowned self] plugin, event in
@@ -67,6 +77,11 @@ public final class PluginsModule: FooModule {
         }
     }
 
+    /// Looks for updates from now on.
+    public func startChecking(_ settings: SettingsStore = .shared) {
+        market.startChecking(settings)
+    }
+
     public func stop() async {
         await store.stop()
     }
@@ -93,7 +108,8 @@ public final class PluginsModule: FooModule {
         }
     }
 
-    public func register(with router: RemoteRouter, settings _: SettingsStore) {
+    public func register(with router: RemoteRouter, settings: SettingsStore) {
+        settings.register(.checksPluginUpdates)
         router.handle(PluginListCommand.self) { [unowned self] _ in await available() }
         router.handle(PluginCallCommand.self) { [unowned self] command in
             try await plugin(command.plugin).service.call(
@@ -108,10 +124,21 @@ public final class PluginsModule: FooModule {
         // For those who write plugins. None of these turns a plugin on.
         router.handle(PluginStatusCommand.self) { [unowned self] _ in
             store.reload()
-            return store.installed.map(status)
+            return store.installed.map { status($0) }
         }
-        router.handle(PluginInstallCommand.self) { [unowned self] command in
-            try status(store.install(URL(remotePath: command.path)))
+        router.handle(PluginSearchCommand.self) { [unowned self] command in
+            await market.sources.refresh(olderThan: Self.freshness)
+            return market.search(command.text ?? "")
+        }
+        router.handle(PluginInstallCommand.self) { [unowned self] in try await install($0) }
+        router.handle(PluginUpdateCommand.self) { [unowned self] in try await update($0.plugin) }
+        router.handle(PluginUninstallCommand.self) { [unowned self] command in
+            store.reload()
+            guard let plugin = store.installed.first(where: { ($0.manifest?.id ?? $0.id) == command.plugin }) else {
+                throw notInstalled(command.plugin)
+            }
+            try await market.installer.uninstall(plugin)
+            return .init()
         }
         router.handle(PluginRestartCommand.self) { [unowned self] in try await restart($0.plugin) }
         router.handle(PluginLogCommand.self) { [unowned self] command in
@@ -119,8 +146,88 @@ public final class PluginsModule: FooModule {
         }
     }
 
+    /// What a caller gets may be this many seconds old.
+    private static let freshness: TimeInterval = 300
+
+    private func install(_ command: PluginInstallCommand) async throws -> [PluginStatus] {
+        guard [command.plugin, command.path, command.url].count(where: { $0 != nil }) == 1,
+              command.plugin != nil || (command.source == nil && command.version == nil) else {
+            throw FooError.invalid(tr("Say what to install with one of “plugin”, “path” and “url”."))
+        }
+        store.reload()
+        if let path = command.path {
+            let place = try URL(remotePath: path)
+            var isFolder: ObjCBool = false
+            guard FileManager.default.fileExists(atPath: path, isDirectory: &isFolder) else {
+                throw FooError.invalid(tr("“\(path)” does not exist."))
+            }
+            // The user can go on working on a folder.
+            if isFolder.boolValue { return try [status(store.install(place))] }
+            return try await [status(market.installer.install(archive: place))]
+        }
+        if let text = command.url {
+            guard let url = URL(string: text), url.scheme == "https", url.host()?.isEmpty == false else {
+                throw FooError.invalid(tr("“\(text)” is not an address with https."))
+            }
+            return try await [status(market.installer.install(archive: url))]
+        }
+
+        let id = command.plugin ?? ""
+        let version = try command.version.map { text in
+            guard let version = PluginVersion(text) else {
+                throw FooError.invalid(tr("“\("version")” must be a version like 1.2.0, not “\(text)”."))
+            }
+            return version
+        }
+        await market.sources.refresh(olderThan: Self.freshness)
+        let plan = try market.planner.install(id, version, from: market.source(of: id, named: command.source).id)
+        if let step = replacesRunning(plan) { throw FooError.notAllowed(waitNote(step.manifest.name)) }
+        try await market.installer.perform(plan)
+        return try ([id] + plan.steps.map(\.id).filter { $0 != id }).map(status)
+    }
+
+    /// Something that is on and would get other files.
+    private func replacesRunning(_ plan: MarketPlan) -> MarketPlan.Step? {
+        plan.steps.first { store.on.contains($0.id) }
+    }
+
+    private func waitNote(_ name: String) -> String {
+        tr("“\(name)” is on, so only the user can update it, in Foo › Settings › Plugins.")
+    }
+
+    private func update(_ id: String?) async throws -> PluginUpdateCommand.Response {
+        store.reload()
+        if let id, !store.taken.contains(id) { throw notInstalled(id) }
+        await market.check()
+        var updated: [String] = [], waiting: [String] = []
+        for id in id.map({ [$0] }) ?? store.taken.sorted() where !updated.contains(id) {
+            // Another one may have brought it along.
+            guard market.planner.update(for: id) != nil else { continue }
+            let plan = try market.planner.update([id])
+            if replacesRunning(plan) != nil {
+                waiting.append(id)
+            } else {
+                try await market.installer.perform(plan)
+                updated += plan.steps.map(\.id)
+            }
+        }
+        if !waiting.isEmpty { openSettings() }
+        return try .init(updated: updated.map(status), waiting: waiting.map(status))
+    }
+
+    private func notInstalled(_ id: String) -> FooError {
+        .invalid(tr("There is no plugin “\(id)”."))
+    }
+
+    private func status(_ id: String) throws -> PluginStatus {
+        guard let plugin = store.installed.first(where: { ($0.manifest?.id ?? $0.id) == id }) else {
+            throw notInstalled(id)
+        }
+        return status(plugin)
+    }
+
     private func status(_ plugin: InstalledPlugin) -> PluginStatus {
-        let manifest = plugin.manifest
+        let manifest = plugin.manifest, id = manifest?.id ?? plugin.id, origin = store.origin(of: id)
         let (state, problem): (PluginStatus.State, String?) = if let manifest {
             if let plugin = store.active[manifest.id] {
                 switch plugin.service.state {
@@ -138,8 +245,9 @@ public final class PluginsModule: FooModule {
             (plugin.needsNewerFoo ? .incompatible : .invalid, plugin.problem)
         }
         return PluginStatus(
-            id: manifest?.id ?? plugin.id, name: manifest?.name, version: manifest?.version?.description,
+            id: id, name: manifest?.name, version: manifest?.version?.description,
             state: state, problem: problem, folder: plugin.folder.resolvingSymlinksInPath().path,
+            source: origin.map { market.place(of: $0) }, update: market.planner.update(for: id)?.version.description,
         )
     }
 

@@ -67,9 +67,12 @@ final class PluginStore {
 
     /// The version of Foo that the plugins have to work with.
     @ObservationIgnored let foo: PluginVersion
-    @ObservationIgnored private let support: URL
+    @ObservationIgnored let support: URL
     @ObservationIgnored private let timing: PluginService.Timing
     @ObservationIgnored private let approvals: PluginApprovals
+    @ObservationIgnored private let origins: PluginOrigins
+    /// Do not run because their files are being replaced.
+    @ObservationIgnored private var paused: Set<String> = []
     @ObservationIgnored let api: PluginAPI
     /// What the programs and the pages use to talk to Foo.
     @ObservationIgnored let sdk: URL
@@ -85,7 +88,8 @@ final class PluginStore {
 
     init(
         support: URL = AppIdentity.current.supportDirectory, timing: PluginService.Timing = .init(),
-        approvals: any SecretStorage, api: PluginAPI, bun: BunRuntime, sdk: URL = PluginSDK.folder,
+        approvals: any SecretStorage, origins: any SecretStorage, api: PluginAPI, bun: BunRuntime,
+        sdk: URL = PluginSDK.folder,
         foo: PluginVersion = .foo,
         path: @escaping () async -> String = { await PluginEnvironment.shellPath() },
     ) {
@@ -93,6 +97,7 @@ final class PluginStore {
         self.support = support
         self.timing = timing
         self.approvals = PluginApprovals(storage: approvals)
+        self.origins = PluginOrigins(storage: origins)
         self.api = api
         self.bun = bun
         self.sdk = sdk
@@ -126,13 +131,14 @@ final class PluginStore {
     func reload() {
         installed = scan()
         approvals.load()
+        origins.load()
         let ids = Set(installed.compactMap(\.manifest?.id))
         // A plugin that comes back later is off. A manifest that cannot be read is
         // only being edited.
         if !installed.contains(where: { $0.manifest == nil }) {
-            for id in approvals.ids where !ids.contains(id) {
+            for id in Set(approvals.ids + origins.ids).subtracting(ids) {
                 do {
-                    try approvals.set(nil, for: id)
+                    try setTrust(.init(), for: id)
                 } catch {
                     logger.error("Cannot save the approvals: \(error.localizedDescription, privacy: .public)")
                 }
@@ -143,9 +149,22 @@ final class PluginStore {
 
     func setEnabled(_ isEnabled: Bool, _ plugin: InstalledPlugin) throws {
         guard let manifest = plugin.manifest, isEnabled != on.contains(manifest.id) else { return }
-        let approval = PluginApprovals.Approval(manifest, folder: Self.realPath(plugin.folder))
-        try approvals.set(isEnabled ? approval : nil, for: manifest.id)
+        try approvals.set(isEnabled ? approval(for: manifest, plugin.folder) : nil, for: manifest.id)
         update()
+    }
+
+    /// Turns on a plugin together with everything that it needs. The user has
+    /// agreed to all of them.
+    func enable(_ ids: Set<String>) throws {
+        for plugin in installed {
+            guard let manifest = plugin.manifest, ids.contains(manifest.id) else { continue }
+            try approvals.set(approval(for: manifest, plugin.folder), for: manifest.id)
+        }
+        update()
+    }
+
+    private func approval(for manifest: PluginManifest, _ folder: URL) -> PluginApprovals.Approval {
+        .init(manifest, folder: Self.realPath(folder), digest: isLink(folder) ? nil : origins[manifest.id]?.digest)
     }
 
     /// Starts and ends services until they are what the user has agreed to, as
@@ -155,14 +174,14 @@ final class PluginStore {
         (on, changed) = ([], [])
         for (manifest, folder) in known {
             guard let approval = approvals[manifest.id] else { continue }
-            if approval == .init(manifest, folder: Self.realPath(folder)) {
+            if approval == self.approval(for: manifest, folder) {
                 on.insert(manifest.id)
             } else {
                 changed.insert(manifest.id)
             }
         }
         obstacles = PluginCompatibility.obstacles(among: known.map(\.0), on: on, foo: foo)
-        let running = on.subtracting(obstacles.keys)
+        let running = on.subtracting(obstacles.keys).subtracting(paused)
         for id in active.keys where !running.contains(id) {
             remove(id)
         }
@@ -170,6 +189,86 @@ final class PluginStore {
             add(manifest, folder)
         }
         didChange()
+    }
+
+    // MARK: Files of Foo
+
+    /// What the keychain knows about a plugin.
+    struct Trust {
+        var approval: PluginApprovals.Approval?
+        var origin: PluginOrigins.Origin?
+    }
+
+    func trust(in id: String) -> Trust {
+        Trust(approval: approvals[id], origin: origins[id])
+    }
+
+    func setTrust(_ trust: Trust, for id: String) throws {
+        if approvals[id] != trust.approval { try approvals.set(trust.approval, for: id) }
+        if origins[id] != trust.origin { try origins.set(trust.origin, for: id) }
+    }
+
+    /// Nil for folders of the user.
+    func origin(of id: String) -> PluginOrigins.Origin? {
+        origins[id]
+    }
+
+    /// Everything that is in the folder, also what cannot be read. A folder of
+    /// the user may have another name than its plugin.
+    var taken: Set<String> {
+        Set(installed.flatMap { [$0.id, $0.manifest?.id ?? $0.id] })
+    }
+
+    func manifest(_ id: String) -> PluginManifest? {
+        installed.first { $0.manifest?.id == id }?.manifest
+    }
+
+    func place(of id: String) -> URL {
+        folder.appending(path: id, directoryHint: .isDirectory)
+    }
+
+    /// Runs `body` while none of these plugins does, and then starts them again.
+    /// `approving` are those that the user has agreed to as they are afterwards.
+    func exchange(_ ids: Set<String>, approving: Set<String> = [], _ body: () throws -> Void) async throws {
+        paused.formUnion(ids)
+        update()
+        for id in ids {
+            await ending[id]?.value
+        }
+        defer {
+            paused.subtract(ids)
+            reload()
+        }
+        try body()
+        installed = scan()
+        try enable(approving)
+    }
+
+    /// Only the link goes when the files belong to the user.
+    func uninstall(_ plugin: InstalledPlugin, deletingData: Bool) async throws {
+        let id = plugin.manifest?.id ?? plugin.id, manager = FileManager.default
+        try await exchange([id]) {
+            if isLink(plugin.folder) {
+                try manager.removeItem(at: plugin.folder)
+            } else if origins[id] != nil {
+                try PluginPackage.remove(plugin.folder)
+            } else {
+                // Maybe the only copy that the author has.
+                try manager.trashItem(at: plugin.folder, resultingItemURL: nil)
+            }
+            try setTrust(.init(), for: id)
+        }
+        let storage = PluginStorage(of: id, in: support)
+        try? manager.removeItem(at: storage.log)
+        if deletingData, manager.fileExists(atPath: storage.data.path(percentEncoded: false)) {
+            try manager.trashItem(at: storage.data, resultingItemURL: nil)
+        }
+    }
+
+    private func isLink(_ folder: URL) -> Bool {
+        // With a slash at the end, this would be what it leads to.
+        let path = folder.deletingLastPathComponent().path(percentEncoded: false) + "/" + folder.lastPathComponent
+        return (try? FileManager.default.destinationOfSymbolicLink(atPath: path)) != nil
     }
 
     /// Puts a link to a folder next to the other plugins, so that its files can
@@ -235,10 +334,15 @@ final class PluginStore {
         func plugin() -> ActivePlugin? {
             active[id].flatMap { $0.service === current ? $0 : nil }
         }
+        let digest = approvals[id]?.digest
         let runtime: (() async throws -> String)? = manifest.usesBun ? { [bun] in try await bun.executable() } : nil
         let service = PluginService(id: id, command: manifest.command, folder: folder, host: PluginService.Host(
             storage: storage,
             sdk: sdk,
+            check: {
+                guard let digest, try await PluginPackage.digest(of: folder) != digest else { return }
+                throw FooError.failed(tr("Its files are no longer those that Foo has installed. Install it again."))
+            },
             path: { [unowned self] in await shellPath() },
             runtime: runtime,
             choosePort: { [unowned self] in await choosePort(for: id) },

@@ -46,7 +46,8 @@ struct PluginGuideTests {
         let router = RemoteRouter(access: .init(storage: MemoryStorage()), audit: .init(folder: folder))
         let bun = BunRuntime.missing(in: folder)
         let plugins = PluginStore(
-            support: folder, approvals: MemoryStorage(), api: PluginAPI(router: router), bun: bun,
+            support: folder, approvals: MemoryStorage(), origins: MemoryStorage(), api: PluginAPI(router: router),
+            bun: bun,
         ) { "" }
         let ai = AIModule(
             settings: settings,

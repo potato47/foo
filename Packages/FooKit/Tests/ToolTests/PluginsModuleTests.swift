@@ -113,7 +113,7 @@ struct PluginsModuleTests {
         let install = PluginInstallCommand(path: project.url.path(percentEncoded: false))
         let restart = PluginRestartCommand(plugin: "new")
         try write("exec perl program.pl")
-        #expect(try await router.send(install).state == .off)
+        #expect(try await router.send(install).map(\.state) == [.off])
         await fails(.invalidRequest, restart)
         await fails(.invalidRequest, PluginLogCommand(plugin: "new", lines: 1))
         #expect(store.active["new"] == nil)

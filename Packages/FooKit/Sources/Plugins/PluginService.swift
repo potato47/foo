@@ -31,6 +31,8 @@ final class PluginService {
     struct Host {
         let storage: PluginStorage
         let sdk: URL
+        /// Fails when somebody has changed the files that Foo has copied.
+        let check: () async throws -> Void
         let path: () async -> String
         /// The program to use instead of looking for the first word of `command`.
         let runtime: (() async throws -> String)?
@@ -259,6 +261,7 @@ final class PluginService {
 
     /// Runs the program once. Throws when another attempt would not help.
     private func run() async throws -> (exit: SidecarProcess.Exit, lifetime: Duration) {
+        try await host.check()
         let path = await host.path()
         guard let executable = try await runtime()
             ?? PluginEnvironment.executable(command[0], in: folder, path: path) else {

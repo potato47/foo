@@ -8,34 +8,34 @@ import Foundation
 struct Plugin: AsyncParsableCommand {
     static let commands = CommandList(
         .init(List.self, .plugin), .init(Call.self, .plugin), .init(Run.self, .plugin),
-        .init(Guide.self), .init(Types.self), .init(Try.self),
-        .init(Install.self, .plugin), .init(Status.self, .plugin), .init(Restart.self, .plugin), .init(
-            Log.self,
-            .plugin,
-        ),
+        .init(Search.self, .plugin), .init(Install.self, .plugin), .init(Update.self, .plugin),
+        .init(Uninstall.self, .plugin), .init(Status.self, .plugin), .init(Restart.self, .plugin),
+        .init(Log.self, .plugin), .init(Guide.self), .init(Types.self), .init(Try.self),
     )
 
     static var configuration: CommandConfiguration {
         CommandConfiguration(
-            abstract: text("Call and write plugins.", "调用和编写插件。"),
+            abstract: text("Call, install and write plugins.", "调用、安装和编写插件。"),
             discussion: text(
                 """
-                Only the user can turn a plugin on, in Foo › Settings › Plugins.
+                Only the user can turn a plugin on, or add a source of plugins, in Foo › Settings › Plugins.
                 To write a plugin, begin with `foo plugin guide`.
 
                   foo plugin list
                   foo plugin call counter add '{"by": 2}'
                   foo plugin run counter open
-                  foo plugin install ./counter
+                  foo plugin search timer
+                  foo plugin install timer
                 """,
                 """
-                插件只能由用户在 Foo ›“设置”›“插件”中启用。
+                插件只能由用户在 Foo ›“设置”›“插件”中启用，插件源也只能在那里添加。
                 编写插件请先阅读 `foo plugin guide`。
 
                   foo plugin list
                   foo plugin call counter add '{"by": 2}'
                   foo plugin run counter open
-                  foo plugin install ./counter
+                  foo plugin search timer
+                  foo plugin install timer
                 """,
             ) + commands.note,
             subcommands: commands.visible,
@@ -168,6 +168,144 @@ struct Plugin: AsyncParsableCommand {
         }
     }
 
+    // MARK: Install
+
+    struct Search: FooSubcommand {
+        static let configuration = CommandConfiguration(
+            abstract: text("Look for plugins to install.", "查找可以安装的插件。"),
+            discussion: text(
+                "In the sources from Foo › Settings › Plugins. “*” marks what is installed.",
+                "在 Foo ›“设置”›“插件”中的各个源里查找，“*”表示已安装。",
+            ),
+        )
+        @Argument(help: ArgumentHelp(text("Words from the name or the description.", "名称或说明中的文字。")))
+        var words: [String] = []
+        @OptionGroup var options: GlobalOptions
+        func run() async throws {
+            try await send(PluginSearchCommand(text: words.joined(separator: " "))) { plugins in
+                if plugins.isEmpty { Console.note(text("No plugin was found.", "没有找到插件。")) }
+                return plugins.isEmpty ? nil : Self.describe(plugins)
+            }
+        }
+
+        static func describe(_ plugins: [PluginListing]) -> String {
+            Console.table(plugins.map { plugin in
+                [
+                    plugin.id, (plugin.version ?? "-") + (plugin.installed == nil ? "" : "*"), plugin.source,
+                    [plugin.name, plugin.description, plugin.problem].compactMap(\.self)
+                        .joined(separator: text(": ", "：")),
+                ]
+            })
+        }
+    }
+
+    struct Install: FooSubcommand {
+        static let configuration = CommandConfiguration(
+            abstract: text("Add a plugin to Foo.", "把插件添加到 Foo。"),
+            discussion: text(
+                """
+                A name comes from a source, together with the plugins that it needs. Foo only links to a folder, so \
+                that you can go on working on it, and copies a zip file. Whatever contains a slash or ends with .zip \
+                is a path. Nothing runs before the user has turned it on in Foo › Settings › Plugins.
+
+                  foo plugin install timer
+                  foo plugin install ./timer
+                  foo plugin install ./timer.zip
+                  foo plugin install https://github.com/me/timer/archive/main.zip
+                """,
+                """
+                写名称时从插件源安装，所需的插件会一并添加。写文件夹时 Foo 只链接到它，可以继续修改；写 zip 文件时复制其中的\
+                内容。含有斜线或以 .zip 结尾的是路径。用户在 Foo ›“设置”›“插件”中启用后，插件才会运行。
+
+                  foo plugin install timer
+                  foo plugin install ./timer
+                  foo plugin install ./timer.zip
+                  foo plugin install https://github.com/me/timer/archive/main.zip
+                """,
+            ),
+        )
+        @Argument(help: ArgumentHelp(
+            text(
+                "Name from `foo plugin search`, folder, zip file or address.",
+                "`foo plugin search` 中的名称、文件夹、zip 文件或网址。",
+            ),
+            valueName: "plugin",
+        ))
+        var place: String
+        @Option(help: ArgumentHelp(text("Source, if several have the plugin.", "多个源都有这个插件时，指定其中一个。")))
+        var source: String?
+        @Option(help: ArgumentHelp(text("Version instead of the latest one.", "指定版本，默认为最新的。")))
+        var version: String?
+        @OptionGroup var options: GlobalOptions
+
+        static func command(_ place: String, source: String?, version: String?) throws -> PluginInstallCommand {
+            let isPath = place.contains("/") || place.hasPrefix(".") || place.lowercased().hasSuffix(".zip")
+            guard isPath else { return PluginInstallCommand(plugin: place, source: source, version: version) }
+            guard source == nil, version == nil else { throw ValidationError(text(
+                "--source and --version are only for names.", "--source 和 --version 只能与名称一起使用。",
+            )) }
+            return place.contains("://") ? PluginInstallCommand(url: place)
+                : PluginInstallCommand(path: Paths.absolute(place))
+        }
+
+        func validate() throws {
+            _ = try Self.command(place, source: source, version: version)
+        }
+
+        func run() async throws {
+            let command = try Self.command(place, source: source, version: version)
+            let plugins = try await send(command) { Plugin.describe($0) }
+            if !options.json, plugins.contains(where: { $0.state == .off || $0.state == .changed }) { Console.note(text(
+                "Ask the user to turn it on in Foo › Settings › Plugins.",
+                "请让用户在 Foo ›“设置”›“插件”中启用。",
+            )) }
+        }
+    }
+
+    struct Update: FooSubcommand {
+        static let configuration = CommandConfiguration(
+            abstract: text("Update plugins.", "更新插件。"),
+            discussion: text(
+                "Only those that are off. For the others, this opens the settings, where the user can update them.",
+                "只更新未启用的插件。对已启用的插件，会打开设置窗口，由用户更新。",
+            ),
+        )
+        @Argument(help: ArgumentHelp(text("Plugin, or all of them if left out.", "插件，省略时为全部。")))
+        var plugin: String?
+        @OptionGroup var options: GlobalOptions
+        func run() async throws {
+            let answer = try await send(PluginUpdateCommand(plugin: plugin)) { answer in
+                answer.updated.isEmpty ? nil : Plugin.describe(answer.updated)
+            }
+            guard !options.json else { return }
+            if !answer.waiting.isEmpty {
+                let names = answer.waiting.map { "\($0.id) \($0.update ?? "")" }.joined(separator: ", ")
+                Console.note(text(
+                    "Ask the user to update these in Foo › Settings › Plugins: \(names)",
+                    "请让用户在 Foo ›“设置”›“插件”中更新：\(names)",
+                ))
+            } else if answer.updated.isEmpty {
+                Console.note(text("There are no updates.", "没有可用的更新。"))
+            }
+        }
+    }
+
+    struct Uninstall: FooSubcommand {
+        static let configuration = CommandConfiguration(
+            abstract: text("Remove a plugin from Foo.", "从 Foo 中移除插件。"),
+            discussion: text(
+                "Its data stays. A folder that Foo only links to stays as well.",
+                "插件的数据会保留。Foo 只是链接到的文件夹也会保留。",
+            ),
+        )
+        @Argument(help: ArgumentHelp(text("Plugin from `foo plugin status`.", "插件，见 `foo plugin status`。")))
+        var plugin: String
+        @OptionGroup var options: GlobalOptions
+        func run() async throws {
+            try await send(PluginUninstallCommand(plugin: plugin)) { _ in nil }
+        }
+    }
+
     // MARK: For authors
 
     struct Guide: ParsableCommand {
@@ -275,32 +413,6 @@ struct Plugin: AsyncParsableCommand {
         }
     }
 
-    struct Install: FooSubcommand {
-        static let configuration = CommandConfiguration(
-            abstract: text("Check the folder of a plugin and add it to Foo.", "检查插件的文件夹，并添加到 Foo。"),
-            discussion: text(
-                """
-                Foo links to the folder, so keep it where it is. Nothing is replaced, and running this again only \
-                checks the plugin. It runs after the user has turned it on in Foo › Settings › Plugins.
-                """,
-                """
-                Foo 只链接到这个文件夹，请不要移动它。不会替换已有的插件，重复运行时只做检查。\
-                用户在 Foo ›“设置”›“插件”中启用后，插件才会运行。
-                """,
-            ),
-        )
-        @Argument(help: ArgumentHelp(text("Folder with a plugin.json.", "包含 plugin.json 的文件夹。")))
-        var folder: String
-        @OptionGroup var options: GlobalOptions
-        func run() async throws {
-            let plugin = try await send(PluginInstallCommand(path: Paths.absolute(folder))) { Plugin.describe([$0]) }
-            if !options.json, plugin.state == .off || plugin.state == .changed { Console.note(text(
-                "Ask the user to turn it on in Foo › Settings › Plugins.",
-                "请让用户在 Foo ›“设置”›“插件”中启用。",
-            )) }
-        }
-    }
-
     struct Status: FooSubcommand {
         static let configuration = CommandConfiguration(
             abstract: text("Show all plugins and what is wrong with them.", "显示所有插件的状态和问题。"),
@@ -356,6 +468,10 @@ struct Plugin: AsyncParsableCommand {
     }
 
     private static func describe(_ plugins: [PluginStatus]) -> String {
-        Console.table(plugins.map { [$0.id, $0.state.rawValue, $0.folder] + ($0.problem.map { [$0] } ?? []) })
+        Console.table(plugins.map { plugin in
+            let update = plugin.update.map { text("Update: \($0)", "可更新到 \($0)") }
+            return [plugin.id, plugin.state.rawValue, plugin.version ?? "-", plugin.source ?? plugin.folder]
+                + [plugin.problem, update].compactMap(\.self)
+        })
     }
 }

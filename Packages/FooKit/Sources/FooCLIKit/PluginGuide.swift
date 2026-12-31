@@ -164,13 +164,32 @@ enum PluginGuide {
       refused something. You can still add, replace and `remove()` things later.
     - Everything has a name of its own, `id` or `name`. Registering the same name again replaces it. Keep the names: shortcuts,
       the places of windows and other choices of the user belong to them.
-    - Keep data in `foo.dataFolder`, and never in the folder of the plugin.
+    - Keep data in `foo.dataFolder`, and never in the folder of the plugin: it is read-only for those who install it from a
+      source, and a plugin with changed files does not start.
     - Foo passes on only a few variables of the environment, such as HOME, PATH and LANG.
     - Standard output and standard error go to the log. Do not write private data there.
     - When Foo ends the program, `foo.onStop` has 5 seconds. Foo ends the whole process group.
     - After a crash, Foo starts the program again up to 5 times. Icons, commands, open windows and their pages stay in the
       meantime. What the program does not register again goes when it is ready.
     - The program does not have the permissions of Foo, such as Screen Recording. Use the functions of Foo instead.
+
+    ## Sharing
+
+    - `foo plugin install` also takes a zip file or its `https` address, such as the one that GitHub offers for a repository.
+      Foo copies the content. It may be inside of one folder.
+    - A **source** offers plugins with updates. The user adds it in Foo › Settings › Plugins, and there is no command for it.
+      Either choose a folder that contains a folder for each plugin, or the address of an `index.json`.
+    - In a source, `version` and `requires.foo` are required. Foo copies the plugin, and only a higher `version` is an update.
+    - Links may only lead to files of the plugin itself, by a relative path. A zip file has at most 100 MB.
+    - What a plugin needs is installed from the same source together with it.
+
+    ```json
+    { "format": 1, "name": "My plugins", "plugins": [{ "id": "notes", "homepage": "https://…", "versions": [
+      { "manifest": { … }, "url": "notes-1.2.0.zip", "sha256": "…", "size": 18204 }
+    ] }] }
+    ```
+
+    `manifest` is the whole `plugin.json`, exactly as in the zip file, and `url` may be relative to the index.
 
     ## Commands, interfaces and functions
 
@@ -367,12 +386,30 @@ enum PluginGuide {
     - 先注册插件的内容，再 `await foo.ready()`。必须在 30 秒内完成，有内容被 Foo 拒绝时会失败。之后仍可以增加、替换和
       `remove()`。
     - 每一项都有自己的名称（`id` 或 `name`），再次注册同一个名称会替换它。名称不要更改：快捷键、窗口位置等用户的选择都与它对应。
-    - 数据保存在 `foo.dataFolder` 中，不要写入插件自己的文件夹。
+    - 数据保存在 `foo.dataFolder` 中，不要写入插件自己的文件夹：从插件源安装后它是只读的，文件被改动的插件不会启动。
     - Foo 只传入少数环境变量，例如 HOME、PATH 和 LANG。
     - 标准输出和标准错误写入日志，不要输出隐私内容。
     - Foo 结束程序时，`foo.onStop` 有 5 秒时间。Foo 会结束整个进程组。
     - 程序意外退出后，Foo 最多重新启动 5 次。期间图标、指令、打开的窗口和页面都保留。程序就绪后，没有再次注册的内容会移除。
     - 程序没有 Foo 的系统权限，例如录屏。请使用 Foo 提供的功能。
+
+    ## 分享
+
+    - `foo plugin install` 也可以安装 zip 文件或它的 `https` 地址，例如 GitHub 仓库提供的下载地址。Foo 会复制其中的内容，
+      外面可以多一层文件夹。
+    - **插件源**提供可以更新的插件，由用户在 Foo ›“设置”›“插件”中添加，没有对应的命令。可以选择一个文件夹，其中每个子文件夹
+      是一个插件；也可以填写 `index.json` 的地址。
+    - 放入插件源时，`version` 和 `requires.foo` 必填。Foo 安装时会复制一份，只有提高 `version` 才算更新。
+    - 符号链接只能用相对路径指向插件自己的文件。zip 文件最大 100 MB。
+    - 插件所需的其他插件会从同一个源一并安装。
+
+    ```json
+    { "format": 1, "name": "我的插件", "plugins": [{ "id": "notes", "homepage": "https://…", "versions": [
+      { "manifest": { … }, "url": "notes-1.2.0.zip", "sha256": "…", "size": 18204 }
+    ] }] }
+    ```
+
+    `manifest` 是完整的 `plugin.json`，与 zip 文件中的一致；`url` 可以相对于索引的地址。
 
     ## 指令、接口和函数
 

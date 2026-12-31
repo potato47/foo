@@ -92,6 +92,36 @@ struct CommandLineTests {
         """)
     }
 
+    @Test func `tells names, files and addresses of plugins apart`() throws {
+        func command(_ place: String, source: String? = nil, version: String? = nil) throws -> PluginInstallCommand {
+            try Plugin.Install.command(place, source: source, version: version)
+        }
+        let named = try command("me.timer", source: "Web", version: "1.0.0")
+        #expect(named.plugin == "me.timer" && named.source == "Web" && named.version == "1.0.0" && named.path == nil)
+        #expect(try command("https://example.com/a.zip").url == "https://example.com/a.zip")
+        for path in [".", "./timer", "timer/", "/a/timer", "timer.zip", "~/timer"] {
+            #expect(try command(path).path?.hasPrefix("/") == true, "\(path)")
+        }
+        #expect(throws: (any Error).self) { try command("./timer", version: "1.0.0") }
+    }
+
+    @Test func `lists what can be installed`() {
+        let plugins = [
+            PluginListing(
+                id: "a", name: "A", description: "Does it", version: "1.0.0", installed: "0.9.0", problem: nil,
+                source: "Web",
+            ),
+            PluginListing(
+                id: "bb", name: "B", description: nil, version: nil, installed: nil, problem: "Too new", source: "mine",
+            ),
+        ]
+        let colon = text(": ", "：")
+        #expect(Plugin.Search.describe(plugins) == """
+        a   1.0.0*  Web   A\(colon)Does it
+        bb  -       mine  B\(colon)Too new
+        """)
+    }
+
     @Test func `passes on any JSON`() throws {
         let text = #"{"a":[null,true,1,1.5,"b",{}]}"#
         let value = try WireFormat.decoder().decode(JSONValue.self, from: Data(text.utf8))

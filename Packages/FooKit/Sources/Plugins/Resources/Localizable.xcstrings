@@ -1,6 +1,17 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "A later version of “%@” is installed. Uninstall it first." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已安装“%@”更高的版本，请先卸载它。"
+          }
+        }
+      }
+    },
     "A page needs either “%@” or “%@”." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -30,6 +41,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "插件是包含 plugin.json 的文件夹。它的程序不会获得 Foo 的系统权限。"
+          }
+        }
+      }
+    },
+    "A version appears twice." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有一个版本出现了两次。"
           }
         }
       }
@@ -100,13 +122,24 @@
         }
       }
     },
-    "It can call, install and restart other plugins, and run their commands." : {
+    "Foo is still busy with another plugin." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "可以调用、安装和重启其他插件，并运行它们的指令。"
+            "value" : "Foo 正在处理另一个插件。"
+          }
+        }
+      }
+    },
+    "It can call, install, update, uninstall and restart other plugins, and run their commands." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "可以调用、安装、更新、卸载和重启其他插件，并运行它们的指令。"
           }
         }
       }
@@ -276,6 +309,50 @@
         }
       }
     },
+    "Its files are no longer those that Foo has installed. Install it again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "它的文件与安装时不同，请重新安装。"
+          }
+        }
+      }
+    },
+    "Its plugin.json has the id “%@”." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "它的 plugin.json 中的 id 是“%@”。"
+          }
+        }
+      }
+    },
+    "Its plugin.json needs a “%@”." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "它的 plugin.json 需要写明“%@”。"
+          }
+        }
+      }
+    },
+    "Its plugin.json needs “%@”." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "它的 plugin.json 需要写明“%@”。"
+          }
+        }
+      }
+    },
     "Its program, folder or permissions have changed. Turn it on again to allow this." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -327,6 +404,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "没有已启用的插件使用 id“%@”。"
+          }
+        }
+      }
+    },
+    "No source has a plugin “%@”." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有哪个源有插件“%@”。"
           }
         }
       }
@@ -408,6 +496,17 @@
         }
       }
     },
+    "Plugins of Foo" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Foo 官方插件"
+          }
+        }
+      }
+    },
     "Questions" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -463,6 +562,17 @@
         }
       }
     },
+    "Say what to install with one of “plugin”, “path” and “url”." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请用“plugin”“path”“url”中的一个说明要安装什么。"
+          }
+        }
+      }
+    },
     "Screenshots" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -481,6 +591,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Foo 的设置"
+          }
+        }
+      }
+    },
+    "Several sources have a plugin “%@”: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "多个源都有插件“%1$@”：%2$@"
           }
         }
       }
@@ -573,6 +694,17 @@
         }
       }
     },
+    "The folder is a plugin itself. Choose the one that contains it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这个文件夹本身就是插件，请选择它的上一级文件夹。"
+          }
+        }
+      }
+    },
     "The folder of the plugins already contains “%@”." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -584,6 +716,39 @@
         }
       }
     },
+    "The index is not valid JSON." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "索引不是有效的 JSON。"
+          }
+        }
+      }
+    },
+    "The index names a plugin twice." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "索引中有一个插件出现了两次。"
+          }
+        }
+      }
+    },
+    "The index needs a later version of Foo." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "读取这个索引需要更高版本的 Foo。"
+          }
+        }
+      }
+    },
     "The log is empty." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -591,6 +756,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "日志是空的。"
+          }
+        }
+      }
+    },
+    "The new version of “%@” does not start, so the old one is back. %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%1$@”的新版本无法启动，已恢复旧版本。%2$@"
           }
         }
       }
@@ -672,6 +848,17 @@
         }
       }
     },
+    "The plugin.json of “%@” is not the one that its source shows." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@”的 plugin.json 与源中显示的不一致。"
+          }
+        }
+      }
+    },
     "The program ended with signal %lld." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -749,6 +936,17 @@
         }
       }
     },
+    "The source is not available." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法使用这个源。"
+          }
+        }
+      }
+    },
     "The title of an icon is a single line with at most %lld characters." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -782,6 +980,17 @@
         }
       }
     },
+    "There is no plugin “%@”." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有插件“%@”。"
+          }
+        }
+      }
+    },
     "There is no plugin.json." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -789,6 +998,61 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "缺少 plugin.json。"
+          }
+        }
+      }
+    },
+    "There is no source “%@”." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有名为“%@”的源。"
+          }
+        }
+      }
+    },
+    "There is no update for “%@”." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@”没有可用的更新。"
+          }
+        }
+      }
+    },
+    "There is no version %@ of “%@”." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%2$@”没有 %1$@ 版本。"
+          }
+        }
+      }
+    },
+    "There is no version." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有任何版本。"
+          }
+        }
+      }
+    },
+    "This source has already been added." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已经添加过这个源。"
           }
         }
       }
@@ -870,6 +1134,17 @@
         }
       }
     },
+    "“%@” does not come from a source." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@”不是从源中安装的。"
+          }
+        }
+      }
+    },
     "“%@” does not exist." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -892,6 +1167,28 @@
         }
       }
     },
+    "“%@” has no plugin “%@”." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%1$@”中没有插件“%2$@”。"
+          }
+        }
+      }
+    },
+    "“%@” has the wrong form." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@”的格式不正确。"
+          }
+        }
+      }
+    },
     "“%@” has the wrong type." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -903,6 +1200,17 @@
         }
       }
     },
+    "“%@” in the index: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "索引中的“%1$@”：%2$@"
+          }
+        }
+      }
+    },
     "“%@” in “requires” is not another plugin." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -910,6 +1218,39 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "“requires”中的“%@”不是其他插件的 id。"
+          }
+        }
+      }
+    },
+    "“%@” is a link to something outside of the plugin." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@”是指向插件外部的链接。"
+          }
+        }
+      }
+    },
+    "“%@” is already installed from another place. Uninstall it first." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@”已从别处安装，请先卸载它。"
+          }
+        }
+      }
+    },
+    "“%@” is already installed. Uninstall it first." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@”已经安装，请先卸载它。"
           }
         }
       }
@@ -1002,6 +1343,39 @@
         }
       }
     },
+    "“%@” is not an address with https." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@”不是 https 地址。"
+          }
+        }
+      }
+    },
+    "“%@” is not possible." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@”的值无效。"
+          }
+        }
+      }
+    },
+    "“%@” is on, so only the user can update it, in Foo › Settings › Plugins." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@”已启用，只能由用户在 Foo ›“设置”›“插件”中更新。"
+          }
+        }
+      }
+    },
     "“%@” is still running." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1053,6 +1427,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "“%@”的类型必须是 %@。"
+          }
+        }
+      }
+    },
+    "“%@” needs “%@” %@, which “%@” does not have." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%1$@”需要“%2$@”%3$@，但“%4$@”中没有合适的版本。"
           }
         }
       }

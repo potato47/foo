@@ -111,7 +111,7 @@ struct HelpTests {
     @Test func `always shows what needs no right`() {
         #expect(commands(in: help(["-h"], open: [])) == ["plugin", "app"])
         #expect(commands(in: help(["plugin", "-h"], open: [])) == ["guide", "types", "try"])
-        #expect(commands(in: help(["plugin", "-h"], open: [.plugin])).count == 10)
+        #expect(commands(in: help(["plugin", "-h"], open: [.plugin])).count == 13)
         #expect(commands(in: help(["app", "-h"], open: [])) == ["status"])
     }
 

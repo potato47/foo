@@ -761,14 +761,23 @@ public struct PluginStatus: Codable, Sendable, Equatable {
     /// Why it does not run.
     public let problem: String?
     public let folder: String
+    /// Where Foo has copied it from. Nil for a folder of the user.
+    public let source: String?
+    /// A later version that works with this Foo.
+    public let update: String?
 
-    public init(id: String, name: String?, version: String?, state: State, problem: String?, folder: String) {
+    public init(
+        id: String, name: String?, version: String?, state: State, problem: String?, folder: String,
+        source: String? = nil, update: String? = nil,
+    ) {
         self.id = id
         self.name = name
         self.version = version
         self.state = state
         self.problem = problem
         self.folder = folder
+        self.source = source
+        self.update = update
     }
 }
 
@@ -779,18 +788,124 @@ public struct PluginStatusCommand: RemoteCommand, Codable {
     public init() {}
 }
 
-/// Adds a folder to the plugins. It does not run before the user turns it on.
+/// Something that a source offers.
+public struct PluginListing: Codable, Sendable, Equatable {
+    public let id: String
+    public let name: String
+    public let description: String?
+    /// The latest one that works with this Foo.
+    public let version: String?
+    public let installed: String?
+    /// Why there is no such version.
+    public let problem: String?
+    public let source: String
+
+    public init(
+        id: String, name: String, description: String?, version: String?, installed: String?, problem: String?,
+        source: String,
+    ) {
+        self.id = id
+        self.name = name
+        self.description = description
+        self.version = version
+        self.installed = installed
+        self.problem = problem
+        self.source = source
+    }
+}
+
+/// Looks for plugins in the sources of the user.
+public struct PluginSearchCommand: RemoteCommand, Codable {
+    public typealias Response = [PluginListing]
+    public static let module = APIModule.plugin
+    public static let action = "search"
+    /// Every word has to appear. Nil for everything.
+    public let text: String?
+    public init(text: String?) {
+        self.text = text
+    }
+}
+
+/// Adds a plugin and everything that it needs. Nothing runs before the user
+/// turns it on.
+///
+/// Exactly one of `plugin`, `path` and `url`.
 public struct PluginInstallCommand: RemoteCommand, Codable {
-    public typealias Response = PluginStatus
+    /// The one that was asked for comes first.
+    public typealias Response = [PluginStatus]
     public static let module = APIModule.plugin
     public static let action = "install"
-    public let path: String
+
+    /// The id of a plugin from a source.
+    public let plugin: String?
+    /// The name or the address of the source, if several have it.
+    public let source: String?
+    /// The latest one if left out.
+    public let version: String?
+    /// A folder, which stays where it is, or a zip file.
+    public let path: String?
+    /// A zip file.
+    public let url: String?
+
+    public init(plugin: String, source: String? = nil, version: String? = nil) {
+        (self.plugin, self.source, self.version, path, url) = (plugin, source, version, nil, nil)
+    }
+
     public init(path: String) {
-        self.path = path
+        (plugin, source, version, self.path, url) = (nil, nil, nil, path, nil)
+    }
+
+    public init(url: String) {
+        (plugin, source, version, path, self.url) = (nil, nil, nil, nil, url)
+    }
+
+    /// An address may contain something secret.
+    public var auditDetail: String? {
+        plugin ?? path ?? url.flatMap { URL(string: $0)?.host() }
+    }
+}
+
+/// Updates plugins that are off. The user has to update the others in the
+/// settings, because a caller could otherwise change what runs.
+public struct PluginUpdateCommand: RemoteCommand, Codable {
+    public struct Response: Codable, Sendable, Equatable {
+        public let updated: [PluginStatus]
+        /// The ones that wait for the user.
+        public let waiting: [PluginStatus]
+        public init(updated: [PluginStatus], waiting: [PluginStatus]) {
+            self.updated = updated
+            self.waiting = waiting
+        }
+    }
+
+    public static let module = APIModule.plugin
+    public static let action = "update"
+    /// Nil for all of them.
+    public let plugin: String?
+    public init(plugin: String?) {
+        self.plugin = plugin
     }
 
     public var auditDetail: String? {
-        path
+        plugin
+    }
+}
+
+/// Removes a plugin, but never its data.
+public struct PluginUninstallCommand: RemoteCommand, Codable {
+    public struct Response: Codable, Sendable, Equatable {
+        public init() {}
+    }
+
+    public static let module = APIModule.plugin
+    public static let action = "uninstall"
+    public let plugin: String
+    public init(plugin: String) {
+        self.plugin = plugin
+    }
+
+    public var auditDetail: String? {
+        plugin
     }
 }
 

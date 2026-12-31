@@ -246,13 +246,13 @@
         }
       }
     },
-    "Call, install and restart plugins. New ones run only after you turn them on." : {
+    "Call, install, update, uninstall and restart plugins. New ones run only after you turn them on, and only you can update those that are on." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "调用、安装和重启插件。新插件由你启用后才会运行。"
+            "value" : "调用、安装、更新、卸载和重启插件。新插件在你启用后才会运行，已启用的插件只能由你更新。"
           }
         }
       }

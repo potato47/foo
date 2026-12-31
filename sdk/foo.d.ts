@@ -263,7 +263,17 @@ declare module "foo" {
       /** The same commands as in the search of Foo. */
       run: Method<{ plugin: string; command: string }, { output: string }>;
       status: Method<{}, PluginStatus[]>;
-      install: Method<{ path: string }, PluginStatus>;
+      /** Looks in the sources of the user. */
+      search: Method<{ text?: string }, PluginListing[]>;
+      /** Also adds what it needs. The user has to turn all of them on. */
+      install: Method<
+        { plugin: string; source?: string; version?: string } | { path: string } | { url: string },
+        PluginStatus[]
+      >;
+      /** Updates what is off. The user has to update the others. */
+      update: Method<{ plugin?: string }, { updated: PluginStatus[]; waiting: PluginStatus[] }>;
+      /** Its data stays. */
+      uninstall: Method<{ plugin: string }, {}>;
       restart: Method<{ plugin: string }, PluginStatus>;
       log: Method<{ plugin: string; lines?: number }, { text: string }>;
     };
@@ -324,7 +334,27 @@ declare module "foo" {
     interfaces: { name: string; description?: string; arguments?: unknown[] }[];
     commands: { id: string; title: string; description?: string }[];
   };
-  export type PluginStatus = { id: string; state: string; problem?: string; folder: string };
+  export type PluginStatus = {
+    id: string;
+    version?: string;
+    state: string;
+    problem?: string;
+    folder: string;
+    /** Missing for a folder of the user. */
+    source?: string;
+    /** A later version. */
+    update?: string;
+  };
+  export type PluginListing = {
+    id: string;
+    name: string;
+    description?: string;
+    /** The latest one that works with this Foo. */
+    version?: string;
+    installed?: string;
+    problem?: string;
+    source: string;
+  };
   export type Setting = { key: string; value: string; defaultValue: string; allowed?: string[] };
 
   /** The format of messages, tools and events is that of pi-ai: https://docs.earendil.com/pi/latest/ai */

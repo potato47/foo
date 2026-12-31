@@ -73,6 +73,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         MainMenu.install()
         startCommandLine()
         Updater.shared.start()
+        plugins.startChecking()
 
         if !SettingsStore.shared[.didOnboard] { Onboarding.show() }
     }
