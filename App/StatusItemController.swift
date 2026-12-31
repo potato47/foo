@@ -52,8 +52,8 @@ final class StatusItemController {
     /// The most important actions for a secondary click.
     private var menu: NSMenu {
         let menu = NSMenu()
-        for module in registry.modules where !module.commands.isEmpty {
-            for command in module.commands {
+        for commands in registry.modules.map({ $0.commands.filter(\.isInMenu) }) where !commands.isEmpty {
+            for command in commands {
                 let entry = NSMenuItem
                     .action(command.title, symbol: command.symbol) { [registry] in registry.run(command.id) }
                 if let hotKey = registry

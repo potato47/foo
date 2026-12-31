@@ -13,12 +13,14 @@ public final class RemoteRouter {
     /// A command that has been read, but not checked.
     private struct Call {
         let detail: String?
+        let targetPlugin: String?
         let run: (RemoteCaller, @escaping Emit) async throws -> Data
     }
 
     private struct Handler {
         let module: APIModule
         let isAlwaysAllowed: Bool
+        let isRecorded: Bool
         let read: (Data) throws -> Call
     }
 
@@ -64,9 +66,10 @@ public final class RemoteRouter {
     ) {
         handlers[Command.name] = Handler(
             module: Command.module, isAlwaysAllowed: Command.isAlwaysAllowed,
+            isRecorded: Command.isRecorded,
         ) { data in
             let command = try Command(json: data)
-            return Call(detail: command.auditDetail) { caller, emit in
+            return Call(detail: command.auditDetail, targetPlugin: command.targetPlugin) { caller, emit in
                 try await WireFormat.encoder().encode(body(command, caller, emit))
             }
         }
@@ -96,7 +99,8 @@ public final class RemoteRouter {
             let call = Result { try handler.read(command) }
             detail = try? call.get().detail
             // A caller learns nothing about its mistakes before it is allowed.
-            if !handler.isAlwaysAllowed { try access.check(handler.module, for: caller) }
+            let target = try? call.get().targetPlugin
+            if !handler.isAlwaysAllowed, !Self.isOwn(target, caller) { try access.check(handler.module, for: caller) }
             reply = try await .result(call.get().run(caller, emit))
         } catch {
             let error = (error as? DecodingError).map {
@@ -104,8 +108,7 @@ public final class RemoteRouter {
             } ?? RemoteError(error)
             (reply, failure) = (.failure(error), error)
         }
-        // Sent for every page of help, and it changes nothing.
-        if name != StatusCommand.name || failure != nil {
+        if handlers[name]?.isRecorded != false || failure != nil {
             let (info, plugin): (CallerInfo?, String?) = switch caller {
             case let .commandLine(info): (info, nil)
             case let .plugin(plugin): (nil, plugin.name)
@@ -116,6 +119,12 @@ public final class RemoteRouter {
             ))
         }
         return reply
+    }
+
+    /// A plugin needs no permission for what belongs to itself.
+    private static func isOwn(_ plugin: String?, _ caller: RemoteCaller) -> Bool {
+        guard let plugin, case let .plugin(caller) = caller else { return false }
+        return plugin == caller.id
     }
 
     /// Opens or closes the socket.

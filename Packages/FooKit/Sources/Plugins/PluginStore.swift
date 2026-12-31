@@ -28,6 +28,14 @@ struct ActivePlugin: Identifiable {
     }
 }
 
+extension PluginAPI {
+    /// For one run of a program, if it needs Foo.
+    func grant(_ manifest: PluginManifest) async throws -> Access? {
+        guard manifest.usesFoo else { return nil }
+        return try await grant(manifest.permissions, toPlugin: manifest.id, name: manifest.name)
+    }
+}
+
 /// The plugins in the folder of Foo, and those that are turned on.
 @Observable
 final class PluginStore {
@@ -54,7 +62,7 @@ final class PluginStore {
     @ObservationIgnored private let support: URL
     @ObservationIgnored private let timing: PluginService.Timing
     @ObservationIgnored private let approvals: PluginApprovals
-    @ObservationIgnored private let api: PluginAPI
+    @ObservationIgnored let api: PluginAPI
     @ObservationIgnored private let findPath: () async -> String
     @ObservationIgnored private var path: Task<String, Never>?
     @ObservationIgnored private var records: [String: Record] = [:]
@@ -183,6 +191,7 @@ final class PluginStore {
         let isSame = previous.map { previous in
             previous.folder == folder && previous.manifest.name == manifest.name
                 && previous.manifest.permissions == manifest.permissions
+                && previous.manifest.usesFoo == manifest.usesFoo
                 && previous.manifest.service?.command == manifest.service?.command
         } ?? false
         if !isSame {
@@ -200,10 +209,7 @@ final class PluginStore {
             storage: storage,
             path: { [unowned self] in await shellPath() },
             choosePort: { [unowned self] in await choosePort(for: id) },
-            grant: { [api] in
-                guard !manifest.permissions.isEmpty else { return nil }
-                return try await api.grant(manifest.permissions, toPlugin: id, name: manifest.name)
-            },
+            grant: { [api] in try await api.grant(manifest) },
             withdraw: { [api] in api.withdraw($0.token) },
             didLaunch: { [unowned self] process in change(id) { $0.process = process } },
         ), timing: timing)
@@ -230,7 +236,7 @@ final class PluginStore {
         }
     }
 
-    private func shellPath() async -> String {
+    func shellPath() async -> String {
         let task = path ?? Task { await findPath() }
         path = task
         return await task.value

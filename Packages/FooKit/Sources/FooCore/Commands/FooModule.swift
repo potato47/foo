@@ -11,6 +11,9 @@ public struct FooCommand: Identifiable {
     public let defaultHotKey: HotKey?
     /// The shortcut leaves the menu bar panel open, so that it can be captured.
     public let capturesPanel: Bool
+    /// Whether the panel and the menu of the icon show it. The search and the
+    /// shortcuts always do.
+    public let isInMenu: Bool
     private let makeTitle: () -> String
     private let makeFullTitle: (() -> String)?
     private let checkAvailability: () -> Bool
@@ -25,6 +28,7 @@ public struct FooCommand: Identifiable {
         symbol: String,
         hotKey: HotKey? = nil,
         capturesPanel: Bool = false,
+        isInMenu: Bool = true,
         isAvailable: @escaping () -> Bool = { true },
         hasOpenWindow: @escaping () -> Bool = { false },
         action: @escaping @MainActor () async throws -> Void,
@@ -33,6 +37,7 @@ public struct FooCommand: Identifiable {
         self.symbol = symbol
         self.defaultHotKey = hotKey
         self.capturesPanel = capturesPanel
+        self.isInMenu = isInMenu
         self.makeTitle = title
         self.makeFullTitle = fullTitle
         self.checkAvailability = isAvailable

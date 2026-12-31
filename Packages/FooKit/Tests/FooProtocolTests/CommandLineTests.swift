@@ -79,7 +79,7 @@ struct CommandLineTests {
             ]),
             PluginInfo(id: "x", name: "X", version: nil, interfaces: [
                 .init(name: "get", description: "Reads it", arguments: []),
-            ], views: [.init(id: "main", title: "X")]),
+            ], views: [.init(id: "main", title: "X")], commands: [.init(id: "go", title: "Go")]),
         ]
         #expect(Plugin.List.describe(plugins) == """
         call  game  status  Status
@@ -88,6 +88,7 @@ struct CommandLineTests {
                       side  string   \(text("a | b, default a", "a | b，默认 a"))
                       on    boolean
         call  x     get     Reads it
+        run   x     go      Go
         open  x     main    X
         """)
     }

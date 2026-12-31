@@ -56,6 +56,11 @@ struct PluginsSettings: View {
         if let service = manifest.service {
             effects.append(tr("It runs “\(service.command.joined(separator: " "))” in the background, as you."))
         }
+        for command in manifest.commands {
+            if case let .run(script) = command.action {
+                effects.append(tr("The command “\(command.title)” runs “\(script)”, as you."))
+            }
+        }
         effects += manifest.permissions.sorted().map(\.permissionEffect)
         return (effects.map { "• \($0)" } + ["", tr("Turn on only plugins that you trust.")]).joined(separator: "\n")
     }

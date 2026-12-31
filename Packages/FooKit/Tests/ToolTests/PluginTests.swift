@@ -117,6 +117,38 @@ struct PluginManifestTests {
         #expect(throws: FooError.self) { try PluginManifest(data: Data("{".utf8)) }
     }
 
+    @Test func `reads the commands`() throws {
+        func command(_ changes: [String: Any], services: Bool = true) throws -> PluginManifest.Command {
+            let command = ["id": "go", "title": "Go"].merging(changes) { $1 }
+            var file: [String: Any] = ["id": "a", "name": "A", "commands": [command]]
+            if services {
+                file["service"] = ["command": ["./run"], "interfaces": [["name": "add", "path": "/add"]]]
+            }
+            return try #require(try PluginManifest(data: JSONSerialization.data(withJSONObject: file)).commands.first)
+        }
+        let script = try command(["run": "echo a", "output": "copy"], services: false)
+        #expect(script.action == .run("echo a") && script.output == .copy)
+        let interface = try command(["interface": "add"])
+        #expect(interface.output == .none)
+        if case let .interface(found) = interface.action { #expect(found.path == "/add") }
+        let wrong: [[String: Any]] = [
+            [:], ["run": "a", "interface": "add"], ["interface": "remove"], ["run": " "], ["run": "a\0b"],
+            ["run": String(repeating: "a", count: 501)], ["run": "a", "output": "print"], ["run": "a", "title": ""],
+        ]
+        for changes in wrong {
+            #expect(throws: FooError.self, "\(changes)") { try command(changes) }
+        }
+        #expect(throws: FooError.self) { try command(["interface": "add"], services: false) }
+    }
+
+    /// The question before a plugin is turned on shows the same.
+    @Test func `names everything that Foo would run`() throws {
+        let commands = [["id": "b", "title": "B", "run": "two"], ["id": "a", "title": "A", "run": "one"]]
+        #expect(try manifest(["commands": commands]).programs == [
+            ["./run"], ["/bin/sh", "-c", "one"], ["/bin/sh", "-c", "two"],
+        ])
+    }
+
     @Test func `reads the arguments of an interface`() throws {
         func arguments(_ arguments: Any?) throws -> [PluginInfo.Argument]? {
             var interface: [String: Any] = ["name": "a", "path": "/"]
@@ -592,13 +624,18 @@ struct PluginStoreTests {
 
     /// Editing a view must not lose what the service is doing.
     @Test func `A service goes on when only the views change`() async throws {
-        try write("a", listen)
+        try write("a", views: [["id": "main", "path": "/"]], listen)
         let store = store()
         let service = try enable("a", in: store)
-        try write("a", views: [["id": "main", "path": "/"]], listen)
+        try write("a", views: [["id": "main", "path": "/new"], ["id": "more", "path": "/"]], listen)
         store.reload()
         #expect(store.services["a"] === service && store.changed.isEmpty)
-        #expect(store.active["a"]?.manifest.views.map(\.id) == ["main"])
+        #expect(store.active["a"]?.manifest.views.map(\.path) == ["/new", "/"])
+
+        // Without views, it no longer gets the address of Foo.
+        try write("a", listen)
+        store.reload()
+        #expect(store.services["a"] != nil && store.services["a"] !== service)
         await store.stop()
     }
 
@@ -661,6 +698,114 @@ struct PluginStoreTests {
         #expect(installed.map(\.id) == ["link", "z"])
         #expect(installed.map { $0.manifest?.id } == ["a", nil])
         #expect(installed[1].problem != nil)
+    }
+}
+
+struct PluginCommandsTests {
+    private let support: TemporaryFolder
+    private let store: PluginStore
+    private let slot: PluginCommands
+    private let router: RemoteRouter
+    private let module: PluginsModule
+
+    init() throws {
+        support = try TemporaryFolder()
+        router = RemoteRouter(
+            access: AccessControl(storage: MemoryStorage()), audit: .init(folder: support.url.appending(path: "Audit")),
+        )
+        store = PluginStore(
+            support: support.url, timing: .init(grace: .seconds(1)), approvals: MemoryStorage(),
+            api: PluginAPI(router: router),
+        ) { "/usr/bin:/bin" }
+        slot = PluginCommands(store: store)
+        module = PluginsModule(store: store, slots: [slot])
+        module.register(with: router, settings: .shared)
+    }
+
+    private func write(_ commands: [String: String]) throws {
+        let folder = support.url.appending(path: "Plugins/a")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let commands = commands.sorted { $0.key < $1.key }.map { ["id": $0.key, "title": $0.key, "run": $0.value] }
+        let file: [String: Any] = ["id": "a", "name": "A", "commands": commands]
+        try JSONSerialization.data(withJSONObject: file).write(to: folder.appending(path: "plugin.json"))
+        store.reload()
+    }
+
+    private func enable() throws {
+        try store.setEnabled(true, #require(store.installed.first))
+    }
+
+    private func run(_ command: String, from caller: RemoteCaller = .commandLine(nil)) async throws -> String {
+        try await router.send(PluginRunCommand(plugin: "a", command: command), from: caller).output
+    }
+
+    @Test func `runs A script without A service`() async throws {
+        try write([
+            "hello": "pwd; echo \"$PORT|$FOO_PLUGIN_SECRET|$FOO_URL\"; echo hidden >&2; cat",
+            "data": "echo kept > \"$FOO_PLUGIN_DATA/file\"", "fails": "echo why >&2; exit 3",
+        ])
+        await #expect(throws: RemoteError.self) { try await run("hello") }
+        try enable()
+        #expect(store.active["a"]?.service == nil)
+        #expect(try await router.send(PluginStatusCommand()).map(\.state) == [.on])
+        #expect(try await router.send(PluginRestartCommand(plugin: "a")).state == .on)
+
+        let lines = try await run("hello").split(separator: "\n").map(String.init)
+        #expect(lines.count == 2 && lines[0].hasSuffix("/Plugins/a") && lines[1] == "||")
+        #expect(try await run("data").isEmpty)
+        #expect(support.text("PluginData/a/file") == "kept\n")
+        await #expect { try await run("fails") } throws: { ($0 as? RemoteError)?.message.contains("3") == true }
+        await #expect { try await run("other") } throws: { ($0 as? RemoteError)?.code == .invalidRequest }
+        #expect(support.text("PluginLogs/a.log") == "hidden\nwhy\n")
+        #expect(module.commands.map(\.id) == [
+            "plugin.a/command/data", "plugin.a/command/fails", "plugin.a/command/hello",
+        ])
+        #expect(module.commands.allSatisfy { !$0.isInMenu })
+    }
+
+    @Test func `runs once at A time, and ends when the plugin is turned off`() async throws {
+        let script = "sleep 60 & echo $$ $! > \"$FOO_PLUGIN_DATA/pids\"; wait"
+        try write(["long": script])
+        try enable()
+        func pids() -> [Int32] {
+            support.text("PluginData/a/pids").split(whereSeparator: \.isWhitespace).compactMap { Int32($0) }
+        }
+        let task = Task { try await run("long") }
+        try await wait { pids().count == 2 }
+        await #expect(throws: RemoteError.self) { try await run("long") }
+        #expect(pids().allSatisfy(isAlive))
+        try store.setEnabled(false, #require(store.installed.first))
+        await #expect { try await task.value } throws: { ($0 as? RemoteError)?.code == .cancelled }
+        #expect(!pids().contains(where: isAlive))
+
+        try FileManager.default.removeItem(at: support.url.appending(path: "PluginData/a/pids"))
+        try enable()
+        let second = Task { try await run("long") }
+        try await wait { pids().count == 2 }
+        await module.stop()
+        _ = await second.result
+        #expect(!pids().contains(where: isAlive))
+    }
+
+    @Test func `asks again when A script changes`() async throws {
+        try write(["a": "echo 1"])
+        try enable()
+        #expect(try await run("a") == "1")
+        try write(["a": "echo 2"])
+        #expect(store.active.isEmpty && store.changed == ["a"])
+    }
+
+    @Test func `A plugin may use itself, but nobody else`() async throws {
+        try write(["a": "echo 1"])
+        try enable()
+        let own = RemoteCaller.plugin(.init(id: "a", name: "A", modules: []))
+        let other = RemoteCaller.plugin(.init(id: "b", name: "B", modules: []))
+        #expect(try await run("a", from: own) == "1")
+        await #expect { try await run("a", from: other) } throws: { ($0 as? RemoteError)?.code == .notAllowed }
+        // Installing and restarting are not among the things that belong to itself.
+        await #expect { try await router.send(PluginRestartCommand(plugin: "a"), from: own) } throws: {
+            ($0 as? RemoteError)?.code == .notAllowed
+        }
     }
 }
 

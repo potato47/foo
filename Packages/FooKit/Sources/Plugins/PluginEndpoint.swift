@@ -1,7 +1,7 @@
 import Foundation
 
 /// Where a running service can be reached.
-struct PluginEndpoint: Equatable {
+nonisolated struct PluginEndpoint: Equatable {
     static let cookieName = "foo_secret"
 
     let port: UInt16

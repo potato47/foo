@@ -12,8 +12,8 @@ public nonisolated struct PluginCaller: Equatable, Sendable {
 /// The commands of Foo as an HTTP API for plugins.
 ///
 /// `tool.screenshot.capture` is `POST /v1/tool/screenshot/capture`, with JSON in
-/// both directions. It listens only while a plugin runs that has asked for
-/// something. The tokens exist only in memory, so they end at the latest with Foo.
+/// both directions. It listens only while a program of a plugin runs that needs
+/// it. The tokens exist only in memory, so they end at the latest with Foo.
 public final class PluginAPI {
     /// What the program of a plugin needs to call Foo.
     public nonisolated struct Access: Equatable, Sendable {

@@ -18,6 +18,13 @@ struct PluginManifest: Equatable {
     let permissions: Set<APIModule>
     let service: Service?
     let views: [View]
+    let commands: [Command]
+
+    /// Its programs need the address of Foo. They may always use what belongs to
+    /// the plugin itself, such as its views.
+    var usesFoo: Bool {
+        !permissions.isEmpty || !views.isEmpty
+    }
 
     init(folder: URL) throws {
         let data: Data
@@ -65,20 +72,25 @@ struct PluginManifest: Equatable {
             try View($0, title: file.name, symbol: symbol, hasService: service != nil)
         }
         try Self.refuseTwice(views.map(\.id), in: "views")
-        guard service != nil || !views.isEmpty else {
-            throw FooError.invalid(tr("The plugin offers nothing. It needs “service” or “views”."))
+        commands = try (file.commands ?? []).map { try Command($0, symbol: symbol, service: service) }
+        try Self.refuseTwice(commands.map(\.id), in: "commands")
+        guard service != nil || !views.isEmpty || !commands.isEmpty else {
+            throw FooError.invalid(tr("The plugin offers nothing. It needs “service”, “views” or “commands”."))
         }
     }
 
     /// Everything that Foo runs for the plugin. The user agrees to exactly this.
     var programs: [[String]] {
-        service.map { [$0.command] } ?? []
+        let scripts = commands.compactMap { command -> [String]? in
+            if case let .run(script) = command.action { ["/bin/sh", "-c", script] } else { nil }
+        }
+        return (service.map { [$0.command] } ?? []) + scripts.sorted { $0[2] < $1[2] }
     }
 
     /// The file as it is written.
     private struct File: Decodable {
         enum CodingKeys: String, CodingKey, CaseIterable {
-            case id, name, version, symbol, permissions, service, views
+            case id, name, version, symbol, permissions, service, views, commands
         }
 
         private struct AnyKey: CodingKey {
@@ -103,6 +115,7 @@ struct PluginManifest: Equatable {
         let permissions: [String]?
         let service: Service.File?
         let views: [View.File]?
+        let commands: [Command.File]?
         let unknown: [String]
 
         init(from decoder: any Decoder) throws {
@@ -118,6 +131,7 @@ struct PluginManifest: Equatable {
             // The older format has none of these, and a better explanation.
             service = unknown.isEmpty ? try container.decodeIfPresent(Service.File.self, forKey: .service) : nil
             views = unknown.isEmpty ? try container.decodeIfPresent([View.File].self, forKey: .views) : nil
+            commands = unknown.isEmpty ? try container.decodeIfPresent([Command.File].self, forKey: .commands) : nil
         }
     }
 }

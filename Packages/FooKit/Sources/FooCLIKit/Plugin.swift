@@ -7,7 +7,8 @@ import Foundation
 /// Always shown, because everybody may read how to write one.
 struct Plugin: AsyncParsableCommand {
     static let commands = CommandList(
-        .init(List.self, .plugin), .init(Call.self, .plugin), .init(Open.self, .plugin), .init(Guide.self),
+        .init(List.self, .plugin), .init(Call.self, .plugin), .init(Run.self, .plugin), .init(Open.self, .plugin),
+        .init(Guide.self),
         .init(Install.self, .plugin), .init(Status.self, .plugin), .init(Restart.self, .plugin), .init(
             Log.self,
             .plugin,
@@ -61,6 +62,11 @@ struct Plugin: AsyncParsableCommand {
         static func describe(_ plugins: [PluginInfo]) -> String {
             let entries: [(row: [String], arguments: [PluginInfo.Argument])] = plugins.flatMap { plugin in
                 plugin.interfaces.map { (["call", plugin.id, $0.name, $0.description ?? ""], $0.arguments ?? []) }
+                    + plugin.commands.map { command in
+                        let title = command.description
+                            .map { text("\(command.title): \($0)", "\(command.title)：\($0)") }
+                        return (["run", plugin.id, command.id, title ?? command.title], [])
+                    }
                     + plugin.views.map { (["open", plugin.id, $0.id, $0.title], []) }
             }
             // Below the name of the interface, a little further to the right.
@@ -142,6 +148,24 @@ struct Plugin: AsyncParsableCommand {
                 guard case let .string(text) = answer else { return answer.description }
                 return text.isEmpty ? nil : text.hasSuffix("\n") ? String(text.dropLast()) : text
             }
+        }
+    }
+
+    struct Run: FooSubcommand {
+        static let configuration = CommandConfiguration(
+            abstract: text("Run a command of a plugin and print its output.", "运行插件的一条指令，并输出它的结果。"),
+            discussion: text(
+                "The same commands as in the search of Foo. Interrupting this also ends the command.",
+                "与 Foo 搜索中的指令相同。中断时，正在运行的指令也会结束。",
+            ),
+        )
+        @Argument(help: ArgumentHelp(text("Plugin from `foo plugin list`.", "插件，见 `foo plugin list`。")))
+        var plugin: String
+        @Argument(help: ArgumentHelp(text("Command of the plugin.", "插件的指令。")))
+        var command: String
+        @OptionGroup var options: GlobalOptions
+        func run() async throws {
+            try await send(PluginRunCommand(plugin: plugin, command: command)) { $0.output.isEmpty ? nil : $0.output }
         }
     }
 

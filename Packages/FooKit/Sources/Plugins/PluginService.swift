@@ -151,7 +151,7 @@ final class PluginService {
             process = try SidecarProcess(.init(
                 executable: executable, arguments: Array(command.dropFirst()),
                 environment: PluginEnvironment.variables(
-                    path: path, port: port, secret: endpoint.secret, data: host.storage.data, access: access,
+                    path: path, endpoint: endpoint, data: host.storage.data, access: access,
                 ),
                 folder: folder, output: host.storage.log,
             ), grace: timing.grace)
@@ -197,7 +197,7 @@ final class PluginService {
         (0 ..< 4).map { _ in String(UInt64.random(in: .min ... .max), radix: 36) }.joined()
     }
 
-    private static func describe(_ exit: SidecarProcess.Exit, isFinal: Bool) -> String {
+    static func describe(_ exit: SidecarProcess.Exit, isFinal: Bool) -> String {
         switch exit {
         case let .status(status):
             isFinal ? tr("The program keeps ending with status \(Int(status)).")
@@ -208,7 +208,7 @@ final class PluginService {
         }
     }
 
-    private static func describe(_ failure: SidecarProcess.Failure) -> String {
+    static func describe(_ failure: SidecarProcess.Failure) -> String {
         switch failure {
         case .cannotDisclaim: tr("This version of macOS cannot run plugins without the permissions of Foo.")
         case let .system(code): String(cString: strerror(code))

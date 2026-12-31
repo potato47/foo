@@ -45,6 +45,17 @@
         }
       }
     },
+    "Copied" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已复制"
+          }
+        }
+      }
+    },
     "Folder" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -56,13 +67,13 @@
         }
       }
     },
-    "It can call, install and restart other plugins." : {
+    "It can call, install and restart other plugins, and run their commands." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "可以调用、安装和重启其他插件。"
+            "value" : "可以调用、安装和重启其他插件，并运行它们的指令。"
           }
         }
       }
@@ -397,6 +408,17 @@
         }
       }
     },
+    "The command “%@” runs “%@”, as you." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "指令“%@”会以你的身份运行“%@”。"
+          }
+        }
+      }
+    },
     "The folder of the plugins already contains “%@”." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -496,13 +518,24 @@
         }
       }
     },
-    "The plugin offers nothing. It needs “service” or “views”." : {
+    "The plugin offers nothing. It needs “service”, “views” or “commands”." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "插件没有提供任何内容，需要有“service”或“views”。"
+            "value" : "插件没有提供任何内容，至少需要“service”“views”“commands”中的一项。"
+          }
+        }
+      }
+    },
+    "The plugin “%@” has no command “%@”." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "插件“%@”没有指令“%@”。"
           }
         }
       }
@@ -738,6 +771,17 @@
         }
       }
     },
+    "“%@” is longer than %lld characters. Put it into a file." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@”超过了 %lld 个字符，请写成脚本文件。"
+          }
+        }
+      }
+    },
     "“%@” is not a member of plugin.json. Possible: %@." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -804,6 +848,39 @@
         }
       }
     },
+    "“%@” is still running." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@”仍在运行。"
+          }
+        }
+      }
+    },
+    "“%@” must be one of %@." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@”只能是以下之一：%@。"
+          }
+        }
+      }
+    },
+    "“%@” names no interface of the service." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@”不是服务中的接口。"
+          }
+        }
+      }
+    },
     "“%@” needs a “service”." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -811,6 +888,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "“%@”需要有“service”。"
+          }
+        }
+      }
+    },
+    "“%@” needs either “%@” or “%@”." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@”需要有“%@”或“%@”，且只能有一个。"
           }
         }
       }

@@ -20,7 +20,7 @@ extension APIModule {
         case .recording: tr("It can record the screen and sound at any time, without asking you.")
         case .ui: tr("It can show messages and ask you questions.")
         case .ai: tr("It can send requests to AI models with your accounts, which may cost money.")
-        case .plugin: tr("It can call, install and restart other plugins.")
+        case .plugin: tr("It can call, install and restart other plugins, and run their commands.")
         case .app: tr("It can read and change the settings of Foo.")
         }
     }

@@ -63,6 +63,8 @@ public struct StatusCommand: RemoteCommand, Codable {
     public static let action = "status"
     /// Otherwise nobody could find out what is allowed.
     public static let isAlwaysAllowed = true
+    /// Sent for every page of help, and it changes nothing.
+    public static let isRecorded = false
 
     public struct Response: Codable, Sendable {
         public let version: String
@@ -657,18 +659,36 @@ public struct PluginInfo: Codable, Sendable, Equatable {
         }
     }
 
+    /// Something that the user can start, also in the search of Foo.
+    public struct Command: Codable, Sendable, Equatable {
+        public let id: String
+        public let title: String
+        public let description: String?
+
+        public init(id: String, title: String, description: String? = nil) {
+            self.id = id
+            self.title = title
+            self.description = description
+        }
+    }
+
     public let id: String
     public let name: String
     public let version: String?
     public let interfaces: [Interface]
     public let views: [View]
+    public let commands: [Command]
 
-    public init(id: String, name: String, version: String?, interfaces: [Interface] = [], views: [View] = []) {
+    public init(
+        id: String, name: String, version: String?, interfaces: [Interface] = [], views: [View] = [],
+        commands: [Command] = [],
+    ) {
         self.id = id
         self.name = name
         self.version = version
         self.interfaces = interfaces
         self.views = views
+        self.commands = commands
     }
 }
 
@@ -706,8 +726,40 @@ public struct PluginCallCommand: RemoteCommand, Codable {
         timeout = try container.decodeTimeout(.timeout)
     }
 
+    public var targetPlugin: String? {
+        plugin
+    }
+
     public var auditDetail: String? {
         "\(plugin) \(interface)"
+    }
+}
+
+/// Runs a command of a plugin as the user would, but returns what it prints.
+public struct PluginRunCommand: RemoteCommand, Codable {
+    public static let module = APIModule.plugin
+    public static let action = "run"
+
+    public struct Response: Codable, Sendable, Equatable {
+        public let output: String
+        public init(output: String) {
+            self.output = output
+        }
+    }
+
+    public let plugin: String
+    public let command: String
+    public init(plugin: String, command: String) {
+        self.plugin = plugin
+        self.command = command
+    }
+
+    public var targetPlugin: String? {
+        plugin
+    }
+
+    public var auditDetail: String? {
+        "\(plugin) \(command)"
     }
 }
 
@@ -722,6 +774,10 @@ public struct PluginOpenCommand: RemoteCommand, Codable {
     public init(plugin: String, view: String? = nil) {
         self.plugin = plugin
         self.view = view
+    }
+
+    public var targetPlugin: String? {
+        plugin
     }
 
     public var auditDetail: String? {

@@ -2,14 +2,14 @@ import Darwin
 import FooCore
 import Foundation
 
-/// What a service finds when it starts.
+/// What the programs of a plugin find when they start.
 nonisolated enum PluginEnvironment {
     /// Where Homebrew and macOS keep programs.
     static let defaultPath = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 
     /// A fixed list, so that nothing from the environment of Foo gets through.
     static func variables(
-        path: String, port: UInt16, secret: String, data: URL, access: PluginAPI.Access?,
+        path: String, endpoint: PluginEndpoint?, data: URL, access: PluginAPI.Access?,
     ) -> [String: String] {
         var variables = [
             "HOME": NSHomeDirectory(),
@@ -20,10 +20,13 @@ nonisolated enum PluginEnvironment {
             // Some languages read files as ASCII without it.
             "LANG": "en_US.UTF-8",
             "PATH": path,
-            "PORT": String(port),
-            "FOO_PLUGIN_SECRET": secret,
             "FOO_PLUGIN_DATA": data.path(percentEncoded: false),
         ]
+        // Only a service has to listen.
+        if let endpoint {
+            variables["PORT"] = String(endpoint.port)
+            variables["FOO_PLUGIN_SECRET"] = endpoint.secret
+        }
         if let access {
             variables["FOO_URL"] = access.url
             variables["FOO_TOKEN"] = access.token

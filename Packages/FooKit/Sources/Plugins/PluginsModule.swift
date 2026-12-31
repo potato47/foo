@@ -21,7 +21,7 @@ public final class PluginsModule: FooModule {
         )
         let store = PluginStore(approvals: approvals, api: api)
         // To add a kind of extension, add its slot here.
-        self.init(store: store, slots: [PluginWindows(store: store)])
+        self.init(store: store, slots: [PluginWindows(store: store), PluginCommands(store: store)])
     }
 
     init(store: PluginStore, slots: [any PluginSlot]) {
@@ -73,6 +73,7 @@ public final class PluginsModule: FooModule {
                     .init(name: $0.name, description: $0.description, arguments: $0.arguments)
                 },
                 views: manifest.views.map { .init(id: $0.id, title: $0.title) },
+                commands: manifest.commands.map { .init(id: $0.id, title: $0.title, description: $0.description) },
             )
         }
     }
@@ -92,6 +93,15 @@ public final class PluginsModule: FooModule {
             }
             show(view, of: plugin)
             return Acknowledgement()
+        }
+        router.handle(PluginRunCommand.self) { [unowned self] request in
+            let plugin = try plugin(request.plugin)
+            guard let command = plugin.manifest.commands.first(where: { $0.id == request.command }),
+                  let slot = slots.lazy.compactMap({ $0 as? PluginCommands }).first
+            else {
+                throw FooError.invalid(tr("The plugin “\(plugin.id)” has no command “\(request.command)”."))
+            }
+            return try await .init(output: slot.run(command, of: plugin))
         }
         // For those who write plugins. None of these turns a plugin on.
         router.handle(PluginStatusCommand.self) { [unowned self] _ in
@@ -174,7 +184,7 @@ private struct PluginsPanelSection: View {
     let module: PluginsModule
 
     var body: some View {
-        let commands = module.commands
+        let commands = module.commands.filter(\.isInMenu)
         if !commands.isEmpty {
             PanelCard(tr("Plugins")) {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 3), spacing: 12) {

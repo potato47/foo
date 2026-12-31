@@ -172,6 +172,8 @@ enum PluginGuide {
         body: { plugin: string; interface: string; arguments?: unknown; timeout?: number },
         answer: unknown,
       ];
+      /** The same commands as in the search of Foo. */
+      "/plugin/run": [body: { plugin: string; command: string }, answer: { output: string }];
       /** Without `view`, opens the first one. */
       "/plugin/open": [body: { plugin: string; view?: string }, answer: {}];
       "/plugin/status": [body: {}, answer: PluginStatus[]];
@@ -227,6 +229,7 @@ enum PluginGuide {
       name: string;
       interfaces: { name: string; description?: string; arguments?: unknown[] }[];
       views: { id: string; title: string }[];
+      commands: { id: string; title: string; description?: string }[];
     };
     type PluginStatus = { id: string; state: string; problem?: string; folder: string };
     type Setting = { key: string; value: string; defaultValue: string; allowed?: string[] };
