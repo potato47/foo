@@ -29,6 +29,54 @@ enum PluginGuide {
     }
     """#
 
+    /// Without a program.
+    static let staticManifest = #"""
+    {
+      "id": "notes",
+      "name": "Notes",
+      "symbol": "note.text",
+      "permissions": ["ui"],
+      "views": [{ "id": "main", "placement": "menubar", "file": "ui/index.html", "width": 320, "height": 240 }],
+      "commands": [
+        { "id": "today", "title": "Copy the date", "run": "date +%F", "output": "copy" }
+      ]
+    }
+    """#
+
+    static let staticPage = #"""
+    <!doctype html><meta charset="utf-8"><title>Notes</title>
+    <style>:root { color-scheme: light dark; font: 14px system-ui }</style>
+    <button id="add">Add</button> <ul id="list"></ul>
+    <script type="module">
+      const { url, token } = window.foo;
+
+      async function call(path, body) {
+        const response = await fetch(url + path, {
+          method: "POST",
+          headers: { Authorization: `Bearer ${token}` },
+          body: JSON.stringify(body),
+        });
+        const answer = await response.json();
+        if (!response.ok) throw Object.assign(new Error(answer.error.message), answer.error);
+        return answer;
+      }
+
+      const notes = JSON.parse(localStorage.notes ?? "[]");
+      function show() {
+        list.replaceChildren(...notes.map((note) => Object.assign(document.createElement("li"), { textContent: note })));
+        call("/plugin/menubar", { plugin: "notes", view: "main", title: String(notes.length || "") });
+      }
+      add.onclick = async () => {
+        const answer = await call("/ui/input", { message: "New note" }).catch(() => null); // The user may cancel.
+        if (!answer?.text) return;
+        notes.push(answer.text);
+        localStorage.notes = JSON.stringify(notes);
+        show();
+      };
+      show();
+    </script>
+    """#
+
     static let server = #"""
     const { PORT, FOO_PLUGIN_SECRET: secret } = process.env;
     if (!PORT || !secret) throw new Error("Start this from Foo.");
@@ -328,20 +376,31 @@ enum PluginGuide {
     private static let english = #"""
     # Writing a plugin for Foo
 
-    A plugin is a folder with a `plugin.json` and a program in any language. Foo runs the program in the
-    background and talks to it over HTTP. The plugin can show a page in a window of Foo, offer interfaces for
-    `foo plugin call`, or both.
+    A plugin is a folder with a `plugin.json`. It fills in what it needs, and leaves out the rest:
+
+    - `service`: a program in any language that runs in the background and talks to Foo over HTTP. Its interfaces are
+      for scripts and AI agents, with `foo plugin call`.
+    - `views`: pages that Foo shows in a window or below an icon in the menu bar. They come from the service, or are
+      only files in the folder of the plugin.
+    - `commands`: what the user starts from the search of Foo or with a shortcut. A command is a line for the shell,
+      or an interface of the service.
+
+    Take the smallest that does the job. A page that keeps its data in `localStorage` or a line for the shell needs no
+    service. A service is for work that goes on without a page, and for interfaces.
 
     ## Steps
 
-    1. Create a folder in the project of the user, not inside the folder of Foo. Write `plugin.json` and the program.
-    2. Test the program without Foo, see “Test” below.
+    1. Create a folder in the project of the user, not inside the folder of Foo. Write `plugin.json` and the rest.
+    2. Test a service without Foo, see “Test” below.
     3. `foo plugin install <folder>` checks `plugin.json` and links the folder to Foo.
     4. Ask the user to turn the plugin on in Foo › Settings › Plugins. There is no command for this, and there is
        no way around it. `foo app settings plugins` opens the page.
-    5. `foo plugin status` shows whether it runs. `foo plugin log <id>` shows its output.
-    6. After a change, run `foo plugin restart <id>`. It fails if the program ends at once.
-    7. `foo plugin call <id> <interface> '<json>'` calls an interface, and `foo plugin open <id>` opens the window.
+    5. `foo plugin status` shows whether it runs, or `on` for a plugin without a service. `foo plugin log <id>` shows
+       the output of its programs.
+    6. After a change, run `foo plugin restart <id>`. It also loads pages from files again, and fails if the service
+       ends at once.
+    7. `foo plugin call <id> <interface> '<json>'` calls an interface, `foo plugin run <id> <command>` runs a command
+       and prints its answer, and `foo plugin open <id> [view]` opens a view.
 
     Exit status 6 means that a part of `foo` is not open to the command line. Ask the user to turn it on in
     Foo › Settings › Command Line instead of trying something else. `foo app status` shows what is open.
@@ -355,12 +414,17 @@ enum PluginGuide {
     - `id` (required): lowercase letters, digits, dots and hyphens, up to 64 characters. Do not change it later: the
       data, the port and the permissions belong to it.
     - `name` (required): shown to the user.
-    - `command` (required): the program and its arguments. It runs in the folder of the plugin and without a shell.
-      The program is looked up in the PATH of the user's shell, or in the folder if it begins with `./`. When this
-      changes, the user has to turn the plugin on again.
     - `version`, `symbol`: `symbol` is a name from SF Symbols.
-    - `page`: `path` is `/` by default, `width` and `height` are the first size of the window in points. Leave `page`
-      out if there is none.
+    - `permissions`: what the plugin may use of Foo, see “Using Foo”. Ask only for what you need, and leave it out if
+      that is nothing.
+    - At least one of `service`, `views` and `commands`. Other members are mistakes.
+    - The user agrees to `service.command`, to `run` of each command, to the permissions and to the folder. When one of
+      them changes, the user has to turn the plugin on again.
+
+    ### service
+
+    - `command` (required): the program and its arguments. It runs in the folder of the plugin and without a shell.
+      The program is looked up in the PATH of the user's shell, or in the folder if it begins with `./`.
     - `interfaces`: `name` consists of lowercase letters, digits, dots, hyphens and underscores. `description` says
       what the interface does, and `arguments` what it takes. A caller sees only these in `foo plugin list`.
     - `arguments`: the members of the JSON object that the interface takes, `[]` if there are none. Do not repeat
@@ -371,11 +435,30 @@ enum PluginGuide {
       - `description`: also say here what an `array` or `object` contains.
       - `values`: a list of the only values that are allowed.
       - `default`: what the program uses when the argument is left out.
-    - `permissions`: what the program may use of Foo, see “Using Foo”. The user agrees to it when turning the plugin on,
-      and has to do so again when it changes. Ask only for what you need, and leave it out if that is nothing.
-    - Every `path` begins with a single `/`.
 
-    ## The program
+    ### views
+
+    - `id` (required), `title`, `symbol`: the last two are those of the plugin by default.
+    - `path` or `file` (one of them is required): `path` is an address of the service, such as `/`. `file` is a file in
+      the folder of the plugin, such as `ui/index.html`, and needs no service.
+    - `placement`: `window` by default, or `menubar`.
+      - `window`: the page ends when the user closes the window.
+      - `menubar`: the view has an icon of its own. Its page loads when the plugin is turned on or Foo starts, and stays.
+        A click shows it below the icon, and a click somewhere else only hides it.
+    - `width` and `height`: the first size of a window, or the size of the panel in the menu bar, in points.
+
+    ### commands
+
+    - `id`, `title` (required), `description`, `symbol`.
+    - `run` or `interface` (one of them is required): `run` is a line for `/bin/sh` with up to 500 characters. Put more
+      into a file and run it. `interface` is the name of an interface of the service, which gets `{}`.
+    - `output`: what happens with the answer when the user has started the command. `none` by default, `toast` shows it
+      for a moment, and `copy` copies it. An error always appears.
+    - A command takes no arguments. To ask the user for something, use `/ui/input` and the like, see “Using Foo”.
+
+    Every `path` begins with a single `/`.
+
+    ## The service
 
     Foo passes on only a few variables, such as HOME, PATH and LANG. It adds these:
 
@@ -384,6 +467,7 @@ enum PluginGuide {
     | `PORT` | Listen on 127.0.0.1 and this port, within 30 seconds. Never choose another port. |
     | `FOO_PLUGIN_SECRET` | New at each start. |
     | `FOO_PLUGIN_DATA` | Folder for the files of the plugin. Do not write into the plugin's own folder. |
+    | `FOO_URL`, `FOO_TOKEN` | Only with `permissions` or `views`, see “Using Foo”. |
 
     - **Check the secret.** Any program and any website can send requests to a local port. Each request of Foo has the
       cookie `foo_secret=<secret>`. Refuse all others with 403, also those for the page. Never print the secret.
@@ -408,10 +492,19 @@ enum PluginGuide {
       the caller does. AI agents often stop a command after a few minutes, so for longer work start a job, return its
       id at once and offer a second interface for its state.
 
+    ## Commands
+
+    `run` runs in the folder of the plugin with the variables above, except for `PORT` and `FOO_PLUGIN_SECRET`. The access
+    to Foo ends with the command.
+
+    - Standard output is the answer, at most 4 MB. Standard error goes to the log.
+    - Any exit status but 0 is an error, which the user sees.
+    - A command runs only once at a time. It has no time limit, and ends when the plugin is turned off.
+
     ## Using Foo
 
-    The program can take screenshots, ask the user, use AI models and more over HTTP. Name what it needs in
-    `permissions`:
+    Services, commands and pages from files can take screenshots, ask the user, use AI models and more over HTTP. Name what
+    they need in `permissions`:
 
     | Permission | Allows |
     |---|---|
@@ -422,7 +515,9 @@ enum PluginGuide {
     | `plugin` | Call and manage other plugins |
     | `app` | Read and change the settings of Foo |
 
-    Foo then adds two variables. They do not depend on what is open to the command line.
+    A plugin needs no permission to call its own interfaces, run its own commands, open its own views and change their icons.
+
+    Programs find the access in two variables. It does not depend on what is open to the command line.
 
     | Variable | Meaning |
     |---|---|
@@ -430,7 +525,9 @@ enum PluginGuide {
     | `FOO_TOKEN` | Send it as `Authorization: Bearer <token>`. New at each start. Never print it. |
 
     - Every address needs POST with a JSON object. An empty body is the same as `{}`.
-    - Only the program can call Foo, not the page. Offer an interface of your own for the page.
+    - A page from files finds the same in `window.foo.url` and `window.foo.token`. They work only in this page, and not in a
+      frame. Begin with `const { url: FOO_URL, token: FOO_TOKEN } = window.foo` in a `<script type="module">`.
+    - A page of the service cannot call Foo. Offer an interface of your own for it.
     - Closing the connection cancels a question, a selection or the answer of a model.
     - Leave the model out, so that the user can choose it. Requests may cost money, so send them only when the user has
       asked for something. Show the message of an error.
@@ -447,23 +544,48 @@ enum PluginGuide {
     \#(api)
     ```
 
-    ## Page
+    ## Pages
+
+    - Use the font `system-ui` and support light and dark mode with `color-scheme: light dark`.
+      The user can switch between them in the title bar, or in the menu of the icon. The page sees this as
+      `prefers-color-scheme`, so it does not need a button of its own.
+    - `<title>` becomes the title of the window. `localStorage` works, and belongs to all views of the plugin with the same
+      address.
+    - Links to other sites open in the browser. Downloads, the camera and the microphone are not available.
+    - The user can reload with ⌘R or in the menu of the icon, and open the web inspector with a right click.
+
+    From the service:
 
     - It is a normal web page. Fetch the interfaces with relative addresses, the cookie is sent automatically.
-    - Use the font `system-ui` and support light and dark mode with `color-scheme: light dark`.
-      The user can switch between them in the title bar. The page sees this as `prefers-color-scheme`, so it does not
-      need a button of its own.
-    - `<title>` becomes the title of the window. `localStorage` works.
     - The address of the page is `http://localhost:<port>`, and the cookie belongs to `localhost`. A request to
       `127.0.0.1` does not contain it.
     - WebSockets: connect to `ws://${location.host}/ws`. The program has to check the cookie in the `upgrade` request
       as well, because the check for other requests often does not run there.
-    - **The page almost stops while its window is not visible**, for example when it is minimized.
-      `requestAnimationFrame` stops, timers run about once a second, and messages of a WebSocket can wait for many
-      seconds. Keep the state in the program, so that interfaces do not need the page. If one does need it, let it
+
+    From files:
+
+    - The address is `foo-plugin://<id>/`. The page reaches everything in the folder of `file` and below it, also as `/…`,
+      and nothing outside of it. Put the page into a folder of its own, not beside secrets. What a tool like Vite builds
+      works as it is.
+    - To use the interfaces of your own service, call `/plugin/call` of Foo.
+
+    **While nobody sees the page**, it is slow or stops: `requestAnimationFrame` stops, and messages of a WebSocket can
+    wait for many seconds.
+
+    - In a window that is covered or minimized, timers can stop for up to a minute.
+    - In the menu bar, timers run about once a second. For something that changes each second, use an interval of 500 ms
+      and calculate with `Date.now()`, never by counting.
+    - Keep the state of a service in the program, so that interfaces do not need the page. If one does need it, let it
       give up after a few seconds with a status 5xx that names `foo plugin open <id>`. Callers run this first.
-    - Links to other sites open in the browser. Downloads, the camera and the microphone are not available.
-    - The user can reload with ⌘R and open the web inspector with a right click.
+
+    ## Menu bar
+
+    `/plugin/menubar`, or `foo plugin menubar <id> <view> --title 5 --symbol bell`, changes the icon of a view. What you leave
+    out becomes the default again, and so does everything when the plugin restarts.
+
+    - Send it only when the text has changed. It has one line with at most 40 characters, but keep it much shorter: when the
+      menu bar is full, macOS hides icons. The view still opens from the search and the panel of Foo.
+    - Escape closes the panel unless the page calls `preventDefault()`.
 
     ## Test
 
@@ -471,31 +593,53 @@ enum PluginGuide {
     \#(test)
     ```
 
-    ## Example
+    ## Example with a service
 
     `server.ts` for the `plugin.json` above, for [Bun](https://bun.sh) and without dependencies:
 
     ```ts
     \#(server)
     ```
+
+    ## Example without a service
+
+    `plugin.json`:
+
+    ```json
+    \#(staticManifest)
+    ```
+
+    `ui/index.html`:
+
+    ```html
+    \#(staticPage)
+    ```
     """#
 
     private static let chinese = #"""
     # 编写 Foo 插件
 
-    插件是一个文件夹，包含 `plugin.json` 和一个用任何语言编写的程序。Foo 在后台运行这个程序，并通过 HTTP 与它通信。
-    插件可以提供由 Foo 在窗口中打开的页面，也可以提供供 `foo plugin call` 调用的接口，或两者都有。
+    插件是一个包含 `plugin.json` 的文件夹。需要什么就写什么，其余都可以省略：
+
+    - `service`：在后台运行的程序，可以用任何语言编写，通过 HTTP 与 Foo 通信。它的接口供脚本和 AI 代理用
+      `foo plugin call` 调用。
+    - `views`：视图，即由 Foo 显示的页面，可以放在窗口中，也可以放在状态栏图标下方。内容来自服务，或只是插件文件夹中的文件。
+    - `commands`：指令，由用户在 Foo 的搜索中或用快捷键运行。一条指令是一行 shell 命令，或服务的一个接口。
+
+    选择够用的最简单的做法：数据存在 `localStorage` 中的页面，或一行 shell 命令，都不需要服务。需要在没有页面时继续工作，
+    或需要提供接口时，再使用服务。
 
     ## 步骤
 
-    1. 在用户的项目中新建文件夹，不要建在 Foo 的文件夹里。写好 `plugin.json` 和程序。
-    2. 先不经过 Foo 测试程序，见下文“测试”。
+    1. 在用户的项目中新建文件夹，不要建在 Foo 的文件夹里。写好 `plugin.json` 和其他文件。
+    2. 有服务时，先不经过 Foo 测试它，见下文“测试”。
     3. `foo plugin install <文件夹>` 检查 `plugin.json`，并把文件夹链接到 Foo。
     4. 请用户在 Foo ›“设置”›“插件”中启用。没有对应的命令，也不要设法绕过。可以用 `foo app settings plugins`
        打开这一页。
-    5. `foo plugin status` 显示是否在运行，`foo plugin log <id>` 显示它的输出。
-    6. 修改后运行 `foo plugin restart <id>`。程序一启动就退出时，这个命令会失败。
-    7. `foo plugin call <id> <接口> '<json>'` 调用接口，`foo plugin open <id>` 打开窗口。
+    5. `foo plugin status` 显示是否在运行，没有服务的插件显示 `on`。`foo plugin log <id>` 显示它的程序的输出。
+    6. 修改后运行 `foo plugin restart <id>`，静态页面也会重新载入。服务一启动就退出时，这个命令会失败。
+    7. `foo plugin call <id> <接口> '<json>'` 调用接口，`foo plugin run <id> <指令>` 运行指令并输出结果，
+       `foo plugin open <id> [视图]` 打开视图。
 
     退出码 6 表示 `foo` 的这一部分没有对命令行开放。此时请用户在 Foo ›“设置”›“命令行”中打开，不要改用别的办法。
     `foo app status` 显示已开放的部分。
@@ -508,10 +652,15 @@ enum PluginGuide {
 
     - `id`（必填）：小写字母、数字、点和连字符，最多 64 个字符。以后不要更改，数据、端口和权限都与它对应。
     - `name`（必填）：显示给用户的名称。
-    - `command`（必填）：程序及其参数，在插件的文件夹中运行，不经过 shell。程序按用户 shell 中的 PATH 查找，以 `./`
-      开头时从插件的文件夹中查找。更改后，用户需要重新启用插件。
     - `version`、`symbol`：`symbol` 是 SF Symbols 的名称。
-    - `page`：`path` 默认为 `/`，`width` 和 `height` 是窗口最初的大小，单位为点。没有页面时省略 `page`。
+    - `permissions`：插件可以使用的 Foo 功能，见“使用 Foo 的功能”。只申请需要的权限，不需要时省略。
+    - `service`、`views`、`commands` 至少要有一个。写其他字段会报错。
+    - 用户同意的是 `service.command`、每条指令的 `run`、权限和文件夹。其中之一更改后，用户需要重新启用插件。
+
+    ### service
+
+    - `command`（必填）：程序及其参数，在插件的文件夹中运行，不经过 shell。程序按用户 shell 中的 PATH 查找，以 `./`
+      开头时从插件的文件夹中查找。
     - `interfaces`：`name` 由小写字母、数字、点、连字符和下划线组成。`description` 说明接口的作用，`arguments` 列出它的
       参数。调用方在 `foo plugin list` 中只能看到这些。
     - `arguments`：接口接受的 JSON 对象中的各个成员，不需要参数时写 `[]`。不要在 `description` 中重复。
@@ -521,11 +670,29 @@ enum PluginGuide {
       - `description`：参数的说明。`array` 和 `object` 的内容也在这里写明。
       - `values`：列出所有允许的值。
       - `default`：省略这个参数时，程序使用的值。
-    - `permissions`：程序可以使用的 Foo 功能，见“使用 Foo 的功能”。用户在启用插件时同意，更改后需要重新启用。只申请需要的
-      权限，不需要时省略。
-    - 所有 `path` 都以单个 `/` 开头。
 
-    ## 程序
+    ### views
+
+    - `id`（必填）、`title`、`symbol`：后两项默认与插件相同。
+    - `path` 或 `file`（二选一，必填）：`path` 是服务中的地址，例如 `/`。`file` 是插件文件夹中的文件，例如
+      `ui/index.html`，不需要服务。
+    - `placement`：默认为 `window`，也可以是 `menubar`。
+      - `window`：独立的窗口，关闭后页面随之结束。
+      - `menubar`：视图有自己的状态栏图标。启用插件或 Foo 启动时载入页面，并一直保留。点按图标时在下方显示，点按别处
+        只是隐藏。
+    - `width`、`height`：窗口最初的大小，或状态栏面板的大小，单位为点。
+
+    ### commands
+
+    - `id`、`title`（必填）、`description`、`symbol`。
+    - `run` 或 `interface`（二选一，必填）：`run` 是交给 `/bin/sh` 的一行命令，最多 500 个字符，更长时请写成文件再运行。
+      `interface` 是服务中接口的名称，收到的参数为 `{}`。
+    - `output`：用户运行指令后怎样处理结果。默认为 `none`；`toast` 短暂显示；`copy` 拷贝到剪贴板。出错时总会提示。
+    - 指令没有参数。需要用户输入时，使用 `/ui/input` 等接口，见“使用 Foo 的功能”。
+
+    所有 `path` 都以单个 `/` 开头。
+
+    ## 服务
 
     Foo 只传入 HOME、PATH、LANG 等少量环境变量，并加上：
 
@@ -534,6 +701,7 @@ enum PluginGuide {
     | `PORT` | 在 30 秒内监听 127.0.0.1 的这个端口，不要改用其他端口 |
     | `FOO_PLUGIN_SECRET` | 密钥，每次启动都不同 |
     | `FOO_PLUGIN_DATA` | 保存插件数据的文件夹。不要把数据写入插件自己的文件夹 |
+    | `FOO_URL`、`FOO_TOKEN` | 有 `permissions` 或 `views` 时提供，见“使用 Foo 的功能” |
 
     - **检查密钥**：任何程序和网站都能向本机端口发送请求。Foo 的每个请求都带有 Cookie `foo_secret=<密钥>`，其他请求
       一律以 403 拒绝，包括对页面的请求。不要输出密钥。
@@ -557,9 +725,17 @@ enum PluginGuide {
     - Foo 本身不限时。调用方可以用 `--timeout <秒>` 限时，调用方退出时请求随之结束。AI 代理运行命令通常只等几分钟，
       更久的操作请作为任务启动，立即返回任务 id，再提供一个查询状态的接口。
 
+    ## 指令
+
+    `run` 在插件的文件夹中运行，环境变量与上面相同，但没有 `PORT` 和 `FOO_PLUGIN_SECRET`。指令结束后，它的 token 随之失效。
+
+    - 标准输出就是结果，最大 4 MB。标准错误写入日志。
+    - 退出码不是 0 即为出错，会提示用户。
+    - 同一条指令同时只运行一次。没有时间限制，停用插件时结束。
+
     ## 使用 Foo 的功能
 
-    程序可以通过 HTTP 截图、向用户提问、使用 AI 模型等。在 `permissions` 中写明需要的权限：
+    服务、指令和静态页面可以通过 HTTP 截图、向用户提问、使用 AI 模型等。在 `permissions` 中写明需要的权限：
 
     | 权限 | 允许 |
     |---|---|
@@ -570,7 +746,9 @@ enum PluginGuide {
     | `plugin` | 调用和管理其他插件 |
     | `app` | 读取和修改 Foo 的设置 |
 
-    Foo 会加上两个环境变量。它们与“设置”›“命令行”中的开关无关。
+    插件调用自己的接口、运行自己的指令、打开自己的视图和更改它们的图标，都不需要权限。
+
+    程序从两个环境变量得到地址和 token。它们与“设置”›“命令行”中的开关无关。
 
     | 环境变量 | 含义 |
     |---|---|
@@ -578,7 +756,9 @@ enum PluginGuide {
     | `FOO_TOKEN` | 以 `Authorization: Bearer <token>` 发送，每次启动都不同。不要输出它 |
 
     - 所有地址都使用 POST，正文是 JSON 对象。正文为空等同于 `{}`。
-    - 只有程序可以调用 Foo，页面不行。页面需要时，由程序提供自己的接口。
+    - 静态页面从 `window.foo.url` 和 `window.foo.token` 得到同样的内容。它们只在这个页面中有效，嵌入的框架拿不到。
+      在 `<script type="module">` 的开头写 `const { url: FOO_URL, token: FOO_TOKEN } = window.foo` 即可。
+    - 由服务提供的页面不能调用 Foo。页面需要时，由服务提供自己的接口。
     - 断开连接即可取消提问、框选或模型的回答。
     - 不要指定模型，由用户选择默认模型。请求可能产生费用，只在用户需要时发送。出错时显示其中的错误信息。
     - agent 每次都要发送完整的对话。模型的消息要原样加入：其中有些服务商需要的签名，而且开头不变才能使用缓存。缓存命中率为
@@ -595,18 +775,40 @@ enum PluginGuide {
 
     ## 页面
 
+    - 使用 `system-ui` 字体，并用 `color-scheme: light dark` 支持浅色和深色模式。用户可以在标题栏或图标的菜单中切换，页面
+      通过 `prefers-color-scheme` 得知，不必自己提供切换按钮。
+    - `<title>` 是窗口的标题。可以使用 `localStorage`，同一插件中地址相同的视图共用它。
+    - 指向其他网站的链接在浏览器中打开。不能下载文件，也不能使用摄像头和麦克风。
+    - 用户可以按 ⌘R 或用图标的菜单重新载入，点按右键打开网页检查器。
+
+    由服务提供的页面：
+
     - 就是普通的网页。用相对地址请求接口，Cookie 会自动带上。
-    - 使用 `system-ui` 字体，并用 `color-scheme: light dark` 支持浅色和深色模式。用户可以在标题栏中切换，页面通过
-      `prefers-color-scheme` 得知，不必自己提供切换按钮。
-    - `<title>` 是窗口的标题。可以使用 `localStorage`。
-    - 页面的地址是 `http://localhost:<端口>`，Cookie 只属于 `localhost`，发往 `127.0.0.1` 的请求不会带上它。
+    - 地址是 `http://localhost:<端口>`，Cookie 只属于 `localhost`，发往 `127.0.0.1` 的请求不会带上它。
     - WebSocket：连接 `ws://${location.host}/ws`。程序在处理 `upgrade` 请求时也要检查 Cookie，对普通请求的检查通常
       管不到它。
-    - **窗口不可见时（例如最小化），页面几乎停止运行**：`requestAnimationFrame` 停止，定时器约每秒一次，WebSocket
-      消息可能延迟十几秒。请把状态保存在程序中，使接口不依赖页面。确实需要页面的接口，应在几秒后放弃，返回 5xx，
-      并提示先运行 `foo plugin open <id>`。调用方也应先运行这个命令。
-    - 指向其他网站的链接在浏览器中打开。不能下载文件，也不能使用摄像头和麦克风。
-    - 用户可以按 ⌘R 重新载入，点按右键打开网页检查器。
+
+    静态页面：
+
+    - 地址是 `foo-plugin://<id>/`。页面可以读取 `file` 所在文件夹中的全部内容，也可以用 `/…` 开头的地址，但不能读取文件夹以外的
+      内容。请把页面放在单独的文件夹中，不要与密钥等放在一起。Vite 等工具生成的文件可以直接使用。
+    - 要使用自己服务的接口，请调用 Foo 的 `/plugin/call`。
+
+    **页面不可见时会变慢或停止**：`requestAnimationFrame` 停止，WebSocket 消息可能延迟十几秒。
+
+    - 窗口被挡住或最小化时，定时器可能停止长达一分钟。
+    - 在状态栏中，定时器约每秒一次。需要每秒更新时，用 500 毫秒的间隔，并用 `Date.now()` 计算，不要靠累计次数。
+    - 有服务时，请把状态保存在程序中，使接口不依赖页面。确实需要页面的接口，应在几秒后放弃，返回 5xx，并提示先运行
+      `foo plugin open <id>`。调用方也应先运行这个命令。
+
+    ## 状态栏
+
+    `/plugin/menubar` 或 `foo plugin menubar <id> <视图> --title 5 --symbol bell` 更改视图的图标和旁边的文字。省略的项恢复为
+    默认值，重新启动插件后全部恢复。
+
+    - 只在内容改变时发送。文字只能有一行，最多 40 个字符，但应尽量简短：状态栏放不下时，macOS 会隐藏图标。这时仍可从 Foo 的
+      搜索和面板打开视图。
+    - 按 Esc 关闭面板，除非页面调用了 `preventDefault()`。
 
     ## 测试
 
@@ -614,12 +816,26 @@ enum PluginGuide {
     \#(test)
     ```
 
-    ## 示例
+    ## 有服务的示例
 
     与上面的 `plugin.json` 配套的 `server.ts`，使用 [Bun](https://bun.sh)，没有依赖：
 
     ```ts
     \#(server)
+    ```
+
+    ## 没有服务的示例
+
+    `plugin.json`：
+
+    ```json
+    \#(staticManifest)
+    ```
+
+    `ui/index.html`：
+
+    ```html
+    \#(staticPage)
     ```
     """#
 }

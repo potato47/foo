@@ -148,7 +148,7 @@ has "guide" "$($foo plugin guide)" FOO_PLUGIN_SECRET
 exits "folder without a plugin" 64 $foo plugin install $dir
 exits "restart of an unknown plugin" 64 $foo plugin restart no.such.plugin
 # Only the user can turn it on.
-if $foo plugin status | grep -q '^counter  *running' && $foo plugin list | grep -q '^counter '; then
+if $foo plugin status | grep -q '^counter  *running' && $foo plugin list | grep -q '^call  *counter '; then
     exits "installing again" 0 $foo plugin install $example
     has "lists the arguments" "$($foo plugin list)" "by  integer"
     is "arguments as JSON" "$($foo plugin list --json | tr -d ' \n' | grep -c '"default":1,.*"name":"by"')" 1
@@ -159,11 +159,27 @@ if $foo plugin status | grep -q '^counter  *running' && $foo plugin list | grep 
     exits "arguments that the plugin refuses" 64 $foo plugin call counter add '{"by": "a"}'
     exits "unknown interface" 64 $foo plugin call counter nonsense
     exits "window of an unknown plugin" 64 $foo plugin open no.such.plugin
+    exits "unknown view" 64 $foo plugin open counter nonsense
+    exits "view that has no icon" 64 $foo plugin menubar counter main --title 1
     exits "restart" 0 $foo plugin restart counter
     is "keeps its data" "$($foo plugin call counter get | plutil -extract count raw -)" $count
     has "log" "$($foo plugin log counter --lines 1)" "Listening on"
 else
     print "  skipped the example: install $example, and turn it on"
+fi
+
+timer=$root/examples/plugins/timer
+if $foo plugin status | grep -q '^timer  *on '; then
+    has "runs a command" "$($foo plugin run timer now)" "$(date +%Y-%m-%d)"
+    exits "unknown command of a plugin" 64 $foo plugin run timer nonsense
+    has "lists a view in the menu bar" "$($foo plugin list --json | tr -d ' \n')" '"placement":"menubar"'
+    exits "changes an icon" 0 $foo plugin menubar timer main --title e2e --symbol bell
+    exits "unknown symbol" 64 $foo plugin menubar timer main --symbol no.such.symbol
+    exits "title that is too long" 64 $foo plugin menubar timer main --title ${(l:41::x:)}
+    exits "restores the icon" 0 $foo plugin menubar timer main
+    exits "restart without a service" 0 $foo plugin restart timer
+else
+    print "  skipped a plugin without a service: install $timer, and turn it on"
 fi
 
 # Through the API of Foo. Never with the default model of the user, which may cost money.
@@ -282,9 +298,9 @@ inspect $dir/clip.mp4
 near "trimmed duration" $seconds 1.5 0.15
 
 # Last, because the window stays open and would cover the others.
-if $foo plugin list | grep -q '^counter  *-  '; then
+if $foo plugin list | grep -q '^open  *counter  *main'; then
     print "Plugin window"
-    exits "opens" 0 $foo plugin open counter
+    exits "opens" 0 $foo plugin open counter main
     sleep 1
     # Its page stops while the window is covered by another app.
     is "in front of other apps" "$($dir/front $app_pid)" $app_pid

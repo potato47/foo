@@ -1,0 +1,13 @@
+{
+  "id": "timer",
+  "name": "倒计时",
+  "version": "1.0.0",
+  "symbol": "timer",
+  "permissions": ["ui"],
+  "views": [
+    { "id": "main", "placement": "menubar", "file": "index.html", "width": 260, "height": 210 }
+  ],
+  "commands": [
+    { "id": "now", "title": "拷贝当前日期和时间", "symbol": "clock", "run": "date '+%Y-%m-%d %H:%M:%S'", "output": "copy" }
+  ]
+}

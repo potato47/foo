@@ -25,7 +25,13 @@ struct PluginGuideTests {
         #expect(PluginGuide.server.contains(PluginEndpoint.cookieName))
         // The guide says which host gets the cookie.
         #expect(PluginEndpoint(port: 1, secret: "").url("/")?.host() == "localhost")
-        for part in [PluginGuide.manifest, PluginGuide.server, PluginGuide.test, PluginGuide.api] {
+        let small = try PluginManifest(data: Data(PluginGuide.staticManifest.utf8))
+        #expect(small.service == nil && small.views.map(\.placement) == [.menubar] && small.commands.count == 1)
+        #expect(PluginGuide.staticPage.contains(#"plugin: "\#(small.id)", view: "\#(small.views[0].id)""#))
+        for part in [
+            PluginGuide.manifest, PluginGuide.server, PluginGuide.test, PluginGuide.api, PluginGuide.staticManifest,
+            PluginGuide.staticPage,
+        ] {
             #expect(PluginGuide.text.contains(part))
         }
     }

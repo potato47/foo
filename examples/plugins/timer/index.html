@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="zh-Hans">
+  <head>
+    <meta charset="utf-8" />
+    <title>倒计时</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        font: 13px system-ui;
+      }
+      body {
+        display: grid;
+        place-content: center;
+        justify-items: center;
+        gap: 16px;
+        height: 100vh;
+        margin: 0;
+        user-select: none;
+      }
+      output {
+        font-size: 56px;
+        font-weight: 300;
+        font-variant-numeric: tabular-nums;
+      }
+      input {
+        width: 48px;
+      }
+      button,
+      input {
+        padding: 4px 10px;
+        font: inherit;
+      }
+    </style>
+  </head>
+  <body>
+    <output id="time"></output>
+    <label><input id="minutes" type="number" min="1" max="999" value="25" /> 分钟</label>
+    <div>
+      <button id="toggle"></button>
+      <button id="reset">重置</button>
+    </div>
+    <script type="module">
+      const { time, minutes, toggle, reset } = Object.fromEntries(
+        [...document.querySelectorAll("[id]")].map((element) => [element.id, element]),
+      );
+
+      // Foo gives this only to the page itself.
+      async function foo(path, body) {
+        const response = await fetch(window.foo.url + path, {
+          method: "POST",
+          headers: { Authorization: `Bearer ${window.foo.token}` },
+          body: JSON.stringify(body),
+        });
+        const answer = await response.json();
+        if (!response.ok) throw new Error(answer.error.message);
+        return answer;
+      }
+
+      // Either the time when it ends, or what is left while it does not run.
+      // Survives a restart of Foo.
+      let state = JSON.parse(localStorage.state ?? "null") ?? { left: minutes.value * 60_000 };
+      let shown;
+
+      function set(next) {
+        state = next;
+        localStorage.state = JSON.stringify(state);
+        update();
+      }
+
+      function update() {
+        const left = Math.max(0, state.end ? state.end - Date.now() : state.left);
+        if (state.end && left === 0) {
+          set({ left: minutes.value * 60_000 });
+          foo("/ui/confirm", { message: "时间到", canCancel: false }).catch(() => {});
+          return;
+        }
+        const seconds = Math.ceil(left / 1000);
+        const text = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+        time.textContent = text;
+        toggle.textContent = state.end ? "暂停" : "开始";
+        minutes.disabled = Boolean(state.end);
+        // Without a title, only the icon stays.
+        const title = state.end ? text : undefined;
+        if (title === shown) return;
+        shown = title;
+        foo("/plugin/menubar", { plugin: "timer", view: "main", title }).catch(console.error);
+      }
+
+      toggle.onclick = () =>
+        set(state.end ? { left: state.end - Date.now() } : { end: Date.now() + state.left });
+      reset.onclick = minutes.onchange = () => {
+        if (!minutes.checkValidity()) minutes.value = 25;
+        set({ left: minutes.value * 60_000 });
+      };
+
+      foo("/plugin/menubar", { plugin: "timer", view: "main" }).catch(console.error);
+      update();
+      // More often than every second, because timers are not exact while the page is hidden.
+      setInterval(update, 500);
+    </script>
+  </body>
+</html>

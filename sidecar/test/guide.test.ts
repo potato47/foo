@@ -29,9 +29,12 @@ test("the code in the guide has the right types", async () => {
     }`;
   await Bun.write(join(folder, "api.ts"), code("api") + use);
   await Bun.write(join(folder, "server.ts"), `${code("server")}\nexport {};`);
+  // The page has no types, but it can still have mistakes.
+  const [, page] = code("staticPage").match(/<script type="module">([^]*?)<\/script>/) ?? [];
+  await Bun.write(join(folder, "page.ts"), `// @ts-nocheck\n${page}`);
   await Bun.write(
     join(folder, "tsconfig.json"),
-    JSON.stringify({ extends: "../../tsconfig.json", files: ["api.ts", "server.ts"], include: [] }),
+    JSON.stringify({ extends: "../../tsconfig.json", files: ["api.ts", "server.ts", "page.ts"], include: [] }),
   );
   const check = Bun.spawn(["bun", "x", "tsc", "--project", folder], { cwd: join(import.meta.dir, "..") });
   expect(await check.stdout.text()).toBe("");

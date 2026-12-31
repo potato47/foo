@@ -1014,6 +1014,25 @@ struct PluginMenuBarTests {
         await module.stop()
     }
 
+    @Test func `runs the example`() async throws {
+        let example = URL(filePath: #filePath).appending(path: "../../../../../examples/plugins/timer")
+            .standardizedFileURL
+        let plugin = try store.install(example)
+        #expect(plugin.problem == nil)
+        try store.setEnabled(true, plugin)
+        let icon = try #require(slot[PluginViewID(plugin: "timer", view: "main")])
+        try await wait { icon.browser.page.title == "倒计时" }
+        // Only a running timer shows its time.
+        #expect(icon.current == ("", "timer"))
+        _ = try await icon.browser.page.callJavaScript("document.getElementById('toggle').click()")
+        try await wait { ["25:00", "24:59"].contains(icon.current.title) }
+        _ = try await icon.browser.page.callJavaScript("document.getElementById('toggle').click()")
+        try await wait { icon.current.title.isEmpty }
+        // The next test begins with nothing.
+        _ = try await icon.browser.page.callJavaScript("localStorage.clear()")
+        await module.stop()
+    }
+
     @Test func `changes the icon`() async throws {
         let icon = try #require(slot[id])
         try await wait { icon.current.title == "5:00" }
