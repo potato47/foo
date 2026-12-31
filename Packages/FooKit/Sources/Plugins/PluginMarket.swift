@@ -107,16 +107,21 @@ final class PluginMarket {
         }
     }
 
+    /// Why some of them cannot be read.
+    func problems(of sources: [MarketSource]) -> [String] {
+        sources.compactMap { source in
+            self.sources.contents[source.id]?.problem.map { "\(self.sources.name(of: source)): \($0)" }
+        }
+    }
+
     /// Finds the source of a plugin. `name` is what a caller calls it.
     func source(of id: String, named name: String?) throws -> MarketSource {
         let candidates = sources.enabled.filter { name == nil || $0.id == name || sources.name(of: $0) == name }
         if let name, candidates.isEmpty { throw FooError.invalid(tr("There is no source “\(name)”.")) }
         let found = candidates.filter { sources.catalog($0.id)?[id] != nil }
         guard let source = found.first else {
-            let problems = candidates.compactMap { source in
-                sources.contents[source.id]?.problem.map { "\(sources.name(of: source)): \($0)" }
-            }
-            throw FooError.invalid(([tr("No source has a plugin “\(id)”.")] + problems).joined(separator: "\n"))
+            let lines = [tr("No source has a plugin “\(id)”.")] + problems(of: candidates)
+            throw FooError.invalid(lines.joined(separator: "\n"))
         }
         guard found.count == 1 else {
             let names = found.map { sources.name(of: $0) }.joined(separator: ", ")

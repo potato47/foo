@@ -157,7 +157,6 @@ exits "restart of an unknown plugin" 64 $foo plugin restart no.such.plugin
 exits "plugin that no source has" 64 $foo plugin install no.such.plugin
 exits "address without https" 64 $foo plugin install http://127.0.0.1/a.zip
 exits "removing an unknown plugin" 64 $foo plugin uninstall no.such.plugin
-exits "looks in the sources" 0 $foo plugin search --json
 mkdir $dir/$temporary
 print '{"id": "'$temporary'", "name": "E2E", "version": "1.0.0", "command": ["true"]}' > $dir/$temporary/plugin.json
 ditto -ck --keepParent $dir/$temporary $dir/plugin.zip

@@ -728,6 +728,17 @@ struct MarketCommandTests {
         await #expect(throws: RemoteError.self) { try await router.send(PluginUninstallCommand(plugin: "a")) }
     }
 
+    @Test func `says when A source cannot be read`() async throws {
+        #expect(try await router.send(PluginSearchCommand(text: nil)).isEmpty)
+        try await bench.publish(MarketBench.manifest("a", "1.0.0"))
+        let source = try await bench.sources.add(bench.index.absoluteString)
+        // As after a start without a network.
+        try bench.sources.setEnabled(false, source)
+        try bench.sources.setEnabled(true, source)
+        try bench.files.write("{", to: "web/index.json")
+        await #expect(throws: RemoteError.self) { try await router.send(PluginSearchCommand(text: nil)) }
+    }
+
     /// A folder of the user can be changed by any program, which could otherwise
     /// make use of what the user has allowed.
     @Test func `leaves what is on to the user`() async throws {

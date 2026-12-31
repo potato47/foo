@@ -135,7 +135,10 @@ public final class PluginsModule: FooModule {
         }
         router.handle(PluginSearchCommand.self) { [unowned self] command in
             await market.sources.refresh(olderThan: Self.freshness)
-            return market.search(command.text ?? "")
+            let found = market.search(command.text ?? ""), problems = market.problems(of: market.sources.enabled)
+            // Otherwise, it would look as if there were no such plugin.
+            guard !found.isEmpty || problems.isEmpty else { throw FooError.failed(problems.joined(separator: "\n")) }
+            return found
         }
         router.handle(PluginInstallCommand.self) { [unowned self] in try await install($0) }
         router.handle(PluginUpdateCommand.self) { [unowned self] in try await update($0.plugin) }
