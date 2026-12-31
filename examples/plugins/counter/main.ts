@@ -37,5 +37,6 @@ foo.interface({
   run: ({ by }) => set(count + by),
 });
 
-await foo.ready();
+// Before `ready`, because `foo plugin try` ends the program soon after it.
 console.log(`Counting from ${count}`);
+await foo.ready();
