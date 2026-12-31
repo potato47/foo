@@ -22,25 +22,25 @@ struct MarketView: View {
 
     var body: some View {
         Form {
-            Section {
-                LabeledContent {
-                    if !sources.enabled.isEmpty {
-                        Picker(tr("Source"), selection: Binding { source?.id } set: { actions.source = $0 }) {
-                            ForEach(sources.enabled) { Text(verbatim: sources.name(of: $0)).tag($0.id as String?) }
+            if let source {
+                Section {
+                    LabeledContent {
+                        Picker(tr("Source"), selection: Binding { source.id } set: { actions.source = $0 }) {
+                            ForEach(sources.enabled) { Text(verbatim: sources.name(of: $0)).tag($0.id) }
                         }
                         .labelsHidden()
                         .fixedSize()
+                        Button(tr("Manage…")) { actions.sheet = .sources }
+                    } label: {
+                        Text(tr("Source"))
+                        Text(verbatim: source.place).textSelection(.enabled)
                     }
-                    Button(tr("Manage…")) { actions.sheet = .sources }
-                } label: {
-                    Text(tr("Source"))
-                    if let source { Text(verbatim: source.place).textSelection(.enabled) }
-                }
-                if source != nil {
                     TextField(tr("Search"), text: $actions.search, prompt: Text(tr("Name or description")))
                 }
+                offers(source)
+            } else {
+                Section { noSource }
             }
-            if let source { offers(source) }
         }
         .formStyle(.grouped)
         .task(id: source) {
@@ -48,6 +48,21 @@ struct MarketView: View {
                 await sources.refresh(source).value
             }
         }
+    }
+
+    private var noSource: some View {
+        ContentUnavailableView {
+            Label(
+                sources.all.isEmpty ? tr("There are no sources yet") : tr("All sources are turned off"),
+                systemImage: "shippingbox",
+            )
+        } description: {
+            Text(tr("Plugins come from sources that you add: an address, or a folder with your own plugins."))
+        } actions: {
+            Button(sources.all.isEmpty ? tr("Add a Source") + "…" : tr("Manage…")) { actions.sheet = .sources }
+        }
+        // A form gives it only the width of a label.
+        .frame(maxWidth: .infinity)
     }
 
     @ViewBuilder private func offers(_ source: MarketSource) -> some View {
@@ -272,7 +287,9 @@ struct MarketSourcesEditor: View {
     var body: some View {
         VStack(spacing: 0) {
             Form {
-                Section(tr("Sources")) { ForEach(sources.all, content: row) }
+                if !sources.all.isEmpty {
+                    Section(tr("Sources")) { ForEach(sources.all, content: row) }
+                }
                 Section {
                     HStack {
                         TextField(
@@ -323,12 +340,10 @@ struct MarketSourcesEditor: View {
                     }
                 }
                 Spacer()
-                if source.id != MarketSource.official.id {
-                    Button(tr("Remove"), systemImage: "trash") { attempt { try sources.remove(source) } }
-                        .labelStyle(.iconOnly)
-                        .buttonStyle(.borderless)
-                        .help(tr("Remove"))
-                }
+                Button(tr("Remove"), systemImage: "trash") { attempt { try sources.remove(source) } }
+                    .labelStyle(.iconOnly)
+                    .buttonStyle(.borderless)
+                    .help(tr("Remove"))
             }
         }
     }

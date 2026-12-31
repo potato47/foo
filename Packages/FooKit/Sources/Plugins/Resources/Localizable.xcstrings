@@ -89,6 +89,17 @@
         }
       }
     },
+    "Add a Source" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "添加源"
+          }
+        }
+      }
+    },
     "Add a folder or a zip file" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -107,6 +118,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "地址"
+          }
+        }
+      }
+    },
+    "All sources are turned off" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "所有插件源都已停用"
           }
         }
       }
@@ -859,13 +881,13 @@
         }
       }
     },
-    "Plugins of Foo" : {
+    "Plugins come from sources that you add: an address, or a folder with your own plugins." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Foo 官方插件"
+            "value" : "插件来自你添加的源，可以是一个网址，或存放你自己的插件的文件夹。"
           }
         }
       }
@@ -1420,6 +1442,17 @@
         }
       }
     },
+    "There are no sources yet" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "还没有插件源"
+          }
+        }
+      }
+    },
     "There are only previews so far." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1471,6 +1504,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "缺少 plugin.json。"
+          }
+        }
+      }
+    },
+    "There is no source of plugins. Only the user can add one, in Foo › Settings › Plugins › Market." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "还没有插件源，只能由用户在 Foo ›“设置”›“插件”›“市场”中添加。"
           }
         }
       }

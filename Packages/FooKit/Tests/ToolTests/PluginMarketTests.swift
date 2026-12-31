@@ -32,7 +32,6 @@ final class MarketBench {
         files = try TemporaryFolder()
         store = plugins.store(foo: foo)
         sources = MarketSources(storage: secrets, foo: foo, schemes: ["file"])
-        try sources.setEnabled(false, .official)
         var open: () -> Void = {}
         module = PluginsModule(store: store, sources: sources) { open() }
         try module.register(with: plugins.router, settings: plugins.settings())
@@ -139,10 +138,10 @@ struct MarketCatalogTests {
         ))
     }
 
-    /// As `scripts/build.ts` of the official source writes it.
-    @Test func `reads the index of the official source`() throws {
+    /// As the script of a repository writes it, with members that Foo does not know.
+    @Test func `reads an index from A repository`() throws {
         let json = #"""
-        { "format": 1, "name": "Foo 官方插件", "plugins": [{
+        { "format": 1, "name": "Plugins", "plugins": [{
           "id": "timer", "homepage": "https://github.com/potato47/foo-plugins/tree/main/plugins/timer",
           "versions": [{
             "manifest": {
@@ -155,7 +154,11 @@ struct MarketCatalogTests {
           }]
         }] }
         """#
-        let catalog = try MarketCatalog(index: Data(json.utf8), from: MarketSource.official.url, foo: "0.6.0")
+        let catalog = try MarketCatalog(
+            index: Data(json.utf8),
+            from: #require(URL(string: "https://example.com/index.json")),
+            foo: "0.6.0",
+        )
         #expect(catalog["timer"]?.best(for: "0.6.0")?.manifest?.permissions == [.ui])
     }
 
@@ -420,10 +423,9 @@ struct MarketSourcesTests {
             await #expect(throws: (any Error).self, "\(wrong)") { try await bench.sources.add(wrong) }
         }
         let again = MarketSources(storage: bench.secrets, foo: "0.6.0", schemes: ["file"])
-        #expect(again.all.map(\.id) == [MarketSource.official.id, web.id, mine.id] && again.enabled == [web, mine])
+        #expect(again.all == [web, mine])
         try again.remove(web)
-        try again.remove(.official)
-        #expect(again.all.count == 2)
+        #expect(again.all == [mine])
     }
 
     @Test func `keeps the last catalog when A source fails`() async throws {
@@ -440,9 +442,9 @@ struct MarketSourcesTests {
         #expect(bench.sources.contents[web.id]?.problem?.contains("5") == true)
     }
 
-    /// The one of Foo has to be reachable like all others.
-    @Test func `the official source is an address`() {
-        #expect(MarketSource.official.url.scheme == "https" && !MarketSource.official.isFolder)
+    /// Foo asks no server that the user has not chosen.
+    @Test func `begins without any`() {
+        #expect(MarketSources(storage: MemoryStorage()).all.isEmpty)
     }
 }
 
@@ -738,9 +740,11 @@ struct MarketCommandTests {
     }
 
     @Test func `says when A source cannot be read`() async throws {
-        #expect(try await router.send(PluginSearchCommand(text: nil)).isEmpty)
+        // Neither when there is none.
+        await #expect(throws: RemoteError.self) { try await router.send(PluginSearchCommand(text: nil)) }
         try await bench.publish(MarketBench.manifest("a", "1.0.0"))
         let source = try await bench.sources.add(bench.index.absoluteString)
+        #expect(try await router.send(PluginSearchCommand(text: "nothing")).isEmpty)
         // As after a start without a network.
         try bench.sources.setEnabled(false, source)
         try bench.sources.setEnabled(true, source)

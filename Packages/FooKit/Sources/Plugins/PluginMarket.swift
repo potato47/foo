@@ -88,9 +88,19 @@ final class PluginMarket {
 
     // MARK: Command line
 
+    /// The user begins without any, which is not the same as finding nothing.
+    private func usedSources() throws -> [MarketSource] {
+        guard !sources.enabled.isEmpty else {
+            throw FooError.failed(tr(
+                "There is no source of plugins. Only the user can add one, in Foo › Settings › Plugins › Market.",
+            ))
+        }
+        return sources.enabled
+    }
+
     /// What the sources offer, for `foo plugin search`.
-    func search(_ text: String) -> [PluginListing] {
-        sources.enabled.flatMap { source -> [PluginListing] in
+    func search(_ text: String) throws -> [PluginListing] {
+        try usedSources().flatMap { source -> [PluginListing] in
             (sources.catalog(source.id)?.plugins ?? []).filter { $0.matches(text) }.map { plugin in
                 let best = plugin.best(for: store.foo)
                 let latest = plugin.releases.first { !$0.version.isPreview } ?? plugin.releases[0]
@@ -116,7 +126,7 @@ final class PluginMarket {
 
     /// Finds the source of a plugin. `name` is what a caller calls it.
     func source(of id: String, named name: String?) throws -> MarketSource {
-        let candidates = sources.enabled.filter { name == nil || $0.id == name || sources.name(of: $0) == name }
+        let candidates = try usedSources().filter { name == nil || $0.id == name || sources.name(of: $0) == name }
         if let name, candidates.isEmpty { throw FooError.invalid(tr("There is no source “\(name)”.")) }
         let found = candidates.filter { sources.catalog($0.id)?[id] != nil }
         guard let source = found.first else {

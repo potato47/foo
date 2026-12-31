@@ -150,10 +150,9 @@ final class PluginBench {
 }
 
 extension PluginsModule {
-    /// Without any source that needs the network.
+    /// Without any source.
     convenience init(store: PluginStore, openSettings: @escaping () -> Void = {}) {
         let sources = MarketSources(storage: MemoryStorage(), foo: store.foo, schemes: ["file"])
-        try! sources.setEnabled(false, .official)
         self.init(store: store, sources: sources, openSettings: openSettings)
     }
 }

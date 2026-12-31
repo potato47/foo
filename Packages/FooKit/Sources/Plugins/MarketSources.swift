@@ -4,11 +4,6 @@ import Observation
 
 /// A place with plugins: the address of an `index.json`, or a folder of the user.
 nonisolated struct MarketSource: Codable, Hashable, Identifiable {
-    /// The one of Foo itself. Its plugins are in a repository of their own, and
-    /// every release contains the whole index, like the feed with the updates of
-    /// Foo. A website would depend on a domain that may expire.
-    static let official = Self(id: "https://github.com/potato47/foo-plugins/releases/latest/download/index.json")
-
     /// An address, or an absolute path.
     let id: String
     var isEnabled = true
@@ -22,7 +17,7 @@ nonisolated struct MarketSource: Codable, Hashable, Identifiable {
     }
 }
 
-/// The sources of the user and what they offer.
+/// The sources of the user and what they offer. There are none at first.
 ///
 /// Only the settings window adds one, because a source decides which code will
 /// run. They are in the keychain, because any program can write to a file.
@@ -36,7 +31,7 @@ final class MarketSources {
         var date: Date?
     }
 
-    private(set) var all: [MarketSource] = [.official]
+    private(set) var all: [MarketSource] = []
     private(set) var contents: [String: Contents] = [:]
 
     @ObservationIgnored private let saved: PluginSecrets<[MarketSource]>
@@ -46,7 +41,7 @@ final class MarketSources {
 
     /// `schemes` is only different in tests, which need no network.
     init(storage: any SecretStorage, foo: PluginVersion = .foo, schemes: Set<String> = ["https"]) {
-        saved = PluginSecrets(storage, empty: [.official])
+        saved = PluginSecrets(storage, empty: [])
         self.foo = foo
         self.schemes = schemes
         load()
@@ -68,8 +63,7 @@ final class MarketSources {
 
     func name(of source: MarketSource) -> String {
         contents[source.id]?.catalog?.name
-            ?? (source == .official ? tr("Plugins of Foo") : source.isFolder
-                ? source.url.lastPathComponent : source.url.host() ?? source.id)
+            ?? (source.isFolder ? source.url.lastPathComponent : source.url.host() ?? source.id)
     }
 
     func catalog(_ id: String) -> MarketCatalog? {
@@ -99,7 +93,6 @@ final class MarketSources {
     }
 
     func remove(_ source: MarketSource) throws {
-        guard source.id != MarketSource.official.id else { return }
         try change { all in all.removeAll { $0.id == source.id } }
         contents[source.id] = nil
     }
