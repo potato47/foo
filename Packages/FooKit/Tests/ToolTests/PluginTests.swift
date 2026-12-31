@@ -1055,8 +1055,7 @@ struct PluginMenuBarTests {
         func webView(in view: NSView?) -> WKWebView? {
             (view as? WKWebView) ?? view?.subviews.lazy.compactMap { webView(in: $0) }.first
         }
-        let window = NSApp.windows.first { $0.title.hasSuffix("Mini") && webView(in: $0.contentView) != nil }
-        let page = try #require(webView(in: window?.contentView))
+        let page = try #require(webView(in: icon.browser.window?.contentView))
         let pid = try #require(page.value(forKey: "_webProcessIdentifier") as? Int32)
         try #require(pid > 0)
         icon.label = .init()
@@ -1064,6 +1063,9 @@ struct PluginMenuBarTests {
         // Only the page sets it.
         try await wait { icon.current.title == "5:00" }
         #expect(icon.browser.problem == nil)
+        // It does not try again and again.
+        try kill(#require(page.value(forKey: "_webProcessIdentifier") as? Int32), SIGKILL)
+        try await wait { icon.browser.problem != nil }
         await module.stop()
     }
 

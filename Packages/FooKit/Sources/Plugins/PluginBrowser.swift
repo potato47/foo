@@ -43,7 +43,8 @@ final class PluginBrowser {
                     for try await _ in events {}
                     return
                 } catch WebPage.NavigationError.webContentProcessTerminated {
-                    await self?.recover()
+                    // Does not wait, because the process may end again while the page loads.
+                    Task { await self?.recover() }
                 } catch {
                     // Whoever has loaded the page handles the others.
                 }

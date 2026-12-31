@@ -67,6 +67,11 @@
         update();
       }
 
+      // Replacing the text of a button between press and release would lose the click.
+      function write(element, text) {
+        if (element.textContent !== text) element.textContent = text;
+      }
+
       function update() {
         const left = Math.max(0, state.end ? state.end - Date.now() : state.left);
         if (state.end && left === 0) {
@@ -76,8 +81,8 @@
         }
         const seconds = Math.ceil(left / 1000);
         const text = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
-        time.textContent = text;
-        toggle.textContent = state.end ? "暂停" : "开始";
+        write(time, text);
+        write(toggle, state.end ? "暂停" : "开始");
         minutes.disabled = Boolean(state.end);
         // Without a title, only the icon stays.
         const title = state.end ? text : undefined;

@@ -68,8 +68,10 @@ public final class StatusItemPanel: NSObject {
         isShowingMenu = true
         button.highlight(true)
         // Returns when the menu has closed.
-        let bottom = button.isFlipped ? button.bounds.maxY : button.bounds.minY
-        menu.popUp(positioning: nil, at: CGPoint(x: button.bounds.minX, y: bottom), in: button)
+        // Like the panel. A menu that touches the menu bar scrolls, and hides its first item.
+        let icon = button.window?.convertToScreen(button.convert(button.bounds, to: nil)) ?? .zero
+        let limit = button.window?.screen?.visibleFrame.maxY ?? icon.minY
+        menu.popUp(positioning: nil, at: CGPoint(x: icon.minX, y: min(icon.minY, limit) - 6), in: nil)
         button.highlight(false)
         isShowingMenu = false
         item.expandedInterfaceSession?.cancel()
