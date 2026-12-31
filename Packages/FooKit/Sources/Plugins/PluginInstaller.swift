@@ -38,7 +38,7 @@ final class PluginInstaller {
 
     /// `approving` are the plugins that the user has just agreed to. All others
     /// stay off, or have to be turned on again.
-    func perform(_ plan: MarketPlan, approving: Set<String> = []) async throws {
+    func perform(_ plan: MarketPlan, approving: [PluginManifest] = []) async throws {
         try await exclusively { folder in
             var packages: [Package] = []
             for step in plan.steps {
@@ -105,7 +105,7 @@ final class PluginInstaller {
         let record: PluginStore.Trust
     }
 
-    private func exchange(_ packages: [Package], approving: Set<String>, in work: URL) async throws {
+    private func exchange(_ packages: [Package], approving: [PluginManifest], in work: URL) async throws {
         let ids = Set(packages.map(\.id))
         // Nothing gets worse for a plugin that has not worked before either.
         let running = ids.filter { store.active[$0]?.service.state == .running }

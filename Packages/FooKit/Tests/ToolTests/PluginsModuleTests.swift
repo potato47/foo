@@ -124,7 +124,8 @@ struct PluginsModuleTests {
         try write("echo second; echo third; exit 3")
         await #expect { try await router.send(restart) }
             throws: { ($0 as? RemoteError)?.message.contains("3") == true }
-        #expect(try await router.send(PluginLogCommand(plugin: "new", lines: 2)).text == "second\nthird")
+        // The next attempt may already have written its first line.
+        #expect(try await router.send(PluginLogCommand(plugin: "new", lines: 3)).text.contains("second\nthird"))
 
         try project.write("{", to: "plugin.json")
         let new = try #require(await router.send(PluginStatusCommand()).first { $0.id == "new" })

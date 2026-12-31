@@ -50,7 +50,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return actions
         }
         let bun = BunModule()
-        plugins = PluginsModule(api: PluginAPI(router: router), bun: bun.runtime) {
+        plugins = PluginsModule(api: PluginAPI(router: router), bun: bun.runtime) { [unowned self] in
+            statusItem.close()
             SettingsWindow.show(page: "plugins")
         }
         let remoteUI = RemoteUIModule(

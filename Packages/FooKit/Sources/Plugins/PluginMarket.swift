@@ -67,6 +67,25 @@ final class PluginMarket {
         return await (try? PluginPackage.digest(of: folder, asCopy: true)) != origin.digest
     }
 
+    enum Offer: Equatable {
+        case install, update, installed
+        /// Something else has this id.
+        case elsewhere
+        case unavailable(String)
+    }
+
+    /// What the user can do with a plugin of a source.
+    func offer(_ plugin: MarketCatalog.Plugin, from source: MarketSource) -> Offer {
+        if store.taken.contains(plugin.id) {
+            guard store.origin(of: plugin.id)?.source == source.id else { return .elsewhere }
+            return planner.update(for: plugin.id) == nil ? .installed : .update
+        }
+        if plugin.best(for: store.foo) != nil { return .install }
+        let latest = plugin.releases.first { !$0.version.isPreview }
+        // The details offer previews.
+        return .unavailable(latest?.obstacle(in: store.foo)?.explanation ?? tr("There are only previews so far."))
+    }
+
     // MARK: Command line
 
     /// What the sources offer, for `foo plugin search`.

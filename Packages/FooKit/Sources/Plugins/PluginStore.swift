@@ -155,12 +155,23 @@ final class PluginStore {
 
     /// Turns on a plugin together with everything that it needs. The user has
     /// agreed to all of them.
-    func enable(_ ids: Set<String>) throws {
-        for plugin in installed {
-            guard let manifest = plugin.manifest, ids.contains(manifest.id) else { continue }
-            try approvals.set(approval(for: manifest, plugin.folder), for: manifest.id)
+    func enable(_ agreed: [PluginManifest]) throws {
+        // Something may have changed while the user was reading. Then nothing is turned on.
+        let plugins = try agreed.map { manifest in
+            guard let plugin = installed.first(where: { $0.manifest == manifest }) else {
+                throw FooError.failed(tr("“\(manifest.name)” has changed. Turn it on again."))
+            }
+            return (manifest, plugin.folder)
         }
-        update()
+        defer { update() }
+        for (manifest, folder) in plugins {
+            try approvals.set(approval(for: manifest, folder), for: manifest.id)
+        }
+    }
+
+    /// Whether the user has read the same before.
+    func hasAgreed(to manifest: PluginManifest) -> Bool {
+        approvals[manifest.id]?.asksTheSame(as: .init(manifest, folder: "", digest: nil)) == true
     }
 
     private func approval(for manifest: PluginManifest, _ folder: URL) -> PluginApprovals.Approval {
@@ -229,7 +240,7 @@ final class PluginStore {
 
     /// Runs `body` while none of these plugins does, and then starts them again.
     /// `approving` are those that the user has agreed to as they are afterwards.
-    func exchange(_ ids: Set<String>, approving: Set<String> = [], _ body: () throws -> Void) async throws {
+    func exchange(_ ids: Set<String>, approving: [PluginManifest] = [], _ body: () throws -> Void) async throws {
         paused.formUnion(ids)
         update()
         for id in ids {
@@ -248,13 +259,11 @@ final class PluginStore {
     func uninstall(_ plugin: InstalledPlugin, deletingData: Bool) async throws {
         let id = plugin.manifest?.id ?? plugin.id, manager = FileManager.default
         try await exchange([id]) {
-            if isLink(plugin.folder) {
-                try manager.removeItem(at: plugin.folder)
-            } else if origins[id] != nil {
-                try PluginPackage.remove(plugin.folder)
-            } else {
-                // Maybe the only copy that the author has.
-                try manager.trashItem(at: plugin.folder, resultingItemURL: nil)
+            switch owner(of: plugin) {
+            case .foo: try PluginPackage.remove(plugin.folder)
+            case .link: try manager.removeItem(at: plugin.folder)
+            // Maybe the only copy that the author has.
+            case .user: try manager.trashItem(at: plugin.folder, resultingItemURL: nil)
             }
             try setTrust(.init(), for: id)
         }
@@ -263,6 +272,26 @@ final class PluginStore {
         if deletingData, manager.fileExists(atPath: storage.data.path(percentEncoded: false)) {
             try manager.trashItem(at: storage.data, resultingItemURL: nil)
         }
+    }
+
+    enum Owner {
+        /// Foo has copied the files.
+        case foo
+        /// The files are somewhere else.
+        case link
+        /// Somebody has put them into the folder of Foo.
+        case user
+    }
+
+    func owner(of plugin: InstalledPlugin) -> Owner {
+        if isLink(plugin.folder) { return .link }
+        return origins[plugin.manifest?.id ?? plugin.id] == nil ? .user : .foo
+    }
+
+    func hasData(_ plugin: InstalledPlugin) -> Bool {
+        let data = PluginStorage(of: plugin.manifest?.id ?? plugin.id, in: support).data
+        return (try? FileManager.default.contentsOfDirectory(atPath: data.path(percentEncoded: false)))?
+            .isEmpty == false
     }
 
     private func isLink(_ folder: URL) -> Bool {

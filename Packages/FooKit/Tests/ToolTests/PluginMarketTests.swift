@@ -97,11 +97,7 @@ final class MarketBench {
 
     /// Updates like the user, who has agreed to everything.
     func update(_ ids: String...) async throws {
-        let plan = try market.planner.update(ids)
-        try await market.installer.perform(
-            plan,
-            approving: plan.needed.union(plan.steps.map(\.id).filter(store.on.contains)),
-        )
+        try await market.perform(market.updating(ids))
     }
 
     /// Nothing may be left, neither a plugin nor a file that was waiting.
@@ -439,7 +435,10 @@ struct PluginInstallerTests {
         #expect(store.origin(of: "lib")?.source == web.id && store.origin(of: "b")?.source == mine.id)
 
         // Together with what it needs.
-        try store.enable(Set(bench.market.planner.missing(toRun: "a").map(\.id)))
+        let question = bench.market.turningOn("a")
+        #expect(question.entries.map(\.id) == ["a", "lib"] && question.warnings.isEmpty)
+        #expect(question.entries.map(\.place) == ["Web", "Web"])
+        try await bench.market.perform(question)
         #expect(store.on == ["a", "lib"])
         try await #require(store.services["a"]).firstStart()
         try store.enable("b")
@@ -536,9 +535,50 @@ struct PluginInstallerTests {
         try store.enable("a")
         try await bench.publish(MarketBench.manifest("a", "1.1.0", permissions: ["app"]))
         await bench.market.check()
+        let question = try bench.market.updating(["a"])
+        #expect(question.entries.map(\.isNew) == [true] && question.entries.map(\.isOn) == [true])
+        #expect(question.entries[0].replaced == "1.0.0")
         // Without an answer of the user, it does not run.
         try await bench.market.installer.perform(bench.market.planner.update(["a"]))
         #expect(store.on.isEmpty && store.changed == ["a"] && store.active.isEmpty)
+        await store.stop()
+    }
+
+    @Test func `says what the user can do`() async throws {
+        for id in ["a", "b", "c"] {
+            try await bench.publish(MarketBench.manifest(id, "1.0.0"))
+        }
+        try await bench.publish(MarketBench.manifest("later", "1.0.0", foo: "0.9.0"))
+        try await bench.publish(MarketBench.manifest("preview", "1.0.0-beta.1"))
+        let source = try await bench.sources.add(bench.index.absoluteString)
+        try await bench.install("a", from: source)
+        try await bench.install("b", from: source)
+        try bench.write(MarketBench.manifest("c", "1.0.0"))
+        _ = try store.install(URL(filePath: bench.folder).appending(path: "c"))
+        try await bench.publish(MarketBench.manifest("b", "1.1.0", requires: ["d": "1.0.0"]))
+        try await bench.publish(MarketBench.manifest("d", "1.0.0"))
+        await bench.market.check()
+        func offer(_ id: String) throws -> PluginMarket.Offer {
+            try bench.market.offer(#require(bench.sources.catalog(source.id)?[id]), from: source)
+        }
+        #expect(try offer("a") == .installed && offer("b") == .update && offer("c") == .elsewhere)
+        #expect(try offer("d") == .install)
+        for id in ["later", "preview"] {
+            guard case .unavailable = try offer(id) else {
+                Issue.record("\(id)")
+                continue
+            }
+        }
+
+        // Nothing starts that was off, neither the plugin nor what it needs now.
+        try await bench.update("b")
+        #expect(store.on.isEmpty && store.taken == ["a", "b", "c", "d"])
+        let question = bench.market.turningOn("b")
+        // What the user has read is no longer there.
+        try await bench.market.installer.uninstall(#require(store.installed.first { $0.id == "d" }))
+        await #expect(throws: FooError.self) { try await bench.market.perform(question) }
+        #expect(store.on.isEmpty && !bench.market.turningOn("b").warnings.isEmpty)
+        #expect(store.owner(of: store.installed[0]) == .foo && store.owner(of: store.installed[2]) == .link)
         await store.stop()
     }
 
@@ -557,7 +597,7 @@ struct PluginInstallerTests {
         try await wait { if case .failed = service.state { true } else { false } }
         #expect(bench.plugins.starts("a").count == 1)
 
-        try await bench.market.installer.perform(bench.market.planner.reinstall("a"), approving: ["a"])
+        try await bench.market.perform(bench.market.reinstalling("a"))
         try await #require(store.services["a"]).firstStart()
 
         // Without the origin, the user has to agree again.

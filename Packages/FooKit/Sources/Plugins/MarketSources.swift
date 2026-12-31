@@ -4,8 +4,10 @@ import Observation
 
 /// A place with plugins: the address of an `index.json`, or a folder of the user.
 nonisolated struct MarketSource: Codable, Hashable, Identifiable {
-    /// The one of Foo itself. Its plugins are in a repository of their own.
-    static let official = Self(id: "https://potato47.github.io/foo-plugins/index.json")
+    /// The one of Foo itself. Its plugins are in a repository of their own, and
+    /// every release contains the whole index, like the feed with the updates of
+    /// Foo. A website would depend on a domain that may expire.
+    static let official = Self(id: "https://github.com/potato47/foo-plugins/releases/latest/download/index.json")
 
     /// An address, or an absolute path.
     let id: String

@@ -14,7 +14,8 @@ public final class PluginsModule: FooModule {
     let store: PluginStore
     let host: PluginHost
     let market: PluginMarket
-    private let openSettings: () -> Void
+    private let settings: SettingsStore
+    let openSettings: () -> Void
     private let runner = PluginCommands()
     /// Runs after `commands` has changed.
     public var commandsDidChange: () -> Void = {}
@@ -34,8 +35,14 @@ public final class PluginsModule: FooModule {
         )
     }
 
-    init(store: PluginStore, sources: MarketSources, openSettings: @escaping () -> Void = {}) {
+    init(
+        store: PluginStore,
+        sources: MarketSources,
+        settings: SettingsStore = .shared,
+        openSettings: @escaping () -> Void = {},
+    ) {
         self.store = store
+        self.settings = settings
         self.openSettings = openSettings
         market = PluginMarket(store: store, sources: sources)
         host = PluginHost(store: store, openSettings: openSettings)
@@ -73,12 +80,12 @@ public final class PluginsModule: FooModule {
 
     public var settingsPane: SettingsPane? {
         SettingsPane(id: id, title: tr("Plugins"), symbol: "puzzlepiece.extension.fill", tint: .indigo) { [self] in
-            PluginsSettings(store: store)
+            PluginsSettings(market: market, settings: settings)
         }
     }
 
     /// Looks for updates from now on.
-    public func startChecking(_ settings: SettingsStore = .shared) {
+    public func startChecking() {
         market.startChecking(settings)
     }
 
@@ -283,12 +290,33 @@ private struct PluginsPanelSection: View {
 
     var body: some View {
         let commands = module.commands.filter(\.isInMenu)
-        if !commands.isEmpty {
+        if !commands.isEmpty || notice != nil {
             PanelCard(tr("Plugins")) {
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 3), spacing: 12) {
-                    ForEach(commands) { PanelButton($0) }
+                if !commands.isEmpty {
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 3), spacing: 12) {
+                        ForEach(commands) { PanelButton($0) }
+                    }
+                }
+                if let notice {
+                    Button(action: module.openSettings) {
+                        Label { Text(verbatim: notice.text) } icon: {
+                            Image(systemName: notice.symbol).foregroundStyle(notice.color)
+                        }
+                        .font(.callout)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(.rect)
+                    }
+                    .buttonStyle(PanelButtonStyle())
                 }
             }
         }
+    }
+
+    /// Here instead of in a window of its own, which could end up in a recording.
+    private var notice: (text: String, symbol: String, color: Color)? {
+        let stopped = module.store.obstacles.count
+        if stopped > 0 { return (tr("Plugins that cannot run: \(stopped)"), "exclamationmark.triangle.fill", .orange) }
+        let updates = module.market.updates.count
+        return updates > 0 ? (tr("Updates for plugins: \(updates)"), "arrow.down.circle", .accentColor) : nil
     }
 }

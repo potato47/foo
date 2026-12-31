@@ -4,25 +4,226 @@ import FooCore
 import FooProtocol
 import FooUI
 import SwiftUI
+import UniformTypeIdentifiers
+
+/// What the user does in the settings, for both of its pages.
+@Observable
+final class PluginActions {
+    enum Sheet: Identifiable {
+        case question(PluginQuestion)
+        case details(MarketCatalog.Plugin, MarketSource)
+        case sources
+
+        var id: String {
+            switch self {
+            case let .question(question): question.id.uuidString
+            case let .details(plugin, source): "\(source.id) \(plugin.id)"
+            case .sources: "sources"
+            }
+        }
+    }
+
+    /// Something that ends a program. Kept until the next one, because the
+    /// question shows its name while it fades out.
+    struct Ending {
+        let plugin: InstalledPlugin
+        let isUninstall: Bool
+
+        var name: String {
+            plugin.manifest?.name ?? plugin.id
+        }
+    }
+
+    let market: PluginMarket
+    var sheet: Sheet?
+    private(set) var ending: Ending?
+    var isEnding = false
+    @ObservationIgnored private var task: Task<Void, Never>?
+
+    init(market: PluginMarket) {
+        self.market = market
+    }
+
+    func ask(_ question: () throws -> PluginQuestion) {
+        do { sheet = try .question(question()) } catch { Toast.showError(error.localizedDescription) }
+    }
+
+    func end(_ plugin: InstalledPlugin, isUninstall: Bool) {
+        ending = Ending(plugin: plugin, isUninstall: isUninstall)
+        isEnding = true
+    }
+
+    /// Goes on when the window closes.
+    func run(_ body: @escaping () async throws -> Void) {
+        task = Task {
+            do { try await body() } catch {
+                if !FooError.isCancellation(error) { Toast.showError(error.localizedDescription) }
+            }
+        }
+    }
+
+    func cancel() {
+        task?.cancel()
+    }
+
+    func install(_ id: String, _ version: PluginVersion? = nil, from source: MarketSource) {
+        run { [market] in try await market.installer.perform(market.planner.install(id, version, from: source.id)) }
+    }
+
+    /// Folders and zip files.
+    func add(_ files: [URL]) {
+        run { [market] in
+            for file in files {
+                if try file.resourceValues(forKeys: [.isDirectoryKey]).isDirectory == true {
+                    _ = try market.store.install(file)
+                } else {
+                    _ = try await market.installer.install(archive: file)
+                }
+            }
+        }
+    }
+}
 
 struct PluginsSettings: View {
-    let store: PluginStore
-    @State private var isConfirming = false
-    /// The plugin that the user is about to turn on. Kept until the next one,
-    /// because the question shows its name while it fades out.
-    @State private var candidate: InstalledPlugin?
+    private enum Page {
+        case installed, market
+    }
+
+    let settings: SettingsStore
+    @State private var actions: PluginActions
+    @State private var page = Page.installed
+
+    init(market: PluginMarket, settings: SettingsStore) {
+        self.settings = settings
+        _actions = State(initialValue: PluginActions(market: market))
+    }
 
     var body: some View {
-        Form {
-            Section {
-                ForEach(store.installed) { plugin in
-                    PluginRow(plugin: plugin, store: store) {
-                        candidate = plugin
-                        isConfirming = true
+        VStack(spacing: 0) {
+            Picker(tr("Page"), selection: $page) {
+                Text(tr("Installed")).tag(Page.installed)
+                Text(tr("Market")).tag(Page.market)
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .fixedSize()
+            .padding(.top, 14)
+            if actions.market.installer.isBusy { WorkBar(actions: actions).padding(.top, 10) }
+            switch page {
+            case .installed: InstalledPlugins(actions: actions, settings: settings)
+            case .market: MarketView(actions: actions)
+            }
+        }
+        .sheet(item: $actions.sheet) { sheet in
+            switch sheet {
+            case let .question(question):
+                PluginQuestionView(question: question, bun: actions.market.store.bun) {
+                    actions.run { [market = actions.market] in try await market.perform(question) }
+                }
+            case let .details(plugin, source): MarketDetails(plugin: plugin, source: source, actions: actions)
+            case .sources: MarketSourcesEditor(sources: actions.market.sources)
+            }
+        }
+        .confirmationDialog(endingTitle, isPresented: $actions.isEnding, presenting: actions.ending) { ending in
+            if ending.isUninstall {
+                Button(tr("Uninstall"), role: .destructive) { uninstall(ending.plugin, deletingData: false) }
+                if actions.market.store.hasData(ending.plugin) {
+                    Button(tr("Uninstall and Delete Data"), role: .destructive) {
+                        uninstall(ending.plugin, deletingData: true)
                     }
                 }
+            } else {
+                Button(tr("Turn Off")) { actions.market.store.turnOff(ending.plugin) }
+            }
+            Button(tr("Cancel"), role: .cancel) {}
+        } message: { ending in
+            Text(verbatim: consequences(of: ending))
+        }
+    }
+
+    private var endingTitle: String {
+        let name = actions.ending?.name ?? ""
+        return actions.ending?.isUninstall == true ? tr("Uninstall “\(name)”?") : tr("Turn off “\(name)”?")
+    }
+
+    private func uninstall(_ plugin: InstalledPlugin, deletingData: Bool) {
+        actions.run { [market = actions.market] in
+            try await market.installer.uninstall(plugin, deletingData: deletingData)
+        }
+    }
+
+    private func consequences(of ending: PluginActions.Ending) -> String {
+        let market = actions.market
+        var lines: [String] = []
+        let others = market.planner.dependents(of: ending.plugin.manifest?.id ?? ending.plugin.id)
+        if !others.isEmpty {
+            let names = others.formatted(.list(type: .and).locale(Localization.shared.locale))
+            lines.append(tr("These need it and stop as well: \(names)"))
+        }
+        if ending.isUninstall {
+            switch market.store.owner(of: ending.plugin) {
+            case .foo: break
+            case .link: lines.append(tr("Its folder stays where it is."))
+            case .user: lines.append(tr("Its folder moves to the Trash."))
+            }
+            if market.store.hasData(ending.plugin) {
+                lines.append(tr("What it has saved stays, unless you delete it as well. It then moves to the Trash."))
+            }
+        }
+        return lines.joined(separator: "\n")
+    }
+}
+
+/// What Foo does at the moment.
+private struct WorkBar: View {
+    let actions: PluginActions
+
+    var body: some View {
+        HStack(spacing: 10) {
+            if let work = actions.market.installer.work {
+                ProgressView(value: min(max(work.progress, 0), 1)) {
+                    Text(tr("Getting “\(work.id)”…")).font(.callout)
+                }
+                Button(tr("Cancel"), action: actions.cancel)
+            } else {
+                ProgressView().controlSize(.small)
+            }
+        }
+        .padding(.horizontal, 24)
+    }
+}
+
+private struct InstalledPlugins: View {
+    let actions: PluginActions
+    let settings: SettingsStore
+    @State private var isTargeted = false
+
+    private var store: PluginStore {
+        actions.market.store
+    }
+
+    var body: some View {
+        let updates = actions.market.updates
+        Form {
+            if updates.count > 1 {
+                Section {
+                    LabeledContent(tr("There are updates for \(updates.count) plugins.")) {
+                        Button(tr("Update All…")) {
+                            actions.ask { try actions.market.updating(updates.keys.sorted()) }
+                        }
+                        .disabled(actions.market.installer.isBusy)
+                    }
+                }
+            }
+            Section {
+                ForEach(store.installed) { plugin in
+                    PluginRow(
+                        plugin: plugin, actions: actions,
+                        update: updates[plugin.manifest?.id ?? plugin.id]?.version,
+                    )
+                }
                 if store.installed.isEmpty {
-                    Text(tr("There are no plugins in the folder.")).foregroundStyle(.secondary)
+                    Text(tr("There are no plugins yet.")).foregroundStyle(.secondary)
                 }
             } footer: {
                 Text(tr(
@@ -35,33 +236,48 @@ struct PluginsSettings: View {
                 Section { BunStatus(bun: store.bun) }
             }
             Section {
+                LabeledContent {
+                    Button(tr("Choose…"), action: chooseFiles).disabled(actions.market.installer.isBusy)
+                } label: {
+                    Text(tr("Add a folder or a zip file"))
+                    Text(
+                        tr(
+                            "You can also drag it here. A folder stays in its place, so that you can go on working on it.",
+                        ),
+                    )
+                }
                 LabeledContent(tr("Folder")) {
                     Button(tr("Show in Finder")) { NSWorkspace.shared.open(store.folder) }
                     Button(tr("Reload"), action: store.reload)
+                }
+                Toggle(isOn: settings.binding(.checksPluginUpdates)) {
+                    HStack {
+                        Text(tr("Check for updates every day"))
+                        Spacer()
+                        Button(tr("Check Now")) { actions.run { [market = actions.market] in await market.check() } }
+                    }
                 }
             }
         }
         .formStyle(.grouped)
         .onAppear(perform: store.reload)
-        .confirmationDialog(
-            tr("Turn on “\(candidate?.manifest?.name ?? "")”?"), isPresented: $isConfirming, presenting: candidate,
-        ) { plugin in
-            Button(tr("Turn On")) { store.change(plugin, isEnabled: true) }
-            Button(tr("Cancel"), role: .cancel) {}
-        } message: { plugin in
-            Text(verbatim: question(plugin.manifest))
+        .dropDestination(for: URL.self) { files, _ in
+            actions.add(files.filter(\.isFileURL))
+            return true
+        } isTargeted: { isTargeted = $0 }
+        .overlay {
+            if isTargeted {
+                RoundedRectangle(cornerRadius: 12).strokeBorder(.tint, lineWidth: 3).padding(6).allowsHitTesting(false)
+            }
         }
     }
 
-    /// Everything that the user agrees to.
-    private func question(_ manifest: PluginManifest?) -> String {
-        guard let manifest else { return "" }
-        var effects = [tr("It runs “\(manifest.command.joined(separator: " "))” in the background, as you.")]
-        if manifest.usesBun, store.bun.state != .ready {
-            effects.append(tr("It needs Bun, which Foo downloads from GitHub (\(store.bun.size))."))
-        }
-        effects += manifest.permissions.sorted().map(\.permissionEffect)
-        return (effects.map { "• \($0)" } + ["", tr("Turn on only plugins that you trust.")]).joined(separator: "\n")
+    private func chooseFiles() {
+        let panel = NSOpenPanel()
+        (panel.canChooseDirectories, panel.allowsMultipleSelection) = (true, true)
+        panel.allowedContentTypes = [.zip, .folder]
+        panel.message = tr("Choose the folder of a plugin, or a zip file with it.")
+        if panel.runModal() == .OK { actions.add(panel.urls) }
     }
 }
 
@@ -71,18 +287,24 @@ extension PluginStore {
         guard manifest.usesBun, case .downloading = bun.state else { return nil }
         return tr("Foo is downloading Bun.")
     }
-}
 
-private extension PluginStore {
-    func change(_ plugin: InstalledPlugin, isEnabled: Bool) {
-        do { try setEnabled(isEnabled, plugin) } catch { Toast.showError(error.localizedDescription) }
+    fileprivate func turnOff(_ plugin: InstalledPlugin) {
+        do { try setEnabled(false, plugin) } catch { Toast.showError(error.localizedDescription) }
     }
 }
 
 private struct PluginRow: View {
     let plugin: InstalledPlugin
-    let store: PluginStore
-    let turnOn: () -> Void
+    let actions: PluginActions
+    let update: PluginVersion?
+
+    private var store: PluginStore {
+        actions.market.store
+    }
+
+    private var id: String {
+        plugin.manifest?.id ?? plugin.id
+    }
 
     private var active: ActivePlugin? {
         plugin.manifest.flatMap { store.active[$0.id] }
@@ -100,15 +322,16 @@ private struct PluginRow: View {
 
     private var row: some View {
         HStack(spacing: 12) {
-            Image(systemName: plugin.manifest?.symbol ?? "puzzlepiece.extension")
-                .font(.title2)
-                .foregroundStyle(.tint)
-                .frame(width: 30)
+            PluginSymbol(manifest: plugin.manifest)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text(verbatim: plugin.manifest?.name ?? plugin.id)
                     if let version = plugin.manifest?.version {
                         Text(verbatim: version.description).font(.callout).foregroundStyle(.secondary)
+                    }
+                    if let origin = store.origin(of: id) {
+                        Text(verbatim: actions.market.place(of: origin)).font(.callout).foregroundStyle(.tertiary)
+                            .lineLimit(1).truncationMode(.middle)
                     }
                 }
                 status.font(.callout)
@@ -120,7 +343,14 @@ private struct PluginRow: View {
             }
             .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 8)
-            Menu(tr("More"), systemImage: "ellipsis", content: { actions })
+            if let update {
+                Button(tr("Update to \(update.description)…")) {
+                    actions.ask { try actions.market.updating([id]) }
+                }
+                .disabled(actions.market.installer.isBusy)
+                .fixedSize()
+            }
+            Menu(tr("More"), systemImage: "ellipsis", content: { menu })
                 .menuStyle(.button)
                 .menuIndicator(.hidden)
                 .buttonStyle(.borderless)
@@ -132,16 +362,25 @@ private struct PluginRow: View {
     }
 
     private var isEnabled: Binding<Bool> {
-        Binding { plugin.manifest.map { store.on.contains($0.id) } ?? false } set: { isOn in
-            if isOn { turnOn() } else { store.change(plugin, isEnabled: false) }
+        Binding { store.on.contains(id) } set: { isOn in
+            if isOn {
+                actions.ask { actions.market.turningOn(id) }
+            } else if actions.market.planner.dependents(of: id).isEmpty {
+                store.turnOff(plugin)
+            } else {
+                actions.end(plugin, isUninstall: false)
+            }
         }
     }
 
     @ViewBuilder private var status: some View {
         if let problem = plugin.problem {
             Text(verbatim: problem).foregroundStyle(plugin.needsNewerFoo ? .orange : .red)
-        } else if let obstacle = plugin.manifest.flatMap({ store.obstacles[$0.id] }) {
+        } else if let obstacle = store.obstacles[id] {
             Text(verbatim: obstacle.explanation).foregroundStyle(.orange)
+            if case .madeForFoo = obstacle, update == nil, store.origin(of: id)?.source != nil {
+                Text(tr("Its source has no version for this Foo yet.")).foregroundStyle(.secondary)
+            }
         } else {
             switch active?.service.state {
             case .running: Text(tr("Running")).foregroundStyle(.green)
@@ -149,7 +388,7 @@ private struct PluginRow: View {
                     .flatMap(store.download) ?? tr("Starting…")).foregroundStyle(.secondary)
             case let .failed(problem): Text(verbatim: problem).foregroundStyle(.red)
             case .stopped, nil:
-                if let id = plugin.manifest?.id, store.changed.contains(id) {
+                if store.changed.contains(id) {
                     Text(verbatim: PluginStore.changeNote).foregroundStyle(.orange)
                 } else {
                     Text(tr("Off")).foregroundStyle(.secondary)
@@ -158,7 +397,7 @@ private struct PluginRow: View {
         }
     }
 
-    @ViewBuilder private var actions: some View {
+    @ViewBuilder private var menu: some View {
         if let active {
             Button(tr("Restart"), systemImage: "arrow.clockwise") { Task { await active.service.restart() } }
             Button(tr("Show Log"), systemImage: "doc.text", action: active.storage.showLog)
@@ -167,5 +406,14 @@ private struct PluginRow: View {
         Button(tr("Show in Finder"), systemImage: "folder") {
             NSWorkspace.shared.activateFileViewerSelecting([plugin.folder])
         }
+        Divider()
+        if store.origin(of: id)?.source != nil {
+            Button(tr("Install Again") + "…", systemImage: "arrow.down.circle") {
+                actions.ask { try actions.market.reinstalling(id) }
+            }
+            .disabled(actions.market.installer.isBusy)
+        }
+        Button(tr("Uninstall") + "…", systemImage: "trash") { actions.end(plugin, isUninstall: true) }
+            .disabled(actions.market.installer.isBusy)
     }
 }
