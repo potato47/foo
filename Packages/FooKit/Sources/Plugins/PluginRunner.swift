@@ -12,7 +12,7 @@ enum PluginRunner {
         let process: SidecarProcess
         do {
             process = try SidecarProcess(.init(
-                executable: "/bin/sh", arguments: ["-c", script],
+                executable: "/bin/sh", arguments: ["-c", "exec >&4 3<&- 4>&-\n" + script],
                 environment: PluginEnvironment.variables(
                     path: path, endpoint: nil, data: plugin.storage.data, access: access,
                 ),

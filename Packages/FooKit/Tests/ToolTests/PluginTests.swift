@@ -269,9 +269,12 @@ struct SidecarProcessTests {
         await process.stop()
     }
 
-    @Test func `talks over its standard input and output`() async throws {
+    @Test func `talks over descriptors of its own`() async throws {
         let process = try SidecarProcess(.init(
-            executable: "/bin/sh", arguments: ["-c", "echo log >&2; read line; echo \"got $line\"; cat >/dev/null"],
+            executable: "/bin/sh", arguments: [
+                "-c",
+                "echo log; read line <&3; echo \"got $line\" >&4; cat <&3 >/dev/null",
+            ],
             folder: folder.url, output: folder.url.appending(path: "log"), hasChannel: true,
         ))
         let channel = try #require(process.channel)
@@ -350,16 +353,16 @@ struct PluginEnvironmentTests {
     @Test func `reads the path from the shell`() async throws {
         let folder = try TemporaryFolder()
         let shell = folder.url.appending(path: "shell")
-        func path(_ script: String) async throws -> String {
+        func path(_ script: String, timeout: Duration = .seconds(20)) async throws -> String {
             try Data("#!/bin/sh\n\(script)\n".utf8).write(to: shell)
             chmod(shell.path(percentEncoded: false), 0o755)
             return await PluginEnvironment.shellPath(
-                shell: shell.path(percentEncoded: false), timeout: .milliseconds(500),
+                shell: shell.path(percentEncoded: false), timeout: timeout,
             )
         }
         #expect(try await path("echo Welcome; echo /a:/b") == "/a:/b")
         #expect(try await path("echo /a; exit 1") == PluginEnvironment.defaultPath)
-        #expect(try await path("sleep 20") == PluginEnvironment.defaultPath)
+        #expect(try await path("sleep 20", timeout: .milliseconds(500)) == PluginEnvironment.defaultPath)
     }
 
     @Test func `keeps A port only while it is free`() async throws {

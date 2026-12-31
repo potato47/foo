@@ -30,8 +30,8 @@ public final nonisolated class SidecarProcess: Sendable {
         public var folder: URL
         /// Receives everything that the program prints.
         public var output: URL
-        /// Foo talks to the program over its standard input and output. Only what
-        /// it prints to standard error goes to `output`.
+        /// Foo talks to the program over two descriptors of their own, so that
+        /// nothing it prints gets in between.
         public var hasChannel: Bool
 
         public init(
@@ -50,9 +50,12 @@ public final nonisolated class SidecarProcess: Sendable {
     /// The ends of the pipes that belong to Foo. Closing `input` tells the
     /// program that Foo is gone, which also happens when Foo crashes.
     public struct Channel: Sendable {
+        /// The numbers of the ends that belong to the program.
+        static let descriptors: (input: Int32, output: Int32) = (3, 4)
+
         /// What the program reads.
         public let input: FileHandle
-        /// What the program prints.
+        /// What the program writes.
         public let output: FileHandle
     }
 
@@ -177,9 +180,11 @@ public final nonisolated class SidecarProcess: Sendable {
     private static func makePipe() throws(Failure) -> (read: FileHandle, write: FileHandle) {
         var ends: [Int32] = [-1, -1]
         guard pipe(&ends) == 0 else { throw .system(errno) }
-        // Programs that Foo starts in another way must not keep them open.
-        for end in ends {
-            _ = fcntl(end, F_SETFD, FD_CLOEXEC)
+        // Programs that Foo starts in another way must not keep them open. The
+        // numbers are higher than those in the program, which would replace them.
+        for (index, end) in ends.enumerated() {
+            ends[index] = fcntl(end, F_DUPFD_CLOEXEC, Channel.descriptors.output + 1)
+            close(end)
         }
         return (
             FileHandle(fileDescriptor: ends[0], closeOnDealloc: true),
@@ -212,14 +217,13 @@ public final nonisolated class SidecarProcess: Sendable {
         defer { posix_spawn_file_actions_destroy(&actions) }
         let output = command.output.path(percentEncoded: false)
         let log = O_WRONLY | O_APPEND | O_CREAT
+        try check(posix_spawn_file_actions_addopen(&actions, 0, "/dev/null", O_RDONLY, 0))
+        try check(posix_spawn_file_actions_addopen(&actions, 1, output, log, 0o600))
+        try check(posix_spawn_file_actions_adddup2(&actions, 1, 2))
         if let pipes {
-            try check(posix_spawn_file_actions_adddup2(&actions, pipes.input.fileDescriptor, 0))
-            try check(posix_spawn_file_actions_adddup2(&actions, pipes.output.fileDescriptor, 1))
-            try check(posix_spawn_file_actions_addopen(&actions, 2, output, log, 0o600))
-        } else {
-            try check(posix_spawn_file_actions_addopen(&actions, 0, "/dev/null", O_RDONLY, 0))
-            try check(posix_spawn_file_actions_addopen(&actions, 1, output, log, 0o600))
-            try check(posix_spawn_file_actions_adddup2(&actions, 1, 2))
+            let (input, output) = Channel.descriptors
+            try check(posix_spawn_file_actions_adddup2(&actions, pipes.input.fileDescriptor, input))
+            try check(posix_spawn_file_actions_adddup2(&actions, pipes.output.fileDescriptor, output))
         }
         try check(posix_spawn_file_actions_addchdir(&actions, command.folder.path(percentEncoded: false)))
 

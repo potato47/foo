@@ -30,7 +30,7 @@ final class AIService {
 
     private struct Running {
         let process: SidecarProcess
-        let connection: AIConnection
+        let connection: SidecarConnection
         let environment: [String: String]
     }
 
@@ -159,8 +159,9 @@ final class AIService {
         } catch {
             throw FooError.failed(tr("The program for AI models cannot be started."))
         }
-        let connection = AIConnection(process.channel!) { [accounts] method, line in
-            try Self.answer(method, line, accounts)
+        let ended = FooError.failed(tr("The program for AI models has ended. See its log in Foo › Settings › AI."))
+        let connection = SidecarConnection(process.channel!, ended: ended) { [accounts] method, line, _ in
+            try SidecarConnection.json(Self.answer(method, line, accounts))
         }
         let running = Running(process: process, connection: connection, environment: environment)
         Task {
@@ -183,7 +184,7 @@ final class AIService {
         return running
     }
 
-    private func configure(_ connection: AIConnection) async throws {
+    private func configure(_ connection: SidecarConnection) async throws {
         struct Parameters: Encodable {
             struct Endpoint: Encodable {
                 let id: String
@@ -215,9 +216,9 @@ final class AIService {
         switch method {
         case "credentials.list": return accounts.infos
         case "credentials.read":
-            return try accounts.credential(for: AIConnection.parameters(Parameters.self, in: line).provider)
+            return try accounts.credential(for: SidecarConnection.parameters(Parameters.self, in: line).provider)
         case "credentials.write":
-            let parameters = try AIConnection.parameters(Parameters.self, in: line)
+            let parameters = try SidecarConnection.parameters(Parameters.self, in: line)
             try accounts.setCredential(parameters.credential, for: parameters.provider)
             return JSONValue.null
         default: throw FooError.invalid(method)

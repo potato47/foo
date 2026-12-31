@@ -120,6 +120,8 @@ struct AIUsageTests {
 struct AIServiceTests {
     /// Speaks the language of the sidecar.
     private static let sidecar = #"""
+    open(STDIN, "<&=3");
+    open(STDOUT, ">&=4");
     $| = 1;
     print STDERR "start\n";
     while (my $line = <STDIN>) {
