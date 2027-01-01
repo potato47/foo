@@ -1,17 +1,16 @@
 import FooCore
+import FooUI
 import SwiftUI
 
 struct PermissionsPane: View {
     var body: some View {
-        Form {
-            Section {
+        SettingsPage(title: tr("Permissions")) {
+            SettingsSection(
+                footer: tr("After you turn on screen recording, macOS may ask you to reopen Foo."),
+            ) {
                 ForEach(Permission.allCases) { PermissionRow(permission: $0) }
-            } footer: {
-                Text(tr("After you turn on screen recording, macOS may ask you to reopen Foo."))
-                    .foregroundStyle(.secondary)
             }
         }
-        .formStyle(.grouped)
         .task { await PermissionCenter.shared.watch() }
     }
 }
@@ -29,13 +28,14 @@ struct PermissionRow: View {
                 .foregroundStyle(.tint)
                 .frame(width: 30)
             VStack(alignment: .leading, spacing: 2) {
-                Text(permission.title)
-                Text(permission.explanation).font(.callout).foregroundStyle(.secondary)
+                Text(permission.title).font(.system(size: 13.5))
+                Text(permission.explanation).font(.system(size: 12)).foregroundStyle(.secondary)
             }
             .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 8)
             if center.granted.contains(permission) {
                 Label(tr("Allowed"), systemImage: "checkmark.circle.fill")
+                    .font(.system(size: 13))
                     .foregroundStyle(.green)
             } else {
                 Button(tr("Allow…"), action: ask)

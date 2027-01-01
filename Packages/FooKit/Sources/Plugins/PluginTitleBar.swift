@@ -29,7 +29,7 @@ struct PluginTitleBar: View {
             .padding(.trailing, 6)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background { TitleBarHandle() }
+        .background { WindowDragHandle() }
         .background(.background)
         .overlay(alignment: .bottom) { Divider() }
         // Mission Control and the command line show it too.
@@ -64,33 +64,6 @@ struct PluginTitleBar: View {
         return Button(title, systemImage: isDark ? "sun.max" : "moon") { page.options.switchAppearance(isDark: isDark) }
             .help(title)
     }
-}
-
-/// Moves the window. The view of Foo covers the title bar of macOS, which would
-/// do it otherwise, and a gesture of SwiftUI cannot do both this and a double click.
-private struct TitleBarHandle: NSViewRepresentable {
-    private final class Handle: NSView {
-        override func acceptsFirstMouse(for _: NSEvent?) -> Bool {
-            true
-        }
-
-        override func mouseDown(with event: NSEvent) {
-            guard let window else { return }
-            guard event.clickCount == 2 else { return window.performDrag(with: event) }
-            // What the user has chosen in System Settings › Desktop & Dock.
-            switch UserDefaults.standard.string(forKey: "AppleActionOnDoubleClick") {
-            case "None": break
-            case "Minimize": if window.styleMask.contains(.miniaturizable) { window.miniaturize(nil) }
-            default: window.zoom(nil)
-            }
-        }
-    }
-
-    func makeNSView(context _: Context) -> NSView {
-        Handle()
-    }
-
-    func updateNSView(_: NSView, context _: Context) {}
 }
 
 /// Narrower than the ones of macOS, so that a small window has space for its title.

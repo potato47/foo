@@ -10,22 +10,22 @@ struct AccessSection: View {
 
     var body: some View {
         if let problem = access.problem {
-            Section { unreadable(problem) }
+            SettingsSection { unreadable(problem) }
         } else {
-            Section(tr("Tools")) {
+            SettingsSection(tr("Tools")) {
                 ForEach(APIModule.allCases.filter(\.isTool), id: \.self, content: row)
             }
-            Section {
+            SettingsSection(
+                tr("Other Commands"),
+                footer: tr(
+                    "This applies to every program you run. Plugins ask for what they use when you turn them on.",
+                ),
+            ) {
                 ForEach(APIModule.allCases.filter { !$0.isTool }, id: \.self, content: row)
-            } header: {
-                Text(tr("Other Commands"))
-            } footer: {
-                Text(tr("This applies to every program you run. Plugins ask for what they use when you turn them on."))
-                    .foregroundStyle(.secondary)
             }
         }
-        Section {
-            LabeledContent(tr("Who has used the command line")) {
+        SettingsSection {
+            SettingsRow(tr("Who has used the command line")) {
                 Button(tr("Show Calls…")) { AuditWindow.show() }
             }
         }
@@ -33,10 +33,22 @@ struct AccessSection: View {
 
     private func row(_ module: APIModule) -> some View {
         Toggle(isOn: isAllowed(module)) {
-            Text(module.title)
-            Text(verbatim: module.commandLine).monospaced()
-            Text(module.note)
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(module.title).font(.system(size: 13.5))
+                    Text(verbatim: module.commandLine)
+                        .font(.system(size: 11.5).monospaced())
+                        .foregroundStyle(.tertiary)
+                }
+                Text(module.note)
+                    .font(.system(size: 12))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .toggleStyle(.switch)
+        .controlSize(.small)
     }
 
     private func isAllowed(_ module: APIModule) -> Binding<Bool> {
@@ -50,15 +62,21 @@ struct AccessSection: View {
     }
 
     @ViewBuilder private func unreadable(_ problem: String) -> some View {
-        Label {
-            Text(tr("Foo cannot read who may use the command line, so nobody can."))
-            Text(verbatim: problem)
-        } icon: {
+        HStack(alignment: .top, spacing: 10) {
             Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.red)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(tr("Foo cannot read who may use the command line, so nobody can."))
+                    .font(.system(size: 13.5))
+                Text(verbatim: problem)
+                    .font(.system(size: 12))
+                    .foregroundStyle(.secondary)
+            }
         }
-        LabeledContent(tr("Another program may have changed this data.")) {
-            Button(tr("Try Again"), action: access.load)
-            Button(tr("Reset…")) { isConfirmingReset = true }
+        SettingsRow(tr("Another program may have changed this data.")) {
+            HStack(spacing: 8) {
+                Button(tr("Try Again"), action: access.load)
+                Button(tr("Reset…")) { isConfirmingReset = true }
+            }
         }
         .confirmationDialog(tr("Reset access to the command line?"), isPresented: $isConfirmingReset) {
             Button(tr("Reset"), role: .destructive) { attempt(access.reset) }

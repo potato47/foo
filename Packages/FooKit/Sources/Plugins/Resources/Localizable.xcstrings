@@ -727,17 +727,6 @@
         }
       }
     },
-    "Name or description" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "名称或说明"
-          }
-        }
-      }
-    },
     "Needs" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -833,17 +822,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "其他插件"
-          }
-        }
-      }
-    },
-    "Page" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "页面"
           }
         }
       }
@@ -1035,13 +1013,13 @@
         }
       }
     },
-    "Search" : {
+    "Search plugins…" : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "搜索"
+            "value" : "搜索插件…"
           }
         }
       }

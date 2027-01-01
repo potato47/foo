@@ -1,6 +1,7 @@
 import AppKit
 import CaptureEngine
 import FooCore
+import FooUI
 import SwiftUI
 
 public extension SettingKey where Value == String {
@@ -38,9 +39,10 @@ public struct FolderPicker: View {
     }
 
     public var body: some View {
-        LabeledContent(title) {
-            HStack {
+        SettingsRow(title) {
+            HStack(spacing: 10) {
                 Text((settings[key] as NSString).abbreviatingWithTildeInPath)
+                    .font(.system(size: 12.5))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                     .truncationMode(.middle)

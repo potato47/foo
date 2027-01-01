@@ -92,17 +92,6 @@
         }
       }
     },
-    "Accent color" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "强调色"
-          }
-        }
-      }
-    },
     "After you turn on screen recording, macOS may ask you to reopen Foo." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -191,17 +180,6 @@
         }
       }
     },
-    "Appearance" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "外观"
-          }
-        }
-      }
-    },
     "Area" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -220,28 +198,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "从脚本中提问"
-          }
-        }
-      }
-    },
-    "Auto" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "自动"
-          }
-        }
-      }
-    },
-    "Blue" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "蓝色"
           }
         }
       }
@@ -576,6 +532,17 @@
         }
       }
     },
+    "Extensions" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "扩展"
+          }
+        }
+      }
+    },
     "Failed" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -649,28 +616,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "开始使用"
-          }
-        }
-      }
-    },
-    "Graphite" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "石墨色"
-          }
-        }
-      }
-    },
-    "Green" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "绿色"
           }
         }
       }
@@ -884,17 +829,6 @@
         }
       }
     },
-    "Orange" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "橙色"
-          }
-        }
-      }
-    },
     "Other Commands" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -946,17 +880,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "权限"
-          }
-        }
-      }
-    },
-    "Pink" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "粉色"
           }
         }
       }
@@ -1034,17 +957,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "打开后，你运行的程序可以使用下面开放的命令。"
-          }
-        }
-      }
-    },
-    "Purple" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "紫色"
           }
         }
       }
@@ -1148,17 +1060,6 @@
         }
       }
     },
-    "Red" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "红色"
-          }
-        }
-      }
-    },
     "Redo" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1221,17 +1122,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "结果"
-          }
-        }
-      }
-    },
-    "Same as macOS" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "跟随系统"
           }
         }
       }
@@ -1522,6 +1412,17 @@
         }
       }
     },
+    "Theme" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主题"
+          }
+        }
+      }
+    },
     "There is no setting named “%@”." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1716,17 +1617,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "使用你的账户，可能产生费用。"
-          }
-        }
-      }
-    },
-    "Yellow" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "黄色"
           }
         }
       }

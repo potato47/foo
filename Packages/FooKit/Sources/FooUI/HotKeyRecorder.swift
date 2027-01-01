@@ -6,6 +6,7 @@ import SwiftUI
 public struct HotKeyRecorder: View {
     private let command: FooCommand
     @Environment(CommandRegistry.self) private var registry
+    @Environment(\.colorScheme) private var colorScheme
     @State private var monitor: Any?
 
     public init(_ command: FooCommand) {
@@ -17,6 +18,8 @@ public struct HotKeyRecorder: View {
     }
 
     public var body: some View {
+        let palette = SettingsPalette.forScheme(colorScheme)
+        let hasHotKey = registry.hotKey(for: command) != nil
         HStack(spacing: 6) {
             if let problem = registry.hotKeyProblems[command.id] {
                 Image(systemName: "exclamationmark.triangle.fill")
@@ -24,23 +27,40 @@ public struct HotKeyRecorder: View {
                     .help(describe(problem))
                     .accessibilityLabel(describe(problem))
             }
+            if hasHotKey {
+                Button(tr("Clear"), systemImage: "xmark") {
+                    stop()
+                    registry.setHotKey(nil, for: command)
+                }
+                .font(.system(size: 11, weight: .medium))
+                .labelStyle(.iconOnly)
+                .buttonStyle(.plain)
+                .foregroundStyle(.secondary)
+                .frame(width: 20, height: 20)
+                .contentShape(.rect)
+                .help(tr("Clear"))
+            }
             Button(action: toggle) {
                 Text(label)
+                    .font(.system(size: 12.5, weight: hasHotKey || isRecording ? .medium : .regular))
                     .monospacedDigit()
-                    .foregroundStyle(isRecording ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
-                    .frame(minWidth: 92)
+                    .foregroundStyle(isRecording ? AnyShapeStyle(.tint) : hasHotKey ? AnyShapeStyle(.primary) :
+                        AnyShapeStyle(.secondary))
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 4)
+                    .frame(minWidth: 88)
+                    .background(palette.keycap, in: .rect(cornerRadius: 7))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 7)
+                            .strokeBorder(
+                                isRecording ? AnyShapeStyle(.tint) : AnyShapeStyle(palette.cardBorder),
+                                lineWidth: 1,
+                            )
+                    }
             }
+            .buttonStyle(.plain)
             .accessibilityLabel(command.title)
             .accessibilityValue(label)
-            Button(tr("Clear"), systemImage: "xmark.circle.fill") {
-                stop()
-                registry.setHotKey(nil, for: command)
-            }
-            .labelStyle(.iconOnly)
-            .buttonStyle(.plain)
-            .foregroundStyle(.tertiary)
-            .opacity(registry.hotKey(for: command) == nil ? 0 : 1)
-            .disabled(registry.hotKey(for: command) == nil)
         }
         .onDisappear(perform: stop)
     }

@@ -97,7 +97,7 @@ public final class AnnotationCanvas: NSView, NSTextViewDelegate {
 
     private func drawSelection(in context: CGContext) {
         guard let selected = document.selected, selected.id != editedText?.id else { return }
-        let accent = Theme.accent.nsColor.cgColor
+        let accent = NSColor.controlAccentColor.cgColor
         if selected.knobs.isEmpty {
             context.setStrokeColor(accent)
             context.setLineWidth(1)
@@ -129,7 +129,7 @@ public final class AnnotationCanvas: NSView, NSTextViewDelegate {
         context.setLineWidth(1)
         context.stroke(crop)
         for handle in RectGeometry.Handle.allCases {
-            drawKnob(at: handle.position(in: crop), color: Theme.accent.nsColor.cgColor, in: context)
+            drawKnob(at: handle.position(in: crop), color: NSColor.controlAccentColor.cgColor, in: context)
         }
     }
 

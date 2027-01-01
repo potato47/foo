@@ -92,7 +92,7 @@ public final class PluginsModule: FooModule {
     }
 
     public var settingsPane: SettingsPane? {
-        SettingsPane(id: id, title: tr("Plugins"), symbol: "puzzlepiece.extension.fill", tint: .indigo) { [self] in
+        SettingsPane(id: id, title: tr("Plugins"), symbol: "puzzlepiece.extension", group: .extensions) { [self] in
             PluginsSettings(actions: actions, settings: settings)
         }
     }

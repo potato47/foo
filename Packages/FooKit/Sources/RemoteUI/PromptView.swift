@@ -68,7 +68,11 @@ private struct PromptButtonView: View {
         }
         .controlSize(.large)
         if button.isProminent {
-            label.buttonStyle(.glassProminent).tint(button.isDestructive ? .red : Theme.accent.color)
+            if button.isDestructive {
+                label.buttonStyle(.glassProminent).tint(.red)
+            } else {
+                label.buttonStyle(.glassProminent)
+            }
         } else {
             label.glassButton().foregroundStyle(button.isDestructive ? AnyShapeStyle(.red) : AnyShapeStyle(.primary))
         }

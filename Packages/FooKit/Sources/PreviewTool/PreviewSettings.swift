@@ -7,10 +7,13 @@ struct PreviewSettingsView: View {
     @State private var apps = DefaultApps()
 
     var body: some View {
-        Form {
-            Section {
+        SettingsPage(title: tr("Preview")) {
+            SettingsSection(
+                tr("Open with Foo by default"),
+                footer: tr("Turning it off gives the files back to the app that opened them before."),
+            ) {
                 ForEach(FileGroup.allCases) { group in
-                    Toggle(group.title, isOn: Binding {
+                    SettingsToggleRow(group.title, isOn: Binding {
                         apps.groups.contains(group)
                     } set: { isDefault in
                         Task {
@@ -21,23 +24,23 @@ struct PreviewSettingsView: View {
                             }
                         }
                     })
+                    .disabled(apps.isChanging)
                 }
-                .disabled(apps.isChanging)
-            } header: {
-                Text(tr("Open with Foo by default"))
-            } footer: {
-                Text(tr("Turning it off gives the files back to the app that opened them before."))
-                    .foregroundStyle(.secondary)
             }
-            Section {
-                Picker(tr("Show folders as"), selection: settings.binding(.previewFolderLayout)) {
-                    Text(tr("Icons")).tag(FolderLayout.icons)
-                    Text(tr("List")).tag(FolderLayout.list)
+            SettingsSection {
+                SettingsRow(tr("Show folders as")) {
+                    SettingsSegmentedControl(
+                        selection: settings.binding(.previewFolderLayout),
+                        options: [
+                            .init(tr("Icons"), value: .icons),
+                            .init(tr("List"), value: .list),
+                        ],
+                        isPill: false,
+                    )
                 }
-                Toggle(tr("Wrap long lines"), isOn: settings.binding(.previewWrapsLines))
+                SettingsToggleRow(tr("Wrap long lines"), isOn: settings.binding(.previewWrapsLines))
             }
         }
-        .formStyle(.grouped)
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             apps.refresh()
         }

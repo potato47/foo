@@ -66,7 +66,12 @@ public final class AIModule: FooModule {
     }
 
     public var settingsPane: SettingsPane? {
-        SettingsPane(id: id, title: tr("AI"), symbol: "sparkles", tint: .pink) { [settings, bun, service, usage] in
+        SettingsPane(id: id, title: tr("AI"), symbol: "sparkles", group: .extensions) { [
+            settings,
+            bun,
+            service,
+            usage,
+        ] in
             AISettings(settings: settings, bun: bun, service: service, usage: usage)
         }
     }

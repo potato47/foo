@@ -14,34 +14,8 @@ public enum Appearance: String, CaseIterable, SettingValue {
     }
 }
 
-public enum Accent: String, CaseIterable, SettingValue {
-    case system, blue, purple, pink, red, orange, yellow, green, graphite
-
-    public var nsColor: NSColor {
-        switch self {
-        case .system: .controlAccentColor
-        case .blue: .systemBlue
-        case .purple: .systemPurple
-        case .pink: .systemPink
-        case .red: .systemRed
-        case .orange: .systemOrange
-        case .yellow: .systemYellow
-        case .green: .systemGreen
-        case .graphite: .systemGray
-        }
-    }
-
-    public var color: Color {
-        Color(nsColor: nsColor)
-    }
-}
-
 /// Applies the theme to AppKit. SwiftUI content uses `fooTheme()`.
 public enum Theme {
-    public static var accent: Accent {
-        SettingsStore.shared[.accent]
-    }
-
     public static func start() {
         let settings = SettingsStore.shared
         NSApp.appearance = settings[.appearance].nsAppearance
@@ -53,14 +27,13 @@ public enum Theme {
 private struct ThemeModifier: ViewModifier {
     func body(content: Content) -> some View {
         content
-            .tint(Theme.accent.color)
             .environment(\.locale, Localization.shared.locale)
     }
 }
 
 public extension View {
-    /// The accent color and language chosen in the app. Apply it at the root of
-    /// every hosted view.
+    /// Applies the language chosen in the app. Apply it at the root of every
+    /// hosted view.
     func fooTheme() -> some View {
         modifier(ThemeModifier())
     }
@@ -75,12 +48,6 @@ public extension SettingKey where Value == AppLanguage {
 public extension SettingKey where Value == Appearance {
     static var appearance: Self {
         .init("appearance.mode", default: .system)
-    }
-}
-
-public extension SettingKey where Value == Accent {
-    static var accent: Self {
-        .init("appearance.accent", default: .system)
     }
 }
 

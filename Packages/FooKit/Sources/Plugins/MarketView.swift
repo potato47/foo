@@ -1,6 +1,7 @@
 import AppKit
 import FooCore
 import FooProtocol
+import FooUI
 import SwiftUI
 
 /// What one source offers. Never several at once, so that it is always clear
@@ -21,32 +22,41 @@ struct MarketView: View {
     }
 
     var body: some View {
-        Form {
+        Group {
             if let source {
-                Section {
-                    LabeledContent {
-                        Picker(tr("Source"), selection: Binding { source.id } set: { actions.source = $0 }) {
-                            ForEach(sources.enabled) { Text(verbatim: sources.name(of: $0)).tag($0.id) }
-                        }
-                        .labelsHidden()
-                        .fixedSize()
-                        Button(tr("Manage") + "…") { actions.sheet = .sources }
-                    } label: {
-                        Text(tr("Source"))
-                        Text(verbatim: source.place).textSelection(.enabled)
-                    }
-                    TextField(tr("Search"), text: $actions.search, prompt: Text(tr("Name or description")))
-                }
+                sourceBar(source)
                 offers(source)
             } else {
-                Section { noSource }
+                SettingsSection { noSource }
             }
         }
-        .formStyle(.grouped)
         .task(id: source) {
             if let source, source.isFolder || sources.catalog(source.id) == nil {
                 await sources.refresh(source).value
             }
+        }
+    }
+
+    private func sourceBar(_ source: MarketSource) -> some View {
+        let isLoading = sources.contents[source.id]?.isLoading == true
+        return HStack(spacing: 10) {
+            Picker(tr("Source"), selection: Binding { source.id } set: { actions.source = $0 }) {
+                ForEach(sources.enabled) { Text(verbatim: sources.name(of: $0)).tag($0.id) }
+            }
+            .labelsHidden()
+            .fixedSize()
+            Text(verbatim: source.place)
+                .font(.system(size: 12))
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .truncationMode(.middle)
+                .textSelection(.enabled)
+            Spacer(minLength: 8)
+            Button(tr("Reload"), systemImage: "arrow.clockwise") { sources.refresh(source) }
+                .labelStyle(.iconOnly)
+                .disabled(isLoading)
+                .help(tr("Reload"))
+            Button(tr("Manage") + "…") { actions.sheet = .sources }
         }
     }
 
@@ -61,42 +71,40 @@ struct MarketView: View {
         } actions: {
             Button(sources.all.isEmpty ? tr("Add a Source") + "…" : tr("Manage") + "…") { actions.sheet = .sources }
         }
-        // A form gives it only the width of a label.
         .frame(maxWidth: .infinity)
+        .padding(.vertical, 24)
     }
 
     @ViewBuilder private func offers(_ source: MarketSource) -> some View {
         let contents = sources.contents[source.id]
         let all = contents?.catalog?.plugins ?? [], found = all.filter { $0.matches(actions.search) }
-        Section {
+        let problems = [contents?.problem].compactMap(\.self) + (contents?.catalog?.problems ?? [])
+        SettingsSection {
             ForEach(found) { plugin in
                 MarketRow(plugin: plugin, source: source, actions: actions)
             }
             if found.isEmpty {
                 if contents?.isLoading == true {
-                    ProgressView().controlSize(.small).frame(maxWidth: .infinity)
+                    ProgressView().controlSize(.small)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 12)
                 } else if contents?.catalog != nil {
                     Text(all.isEmpty ? tr("There are no plugins in this source.") : tr("No plugin was found."))
+                        .font(.system(size: 13))
                         .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .center)
+                        .padding(.vertical, 12)
                 }
-            }
-        } header: {
-            HStack {
-                Text(tr("Plugins"))
-                Spacer()
-                Button(tr("Reload"), systemImage: "arrow.clockwise") { sources.refresh(source) }
-                    .labelStyle(.iconOnly)
-                    .buttonStyle(.borderless)
-                    .disabled(contents?.isLoading == true)
-                    .help(tr("Reload"))
             }
         } footer: {
-            VStack(alignment: .leading, spacing: 6) {
-                ForEach([contents?.problem].compactMap(\.self) + (contents?.catalog?.problems ?? []), id: \.self) {
-                    Label($0, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red)
+            if !problems.isEmpty {
+                VStack(alignment: .leading, spacing: 6) {
+                    ForEach(problems, id: \.self) {
+                        Label($0, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red)
+                    }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 }
@@ -131,16 +139,18 @@ private struct MarketRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text(verbatim: plugin.name)
+                        .font(.system(size: 13.5, weight: .medium))
                     Text(verbatim: (plugin.best(for: market.store.foo) ?? plugin.releases[0]).version.description)
-                        .font(.callout).foregroundStyle(.secondary)
+                        .font(.system(size: 12)).foregroundStyle(.secondary)
                 }
                 if let description = plugin.manifest?.description {
-                    Text(verbatim: description).font(.callout).foregroundStyle(.secondary).lineLimit(2)
+                    Text(verbatim: description).font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(2)
                 }
                 if case let .unavailable(reason) = market.offer(plugin, from: source) {
-                    Text(verbatim: reason).font(.callout).foregroundStyle(.orange)
+                    Text(verbatim: reason).font(.system(size: 12)).foregroundStyle(.orange)
                 } else if hasUnversionedChanges {
-                    Text(tr("The files have changed, but not the version.")).font(.callout).foregroundStyle(.orange)
+                    Text(tr("The files have changed, but not the version.")).font(.system(size: 12))
+                        .foregroundStyle(.orange)
                 }
             }
             .fixedSize(horizontal: false, vertical: true)

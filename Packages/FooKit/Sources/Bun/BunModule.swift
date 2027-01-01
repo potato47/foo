@@ -18,7 +18,7 @@ public final class BunModule: FooModule {
     }
 
     public var settingsPane: SettingsPane? {
-        SettingsPane(id: id, title: "Bun", symbol: "shippingbox.fill", tint: .brown) { [runtime] in
+        SettingsPane(id: id, title: "Bun", symbol: "shippingbox", group: .extensions) { [runtime] in
             BunSettings(bun: runtime)
         }
     }

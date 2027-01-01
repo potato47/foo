@@ -76,9 +76,13 @@ public struct FooCommand: Identifiable {
 
 /// A page in the settings window.
 public struct SettingsPane: Identifiable {
+    public enum Group: Sendable {
+        case tools, extensions
+    }
+
     public let id: String
     public let symbol: String
-    public let tint: Color
+    public let group: Group
     private let makeTitle: () -> String
     public let content: () -> AnyView
 
@@ -86,12 +90,12 @@ public struct SettingsPane: Identifiable {
         id: String,
         title: @autoclosure @escaping () -> String,
         symbol: String,
-        tint: Color,
+        group: Group = .tools,
         @ViewBuilder content: @escaping () -> some View,
     ) {
         self.id = id
         self.symbol = symbol
-        self.tint = tint
+        self.group = group
         self.makeTitle = title
         self.content = { AnyView(content()) }
     }

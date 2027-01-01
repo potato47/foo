@@ -8,36 +8,49 @@ struct BunSettings: View {
 
     var body: some View {
         let users = bun.currentUsers
-        Form {
-            Section {
-                if bun.state == .ready { program(isUsed: !users.isEmpty) } else { BunStatus(bun: bun) }
-            } footer: {
-                Text(tr(
+        SettingsPage(title: "Bun") {
+            SettingsSection(
+                footer: tr(
                     "Bun runs programs in TypeScript and JavaScript. Foo downloads it from GitHub (\(bun.size)) when something needs it, and does not use a Bun that you have installed yourself.",
-                ))
-                .foregroundStyle(.secondary)
+                ),
+            ) {
+                if bun.state == .ready { program(isUsed: !users.isEmpty) } else { BunStatus(bun: bun) }
             }
-            Section(tr("Used By")) {
+            SettingsSection(tr("Used By")) {
                 // Two plugins may have the same name.
-                ForEach(users.indices, id: \.self) { Text(verbatim: users[$0]) }
-                if users.isEmpty { Text(tr("Nothing at the moment")).foregroundStyle(.secondary) }
+                ForEach(users.indices, id: \.self) {
+                    Text(verbatim: users[$0]).font(.system(size: 13.5))
+                }
+                if users.isEmpty {
+                    Text(tr("Nothing at the moment"))
+                        .font(.system(size: 13))
+                        .foregroundStyle(.secondary)
+                }
             }
         }
-        .formStyle(.grouped)
     }
 
     private func program(isUsed: Bool) -> some View {
-        LabeledContent {
-            Button(tr("Show in Finder")) { NSWorkspace.shared.activateFileViewerSelecting([bun.program]) }
-            Button(tr("Remove")) {
-                do { try bun.remove() } catch { Toast.showError(error.localizedDescription) }
+        let path = bun.program.path(percentEncoded: false)
+        return SettingsRow {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: "Bun \(bun.release.version)").font(.system(size: 13.5))
+                Text(verbatim: (path as NSString).abbreviatingWithTildeInPath)
+                    .font(.system(size: 12))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .textSelection(.enabled)
+                    .help(path)
             }
-            .disabled(isUsed)
-        } label: {
-            Text(verbatim: "Bun \(bun.release.version)")
-            let path = bun.program.path(percentEncoded: false)
-            Text(verbatim: (path as NSString).abbreviatingWithTildeInPath)
-                .lineLimit(1).truncationMode(.middle).textSelection(.enabled).help(path)
+        } control: {
+            HStack(spacing: 8) {
+                Button(tr("Show in Finder")) { NSWorkspace.shared.activateFileViewerSelecting([bun.program]) }
+                Button(tr("Remove")) {
+                    do { try bun.remove() } catch { Toast.showError(error.localizedDescription) }
+                }
+                .disabled(isUsed)
+            }
         }
     }
 }
@@ -62,10 +75,12 @@ public struct BunStatus: View {
     }
 
     private func row(_ message: String, isProblem: Bool) -> some View {
-        LabeledContent {
+        SettingsRow {
+            Text(verbatim: message)
+                .font(.system(size: 13.5))
+                .foregroundStyle(isProblem ? AnyShapeStyle(.red) : AnyShapeStyle(.primary))
+        } control: {
             Button(tr("Download")) { Task { try? await bun.executable() } }
-        } label: {
-            Text(verbatim: message).foregroundStyle(isProblem ? AnyShapeStyle(.red) : AnyShapeStyle(.primary))
         }
     }
 }

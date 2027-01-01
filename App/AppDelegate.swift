@@ -136,7 +136,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let settings = SettingsStore.shared
         settings.register(.language)
         settings.register(.appearance)
-        settings.register(.accent)
         settings.register(.playsSounds)
         // Not `allowsCommandLine`, so that nobody but the user can open the command line.
 

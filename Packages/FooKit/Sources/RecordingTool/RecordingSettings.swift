@@ -2,6 +2,7 @@ import CaptureEngine
 import CaptureUI
 import FooCore
 import FooProtocol
+import FooUI
 import SwiftUI
 
 public nonisolated enum RecordingTarget: String, CaseIterable, SettingValue {
@@ -82,53 +83,51 @@ struct RecordingSettingsView: View {
     @State private var microphones: [MicrophoneInfo] = []
 
     var body: some View {
-        Form {
-            Section {
+        SettingsPage(title: tr("Recordings")) {
+            SettingsSection {
                 FolderPicker(tr("Save to"), key: .recordingFolder)
-                Picker(tr("Video format"), selection: settings.binding(.recordingCodec)) {
+                SettingsPickerRow(tr("Video format"), selection: settings.binding(.recordingCodec)) {
                     Text(tr("HEVC (smaller files)")).tag(RecordingConfiguration.Codec.hevc)
                     Text(tr("H.264 (most compatible)")).tag(RecordingConfiguration.Codec.h264)
                 }
-                Picker(tr("Frame rate"), selection: settings.binding(.recordingFrameRate)) {
+                SettingsPickerRow(tr("Frame rate"), selection: settings.binding(.recordingFrameRate)) {
                     ForEach([30, 60], id: \.self) { Text(tr("\($0) fps")).tag($0) }
                 }
-                Picker(tr("Countdown"), selection: settings.binding(.recordingCountdown)) {
+                SettingsPickerRow(tr("Countdown"), selection: settings.binding(.recordingCountdown)) {
                     Text(tr("None")).tag(0)
                     ForEach([3, 5, 10], id: \.self) { Text(tr("\($0) seconds")).tag($0) }
                 }
             }
-            Section {
-                Toggle(tr("Record system audio"), isOn: settings.binding(.recordsSystemAudio))
-                Toggle(tr("Record microphone"), isOn: settings.binding(.recordsMicrophone))
-                Picker(tr("Microphone"), selection: settings.binding(.recordingMicrophoneID)) {
+            SettingsSection(tr("Audio")) {
+                SettingsToggleRow(tr("Record system audio"), isOn: settings.binding(.recordsSystemAudio))
+                SettingsToggleRow(tr("Record microphone"), isOn: settings.binding(.recordsMicrophone))
+                SettingsPickerRow(tr("Microphone"), selection: settings.binding(.recordingMicrophoneID)) {
                     Text(tr("System default")).tag("")
                     ForEach(microphones, id: \.id) { Text(verbatim: $0.name).tag($0.id) }
                 }
                 .disabled(!settings[.recordsMicrophone])
-                Toggle(isOn: settings.binding(.recordsSeparateTracks)) {
-                    Text(tr("Keep separate audio tracks"))
-                    Text(tr("For editing later. Some players play only the first track."))
-                }
-            } header: {
-                Text(tr("Audio"))
+                SettingsToggleRow(
+                    tr("Keep separate audio tracks"),
+                    subtitle: tr("For editing later. Some players play only the first track."),
+                    isOn: settings.binding(.recordsSeparateTracks),
+                )
             }
-            Section {
-                Toggle(tr("Show the pointer"), isOn: settings.binding(.recordsCursor))
-                Toggle(tr("Highlight clicks"), isOn: settings.binding(.recordsClicks))
-                Toggle(isOn: settings.binding(.recordsKeystrokes)) {
-                    Text(tr("Show keystrokes"))
-                    Text(tr("Only when you record a screen or an area."))
-                }
-                Toggle(isOn: settings.binding(.recordsAllKeys)) {
-                    Text(tr("Include keys without modifiers"))
-                    Text(tr("Everything you type will be visible in the recording."))
-                }
+            SettingsSection(tr("Presentation")) {
+                SettingsToggleRow(tr("Show the pointer"), isOn: settings.binding(.recordsCursor))
+                SettingsToggleRow(tr("Highlight clicks"), isOn: settings.binding(.recordsClicks))
+                SettingsToggleRow(
+                    tr("Show keystrokes"),
+                    subtitle: tr("Only when you record a screen or an area."),
+                    isOn: settings.binding(.recordsKeystrokes),
+                )
+                SettingsToggleRow(
+                    tr("Include keys without modifiers"),
+                    subtitle: tr("Everything you type will be visible in the recording."),
+                    isOn: settings.binding(.recordsAllKeys),
+                )
                 .disabled(!settings[.recordsKeystrokes])
-            } header: {
-                Text(tr("Presentation"))
             }
         }
-        .formStyle(.grouped)
         .task { microphones = ScreenContent.microphones() }
     }
 }

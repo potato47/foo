@@ -276,7 +276,7 @@ public final class ScreenshotModule: FooModule {
     }
 
     public var settingsPane: SettingsPane? {
-        SettingsPane(id: id, title: tr("Screenshots"), symbol: "camera.viewfinder", tint: .blue) {
+        SettingsPane(id: id, title: tr("Screenshots"), symbol: "camera.viewfinder", group: .tools) {
             ScreenshotSettingsView()
         }
     }

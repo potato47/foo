@@ -53,7 +53,7 @@ public final class PreviewModule: FooModule {
     }
 
     public var settingsPane: SettingsPane? {
-        SettingsPane(id: id, title: tr("Preview"), symbol: "eye.fill", tint: .teal) { PreviewSettingsView() }
+        SettingsPane(id: id, title: tr("Preview"), symbol: "eye", group: .tools) { PreviewSettingsView() }
     }
 
     public func register(with router: RemoteRouter, settings: SettingsStore) {

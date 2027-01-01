@@ -1,4 +1,5 @@
 import FooCore
+import FooUI
 import SwiftUI
 
 struct CommandLinePane: View {
@@ -7,30 +8,43 @@ struct CommandLinePane: View {
     @State private var problem: String?
 
     var body: some View {
-        Form {
-            Section {
-                Toggle(isOn: settings.binding(.allowsCommandLine)) {
-                    Text(tr("Allow control from the command line"))
-                    Text(tr("Programs you run can then use the commands you turn on below."))
-                }
+        SettingsPage(title: tr("Command Line")) {
+            SettingsSection {
+                SettingsToggleRow(
+                    tr("Allow control from the command line"),
+                    subtitle: tr("Programs you run can then use the commands you turn on below."),
+                    isOn: settings.binding(.allowsCommandLine),
+                )
             }
+
             AccessSection()
-            Section {
-                LabeledContent {
+
+            SettingsSection {
+                SettingsRow {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(verbatim: CommandLineTool.name).font(.system(size: 13.5).monospaced())
+                        Text(isInstalled ? tr("Installed in \(CommandLineTool.folder)") : tr("Not installed"))
+                            .font(.system(size: 12))
+                            .foregroundStyle(.secondary)
+                    }
+                } control: {
                     Button(isInstalled ? tr("Uninstall") : tr("Install"), action: toggle)
-                } label: {
-                    Text(verbatim: CommandLineTool.name).font(.body.monospaced())
-                    Text(isInstalled ? tr("Installed in \(CommandLineTool.folder)") : tr("Not installed"))
                 }
                 if isInstalled, CommandLineTool.needsZshSetup {
-                    LabeledContent {
+                    SettingsRow {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(tr("To complete commands with Tab in zsh, add this line to ~/.zshrc before compinit:"))
+                                .font(.system(size: 12.5))
+                            Text(verbatim: CommandLineTool.zshSetup)
+                                .font(.system(size: 12).monospaced())
+                                .foregroundStyle(.secondary)
+                                .textSelection(.enabled)
+                        }
+                    } control: {
                         Button(tr("Copy")) {
                             NSPasteboard.general.clearContents()
                             NSPasteboard.general.setString(CommandLineTool.zshSetup, forType: .string)
                         }
-                    } label: {
-                        Text(tr("To complete commands with Tab in zsh, add this line to ~/.zshrc before compinit:"))
-                        Text(verbatim: CommandLineTool.zshSetup).monospaced().textSelection(.enabled)
                     }
                 }
             } footer: {
@@ -38,22 +52,20 @@ struct CommandLinePane: View {
                     Label(problem, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red)
                 } else {
                     Text(tr("The folder must be in your PATH. Completions for fish are installed as well."))
-                        .foregroundStyle(.secondary)
                 }
             }
-            Section(tr("Examples")) {
+
+            SettingsSection(tr("Examples")) {
                 ForEach(examples, id: \.command) { example in
-                    LabeledContent {
+                    SettingsRow(example.title) {
                         Text(verbatim: "\(CommandLineTool.name) \(example.command)")
-                            .monospaced()
+                            .font(.system(size: 12.5).monospaced())
+                            .foregroundStyle(.secondary)
                             .textSelection(.enabled)
-                    } label: {
-                        Text(example.title)
                     }
                 }
             }
         }
-        .formStyle(.grouped)
     }
 
     private var examples: [(title: String, command: String)] {

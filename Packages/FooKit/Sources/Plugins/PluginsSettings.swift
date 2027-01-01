@@ -96,21 +96,43 @@ final class PluginActions {
 struct PluginsSettings: View {
     @Bindable var actions: PluginActions
     let settings: SettingsStore
+    @State private var isTargeted = false
 
     var body: some View {
-        VStack(spacing: 0) {
-            Picker(tr("Page"), selection: $actions.page) {
-                Text(tr("Installed")).tag(PluginActions.Page.installed)
-                Text(tr("Market")).tag(PluginActions.Page.market)
+        SettingsPage(title: tr("Plugins")) {
+            HStack(spacing: 10) {
+                SettingsSegmentedControl(
+                    selection: $actions.page,
+                    options: [
+                        .init(tr("Installed"), value: .installed),
+                        .init(tr("Market"), value: .market),
+                    ],
+                    isPill: true,
+                )
+                SettingsSearchField(tr("Search plugins…"), text: $actions.search)
+                    .frame(width: 185)
             }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .fixedSize()
-            .padding(.top, 14)
-            if actions.market.installer.isBusy { WorkBar(actions: actions).padding(.top, 10) }
+        } topAccessory: {
+            if actions.market.installer.isBusy { WorkBar(actions: actions) }
+        } content: {
             switch actions.page {
             case .installed: InstalledPlugins(actions: actions, settings: settings)
             case .market: MarketView(actions: actions)
+            }
+        }
+        .dropDestination(for: URL.self) { files, _ in
+            guard actions.page == .installed else { return false }
+            let local = files.filter(\.isFileURL)
+            guard !local.isEmpty else { return false }
+            actions.add(local)
+            return true
+        } isTargeted: { isTargeted = actions.page == .installed && $0 }
+        .overlay {
+            if isTargeted {
+                RoundedRectangle(cornerRadius: 12)
+                    .strokeBorder(.tint, lineWidth: 3)
+                    .padding(10)
+                    .allowsHitTesting(false)
             }
         }
         .sheet(item: $actions.sheet) { sheet in
@@ -176,8 +198,10 @@ struct PluginsSettings: View {
 /// What Foo does at the moment.
 private struct WorkBar: View {
     let actions: PluginActions
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
+        let palette = SettingsPalette.forScheme(colorScheme)
         HStack(spacing: 10) {
             if let work = actions.market.installer.work {
                 ProgressView(value: min(max(work.progress, 0), 1)) {
@@ -186,27 +210,45 @@ private struct WorkBar: View {
                 Button(tr("Cancel"), action: actions.cancel)
             } else {
                 ProgressView().controlSize(.small)
+                Spacer()
             }
         }
-        .padding(.horizontal, 24)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .background(palette.card, in: .rect(cornerRadius: 10))
+        .overlay {
+            RoundedRectangle(cornerRadius: 10)
+                .strokeBorder(palette.cardBorder, lineWidth: 1)
+        }
     }
 }
 
 private struct InstalledPlugins: View {
     let actions: PluginActions
     let settings: SettingsStore
-    @State private var isTargeted = false
 
     private var store: PluginStore {
         actions.market.store
     }
 
+    private var filtered: [InstalledPlugin] {
+        let query = actions.search.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty else { return store.installed }
+        return store.installed.filter { plugin in
+            let id = plugin.manifest?.id ?? plugin.id
+            let origin = store.origin(of: id).map { actions.market.place(of: $0) } ?? ""
+            return [plugin.manifest?.name, plugin.manifest?.description, id, origin]
+                .contains { $0?.localizedCaseInsensitiveContains(query) == true }
+        }
+    }
+
     var body: some View {
         let updates = actions.market.updates
-        Form {
+        let shown = filtered
+        Group {
             if updates.count > 1 {
-                Section {
-                    LabeledContent(tr("There are updates for \(updates.count) plugins.")) {
+                SettingsSection {
+                    SettingsRow(tr("There are updates for \(updates.count) plugins.")) {
                         Button(tr("Update All…")) {
                             actions.ask { try actions.market.updatingAll() }
                         }
@@ -214,61 +256,57 @@ private struct InstalledPlugins: View {
                     }
                 }
             }
-            Section {
-                ForEach(store.installed) { plugin in
+            SettingsSection(
+                footer: tr("A plugin is a folder with a plugin.json. Its program does not get the permissions of Foo."),
+            ) {
+                ForEach(shown) { plugin in
                     PluginRow(
                         plugin: plugin, actions: actions,
                         update: updates[plugin.manifest?.id ?? plugin.id]?.version,
                     )
                 }
-                if store.installed.isEmpty {
-                    Text(tr("There are no plugins yet.")).foregroundStyle(.secondary)
+                if shown.isEmpty {
+                    Text(store.installed.isEmpty ? tr("There are no plugins yet.") : tr("No plugin was found."))
+                        .font(.system(size: 13))
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .center)
+                        .padding(.vertical, 8)
                 }
-            } footer: {
-                Text(tr(
-                    "A plugin is a folder with a plugin.json. Its program does not get the permissions of Foo.",
-                ))
-                .foregroundStyle(.secondary)
             }
             // Plugins wait for it. A problem is shown with each of them.
             if case .downloading = store.bun.state, store.enabled.contains(where: \.manifest.usesBun) {
-                Section { BunStatus(bun: store.bun) }
+                SettingsSection { BunStatus(bun: store.bun) }
             }
-            Section {
-                LabeledContent {
+            SettingsSection {
+                SettingsRow(
+                    tr("Add a folder or a zip file"),
+                    subtitle: tr(
+                        "You can also drag it here. A folder stays in its place, so that you can go on working on it.",
+                    ),
+                ) {
                     Button(tr("Choose…"), action: chooseFiles).disabled(actions.market.installer.isBusy)
-                } label: {
-                    Text(tr("Add a folder or a zip file"))
-                    Text(
-                        tr(
-                            "You can also drag it here. A folder stays in its place, so that you can go on working on it.",
-                        ),
-                    )
                 }
-                LabeledContent(tr("Folder")) {
-                    Button(tr("Show in Finder")) { NSWorkspace.shared.open(store.folder) }
-                    Button(tr("Reload"), action: store.reload)
+                SettingsRow(tr("Folder")) {
+                    HStack(spacing: 8) {
+                        Button(tr("Show in Finder")) { NSWorkspace.shared.open(store.folder) }
+                        Button(tr("Reload"), action: store.reload)
+                    }
                 }
                 Toggle(isOn: settings.binding(.checksPluginUpdates)) {
                     HStack {
-                        Text(tr("Check for updates every day"))
+                        Text(tr("Check for updates every day")).font(.system(size: 13.5))
                         Spacer()
                         Button(tr("Check Now")) { actions.run { [market = actions.market] in await market.check() } }
+                            .controlSize(.regular)
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.trailing, 4)
                 }
+                .toggleStyle(.switch)
+                .controlSize(.small)
             }
         }
-        .formStyle(.grouped)
         .onAppear(perform: store.reload)
-        .dropDestination(for: URL.self) { files, _ in
-            actions.add(files.filter(\.isFileURL))
-            return true
-        } isTargeted: { isTargeted = $0 }
-        .overlay {
-            if isTargeted {
-                RoundedRectangle(cornerRadius: 12).strokeBorder(.tint, lineWidth: 3).padding(6).allowsHitTesting(false)
-            }
-        }
     }
 
     private func chooseFiles() {
@@ -316,6 +354,8 @@ private struct PluginRow: View {
             // The label contains the whole row. Assistive apps cannot press a switch
             // that is placed next to it.
             Toggle(isOn: isEnabled) { row }
+                .toggleStyle(.switch)
+                .controlSize(.small)
         }
     }
 
@@ -325,19 +365,23 @@ private struct PluginRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text(verbatim: plugin.manifest?.name ?? plugin.id)
+                        .font(.system(size: 13.5, weight: .medium))
                     if let version = plugin.manifest?.version {
-                        Text(verbatim: version.description).font(.callout).foregroundStyle(.secondary)
+                        Text(verbatim: version.description).font(.system(size: 12)).foregroundStyle(.secondary)
                     }
                     if let origin = store.origin(of: id) {
-                        Text(verbatim: actions.market.place(of: origin)).font(.callout).foregroundStyle(.tertiary)
-                            .lineLimit(1).truncationMode(.middle)
+                        Text(verbatim: actions.market.place(of: origin))
+                            .font(.system(size: 12))
+                            .foregroundStyle(.tertiary)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
                     }
                 }
-                status.font(.callout)
+                status.font(.system(size: 12))
                 if let permissions = plugin.manifest?.permissions, !permissions.isEmpty {
                     let titles = permissions.sorted().map(\.permissionTitle)
                         .formatted(.list(type: .and, width: .narrow).locale(Localization.shared.locale))
-                    Text(tr("Permissions: \(titles)")).font(.callout).foregroundStyle(.secondary)
+                    Text(tr("Permissions: \(titles)")).font(.system(size: 12)).foregroundStyle(.secondary)
                 }
             }
             .fixedSize(horizontal: false, vertical: true)
@@ -356,8 +400,7 @@ private struct PluginRow: View {
                 .labelStyle(.iconOnly)
                 .fixedSize()
         }
-        // Centers the switch, which follows the first line otherwise.
-        .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 4 }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var isEnabled: Binding<Bool> {

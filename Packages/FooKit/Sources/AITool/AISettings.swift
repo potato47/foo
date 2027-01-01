@@ -2,6 +2,7 @@ import AppKit
 import Bun
 import FooCore
 import FooProtocol
+import FooUI
 import SwiftUI
 
 struct AISettings: View {
@@ -41,37 +42,38 @@ struct AISettings: View {
     }
 
     var body: some View {
-        Form {
-            Section {
-                Toggle(isOn: settings.binding(.usesAI)) {
-                    Text(tr("Let scripts and plugins use AI models"))
-                    Text(tr("Only those that you allow, with “foo ai” and the accounts below."))
-                }
+        SettingsPage(title: tr("AI")) {
+            SettingsSection {
+                SettingsToggleRow(
+                    tr("Let scripts and plugins use AI models"),
+                    subtitle: tr("Only those that you allow, with “foo ai” and the accounts below."),
+                    isOn: settings.binding(.usesAI),
+                )
                 if settings[.usesAI], bun.state != .ready { BunStatus(bun: bun) }
             } footer: {
-                VStack(alignment: .leading, spacing: 6) {
-                    if !settings[.usesAI], bun.state != .ready {
-                        Text(tr("Turning this on downloads Bun \(bun.release.version) (\(bun.size)) from GitHub."))
-                    }
-                    if let problem = accounts.problem ?? problem {
-                        Label(problem, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red)
+                if (!settings[.usesAI] && bun.state != .ready) || (accounts.problem ?? problem) != nil {
+                    VStack(alignment: .leading, spacing: 6) {
+                        if !settings[.usesAI], bun.state != .ready {
+                            Text(tr("Turning this on downloads Bun \(bun.release.version) (\(bun.size)) from GitHub."))
+                        }
+                        if let problem = accounts.problem ?? problem {
+                            Label(problem, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red)
+                        }
                     }
                 }
-                .foregroundStyle(.secondary)
             }
             if settings[.usesAI], bun.state == .ready {
                 modelSection
                 accountSection
                 serverSection
                 AIUsageSection(usage: usage)
-                Section {
-                    LabeledContent(tr("Log")) {
+                SettingsSection {
+                    SettingsRow(tr("Log")) {
                         Button(tr("Show Log")) { NSWorkspace.shared.open(service.log) }
                     }
                 }
             }
         }
-        .formStyle(.grouped)
         .task(id: bun.state == .ready && settings[.usesAI]) { await reload() }
         .sheet(item: $sheet) { sheet in
             switch sheet {
@@ -95,19 +97,20 @@ struct AISettings: View {
     private var modelSection: some View {
         let current = settings[.aiModel]
         let model = models.first { $0.id == current }
-        return Section {
-            LabeledContent {
-                if !current.isEmpty { Button(tr("Clear")) { settings[.aiModel] = "" } }
-                Button(tr("Choose…")) { sheet = .models }.disabled(models.isEmpty)
-            } label: {
-                Text(verbatim: model?.name ?? (current.isEmpty ? tr("None") : current))
-                if let model { Text(verbatim: model.id) }
+        return SettingsSection(
+            tr("Default Model"),
+            footer: tr("For requests that do not name a model."),
+        ) {
+            SettingsRow(
+                model?.name ?? (current.isEmpty ? tr("None") : current),
+                subtitle: model?.id,
+            ) {
+                HStack(spacing: 8) {
+                    if !current.isEmpty { Button(tr("Clear")) { settings[.aiModel] = "" } }
+                    Button(tr("Choose…")) { sheet = .models }.disabled(models.isEmpty)
+                }
             }
             if let model { AIModelDetails(model: model) }
-        } header: {
-            Text(tr("Default Model"))
-        } footer: {
-            Text(tr("For requests that do not name a model.")).foregroundStyle(.secondary)
         }
     }
 
@@ -119,45 +122,47 @@ struct AISettings: View {
     }
 
     private var accountSection: some View {
-        Section {
+        SettingsSection(
+            tr("Accounts"),
+            footer: tr("Requests may cost money. Keys stay in the keychain, where only Foo can read them."),
+        ) {
             ForEach(accounts.providers, id: \.self) { id in
                 let name = providers.first { $0.id == id }?.name ?? id
-                LabeledContent {
+                SettingsRow(
+                    name,
+                    subtitle: tr("\(models.count { $0.id.hasPrefix("\(id)/") }) models"),
+                ) {
                     removeButton(name) { try accounts.setCredential(nil, for: id) }
-                } label: {
-                    Text(verbatim: name)
-                    Text(tr("\(models.count { $0.id.hasPrefix("\(id)/") }) models"))
                 }
             }
             Button(tr("Add Account…")) { sheet = .account }.disabled(providers.isEmpty)
-        } header: {
-            Text(tr("Accounts"))
-        } footer: {
-            Text(tr("Requests may cost money. Keys stay in the keychain, where only Foo can read them."))
-                .foregroundStyle(.secondary)
         }
     }
 
     private var serverSection: some View {
-        Section {
+        SettingsSection(
+            tr("Your Own Servers"),
+            footer: tr("Servers with an API like that of OpenAI, such as Ollama, LM Studio and vLLM."),
+        ) {
             ForEach(accounts.endpoints) { server in
-                LabeledContent {
-                    Button(tr("Edit…")) { sheet = .server(server) }
-                    removeButton(server.name) { try accounts.removeEndpoint(server.id) }
-                } label: {
-                    Text(verbatim: server.name)
-                    Text(verbatim: server.baseURL)
-                    Text(verbatim: server.models.map(\.id).formatted(
-                        .list(type: .and, width: .narrow).locale(Localization.shared.locale),
-                    ))
+                SettingsRow {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(verbatim: server.name).font(.system(size: 13.5))
+                        Text(verbatim: server.baseURL).font(.system(size: 12)).foregroundStyle(.secondary)
+                        Text(verbatim: server.models.map(\.id).formatted(
+                            .list(type: .and, width: .narrow).locale(Localization.shared.locale),
+                        ))
+                        .font(.system(size: 12))
+                        .foregroundStyle(.tertiary)
+                    }
+                } control: {
+                    HStack(spacing: 8) {
+                        Button(tr("Edit…")) { sheet = .server(server) }
+                        removeButton(server.name) { try accounts.removeEndpoint(server.id) }
+                    }
                 }
             }
             Button(tr("Add Server…")) { sheet = .server(nil) }
-        } header: {
-            Text(tr("Your Own Servers"))
-        } footer: {
-            Text(tr("Servers with an API like that of OpenAI, such as Ollama, LM Studio and vLLM."))
-                .foregroundStyle(.secondary)
         }
     }
 

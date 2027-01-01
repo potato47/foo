@@ -110,7 +110,8 @@ public final class RecordingModule: FooModule {
     }
 
     public var settingsPane: SettingsPane? {
-        SettingsPane(id: id, title: tr("Recordings"), symbol: "record.circle", tint: .red) { RecordingSettingsView() }
+        SettingsPane(id: id, title: tr("Recordings"), symbol: "record.circle", group: .tools) { RecordingSettingsView()
+        }
     }
 
     public var statusIndicator: StatusIndicator? {

@@ -383,7 +383,7 @@ final class SelectionView: NSView {
         if let visible { path.addRect(visible) }
         dim.path = path
 
-        let accent = Theme.accent.nsColor.cgColor
+        let accent = NSColor.controlAccentColor.cgColor
         border.strokeColor = accent
         border.path = visible.map { CGPath(rect: $0.insetBy(dx: -0.75, dy: -0.75), transform: nil) }
 

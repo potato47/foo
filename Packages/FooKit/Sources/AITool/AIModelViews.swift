@@ -1,5 +1,6 @@
 import FooCore
 import FooProtocol
+import FooUI
 import SwiftUI
 
 extension AIModel {
@@ -180,9 +181,14 @@ struct AIUsageSection: View {
 
     var body: some View {
         let totals = usage.totals()
-        Section {
+        SettingsSection(
+            tr("Last 30 Days"),
+            footer: tr("Input includes the cache. The cost is an estimate, and cancelled requests are missing."),
+        ) {
             if totals.isEmpty {
-                Text(tr("No requests yet")).foregroundStyle(.secondary)
+                Text(tr("No requests yet"))
+                    .font(.system(size: 13))
+                    .foregroundStyle(.secondary)
             } else {
                 Grid(alignment: .trailing, horizontalSpacing: 16, verticalSpacing: 8) {
                     GridRow {
@@ -203,16 +209,14 @@ struct AIUsageSection: View {
                 }
                 .monospacedDigit()
                 .padding(.vertical, 4)
-                LabeledContent(tr("Only numbers are kept, and only on this Mac.")) {
+                SettingsRow {
+                    Text(tr("Only numbers are kept, and only on this Mac."))
+                        .font(.system(size: 12))
+                        .foregroundStyle(.secondary)
+                } control: {
                     Button(tr("Clear")) { usage.clear() }
                 }
-                .foregroundStyle(.secondary)
             }
-        } header: {
-            Text(tr("Last 30 Days"))
-        } footer: {
-            Text(tr("Input includes the cache. The cost is an estimate, and cancelled requests are missing."))
-                .foregroundStyle(.secondary)
         }
     }
 
