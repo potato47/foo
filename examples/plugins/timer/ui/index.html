@@ -41,14 +41,19 @@
     </div>
     <script type="module">
       const { time, minutes, toggle, reset } = Object.fromEntries(
-        [...document.querySelectorAll("[id]")].map((element) => [element.id, element]),
+        [...document.querySelectorAll("[id]")].map((element) => [
+          element.id,
+          element,
+        ]),
       );
 
       minutes.value = localStorage.minutes ?? 25;
 
       // Either the time when it ends, or what is left while it does not run.
       // Survives a restart of Foo.
-      let state = JSON.parse(localStorage.state ?? "null") ?? { left: minutes.value * 60_000 };
+      let state = JSON.parse(localStorage.state ?? "null") ?? {
+        left: minutes.value * 60_000,
+      };
       let shown = null;
 
       function set(next) {
@@ -63,7 +68,10 @@
       }
 
       function update() {
-        const left = Math.max(0, state.end ? state.end - Date.now() : state.left);
+        const left = Math.max(
+          0,
+          state.end ? state.end - Date.now() : state.left,
+        );
         if (state.end && left === 0) {
           set({ left: minutes.value * 60_000 });
           foo.invoke("done").catch(() => {});
@@ -82,7 +90,11 @@
       }
 
       toggle.onclick = () =>
-        set(state.end ? { left: state.end - Date.now() } : { end: Date.now() + state.left });
+        set(
+          state.end
+            ? { left: state.end - Date.now() }
+            : { end: Date.now() + state.left },
+        );
       reset.onclick = minutes.onchange = () => {
         if (!minutes.checkValidity()) minutes.value = 25;
         localStorage.minutes = minutes.value;

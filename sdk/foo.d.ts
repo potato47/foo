@@ -51,7 +51,9 @@ declare module "foo" {
     /** Also in the panel of Foo. */
     inPanel?: boolean;
     /** Only `foo plugin run` prints a text. `copy` and `toast` are for the user. */
-    run(call: Call): Awaitable<string | { copy: string } | { toast: string } | Window | void>;
+    run(
+      call: Call,
+    ): Awaitable<string | { copy: string } | { toast: string } | Window | void>;
   }
 
   export interface Interface<A extends Arguments> {
@@ -84,7 +86,8 @@ declare module "foo" {
   } & Content;
 
   /** A file in the folder of the plugin, or an address of its own server. */
-  export type Content = { file: string; path?: undefined } | { path: string; file?: undefined };
+  export type Content =
+    { file: string; path?: undefined } | { path: string; file?: undefined };
 
   export interface Window {
     show(place?: { below: Tray }): void;
@@ -94,7 +97,12 @@ declare module "foo" {
     hide(): void;
     /** Ends the page, without `onClose`. */
     close(): void;
-    set(change: { title?: string; width?: number; height?: number; resizable?: boolean }): void;
+    set(change: {
+      title?: string;
+      width?: number;
+      height?: number;
+      resizable?: boolean;
+    }): void;
   }
 
   export type TrayOptions = TrayLook & { id: string } & (
@@ -152,7 +160,10 @@ declare module "foo" {
   }
 
   export interface ServeOptions {
-    fetch(request: Request, server: import("bun").Server<any>): Awaitable<Response | undefined | void>;
+    fetch(
+      request: Request,
+      server: import("bun").Server<any>,
+    ): Awaitable<Response | undefined | void>;
     websocket?: import("bun").WebSocketHandler<any>;
   }
 
@@ -175,10 +186,14 @@ declare module "foo" {
     default?: unknown;
   };
   export type Arguments = Record<string, Argument>;
-  type Value<A extends Argument> = A["values"] extends readonly (infer V)[] ? V : Kinds[A["type"]];
+  type Value<A extends Argument> = A["values"] extends readonly (infer V)[]
+    ? V
+    : Kinds[A["type"]];
   type Sure = { required: true } | { default: unknown };
   /** What `run` gets for the arguments of an interface. */
-  export type Given<A extends Arguments> = { [K in keyof A as A[K] extends Sure ? K : never]: Value<A[K]> } & {
+  export type Given<A extends Arguments> = {
+    [K in keyof A as A[K] extends Sure ? K : never]: Value<A[K]>;
+  } & {
     [K in keyof A as A[K] extends Sure ? never : K]?: Value<A[K]>;
   };
 
@@ -187,7 +202,11 @@ declare module "foo" {
   /** `window.foo` in a page that uses `file`: `declare const foo: import("foo").Page;` */
   export interface Page extends Commands {
     /** Runs a function of `foo.handle`, or an interface of the plugin. */
-    invoke<Answer = any>(name: string, args?: unknown, call?: Partial<Call>): Promise<Answer>;
+    invoke<Answer = any>(
+      name: string,
+      args?: unknown,
+      call?: Partial<Call>,
+    ): Promise<Answer>;
     /** Gets what the program sends with `foo.send`. */
     on(event: string, listener: (data: any) => void): Registration;
   }
@@ -203,7 +222,10 @@ declare module "foo" {
     tool: {
       /** Permission "tool.screenshot". */
       screenshot: {
-        capture: Method<Target<"area" | "window" | "screen" | "scroll"> & CaptureOptions, Screenshot>;
+        capture: Method<
+          Target<"area" | "window" | "screen" | "scroll"> & CaptureOptions,
+          Screenshot
+        >;
         /** Without `path`, the user selects an area. */
         ocr: Method<{ path?: string }, { text: string; codes: string[] }>;
         /** The user picks a color. `value` has the format from the settings. */
@@ -216,7 +238,10 @@ declare module "foo" {
       /** Permission "tool.recording". */
       recording: {
         /** Answers when the recording runs, or with `duration`, when it is finished. */
-        start: Method<Target<"area" | "window" | "screen"> & RecordingOptions, Recording>;
+        start: Method<
+          Target<"area" | "window" | "screen"> & RecordingOptions,
+          Recording
+        >;
         pause: Method<{}, Recording>;
         resume: Method<{}, Recording>;
         stop: Method<{}, Recording>;
@@ -224,12 +249,22 @@ declare module "foo" {
         status: Method<{}, Recording>;
         /** Converts or trims a video. The extension of `output` is mp4, mov or gif. */
         export: Method<
-          { input: string; output: string; start?: number; end?: number; framesPerSecond?: number; width?: number },
+          {
+            input: string;
+            output: string;
+            start?: number;
+            end?: number;
+            framesPerSecond?: number;
+            width?: number;
+          },
           { path: string; byteCount: number; duration: number }
         >;
         windows: Method<{}, WindowInfo[]>;
         displays: Method<{}, Display[]>;
-        microphones: Method<{}, { id: string; name: string; isDefault: boolean }[]>;
+        microphones: Method<
+          {},
+          { id: string; name: string; isDefault: boolean }[]
+        >;
         history: Method<{ limit?: number }, MediaFile[]>;
       };
       /** Permission "tool.preview". */
@@ -242,15 +277,28 @@ declare module "foo" {
     ui: {
       /** Answers with the title of the button. Without `canCancel`, it is only a message. */
       confirm: Method<
-        Question & { buttons?: string[]; cancelButton?: string; canCancel?: boolean; isDestructive?: boolean },
+        Question & {
+          buttons?: string[];
+          cancelButton?: string;
+          canCancel?: boolean;
+          isDestructive?: boolean;
+        },
         { button: string }
       >;
       input: Method<
-        Question & { style?: "line" | "multiline" | "secure"; text?: string; placeholder?: string },
+        Question & {
+          style?: "line" | "multiline" | "secure";
+          text?: string;
+          placeholder?: string;
+        },
         { text: string }
       >;
       choose: Method<
-        Question & { choices: string[]; selected?: string[]; allowsMultiple?: boolean },
+        Question & {
+          choices: string[];
+          selected?: string[];
+          allowsMultiple?: boolean;
+        },
         { values: string[] }
       >;
     };
@@ -259,13 +307,24 @@ declare module "foo" {
       models: Method<{}, { models: AIModel[]; defaultModel?: string }>;
       complete: Method<AIRequest, AIMessage>;
       /** The answer while it is written. Leaving the loop ends the request. */
-      stream: (body: AIRequest, call?: Partial<Call>) => AsyncGenerator<AIEvent, void>;
+      stream: (
+        body: AIRequest,
+        call?: Partial<Call>,
+      ) => AsyncGenerator<AIEvent, void>;
     };
     /** Permission "plugin". */
     plugin: {
       /** All that are turned on, or only one of them. */
       list: Method<{ plugin?: string }, PluginInfo[]>;
-      call: Method<{ plugin: string; interface: string; arguments?: unknown; timeout?: number }, unknown>;
+      call: Method<
+        {
+          plugin: string;
+          interface: string;
+          arguments?: unknown;
+          timeout?: number;
+        },
+        unknown
+      >;
       /** The same commands as in the search of Foo. */
       run: Method<{ plugin: string; command: string }, { output: string }>;
       status: Method<{}, PluginStatus[]>;
@@ -273,11 +332,16 @@ declare module "foo" {
       search: Method<{ text?: string }, PluginListing[]>;
       /** Also adds what it needs. The user has to turn all of them on. */
       install: Method<
-        { plugin: string; source?: string; version?: string } | { path: string } | { url: string },
+        | { plugin: string; source?: string; version?: string }
+        | { path: string }
+        | { url: string },
         PluginStatus[]
       >;
       /** Updates what is off. The user has to update the others. */
-      update: Method<{ plugin?: string }, { updated: PluginStatus[]; waiting: PluginStatus[] }>;
+      update: Method<
+        { plugin?: string },
+        { updated: PluginStatus[]; waiting: PluginStatus[] }
+      >;
       /** Its data stays. */
       uninstall: Method<{ plugin: string }, {}>;
       restart: Method<{ plugin: string }, PluginStatus>;
@@ -285,7 +349,14 @@ declare module "foo" {
     };
     /** Permission "app", except for `status`, which needs none. */
     app: {
-      status: Method<{}, { version: string; permissions: Record<string, boolean>; modules: string[] }>;
+      status: Method<
+        {},
+        {
+          version: string;
+          permissions: Record<string, boolean>;
+          modules: string[];
+        }
+      >;
       config: {
         get: Method<{ key?: string }, Setting[]>;
         /** Without `value`, restores the default. */
@@ -303,7 +374,12 @@ declare module "foo" {
   /** In points, from the top left of the main display. */
   export type Rect = { x: number; y: number; width: number; height: number };
   /** The user selects an area or a window if none is given. */
-  export type Target<Kind extends string> = { target: Kind; rect?: Rect; window?: number; display?: number };
+  export type Target<Kind extends string> = {
+    target: Kind;
+    rect?: Rect;
+    window?: number;
+    display?: number;
+  };
   /** All paths are absolute. Without any of these, the image is saved to the folder from the settings. */
   export type CaptureOptions = {
     output?: string;
@@ -316,7 +392,12 @@ declare module "foo" {
     showsCursor?: boolean;
     includesShadow?: boolean;
   };
-  export type Screenshot = { path?: string; width: number; height: number; text?: string };
+  export type Screenshot = {
+    path?: string;
+    width: number;
+    height: number;
+    text?: string;
+  };
   export type RecordingOptions = {
     output?: string;
     duration?: number;
@@ -328,10 +409,31 @@ declare module "foo" {
     showsClicks?: boolean;
     showsCursor?: boolean;
   };
-  export type Recording = { path?: string; state: "idle" | "preparing" | "recording" | "paused" | "finishing"; duration: number };
-  export type WindowInfo = { id: number; app: string; title: string; frame: Rect };
-  export type Display = { id: number; name: string; frame: Rect; scale: number; isMain: boolean };
-  export type MediaFile = { path: string; date: string; width: number; height: number; duration?: number };
+  export type Recording = {
+    path?: string;
+    state: "idle" | "preparing" | "recording" | "paused" | "finishing";
+    duration: number;
+  };
+  export type WindowInfo = {
+    id: number;
+    app: string;
+    title: string;
+    frame: Rect;
+  };
+  export type Display = {
+    id: number;
+    name: string;
+    frame: Rect;
+    scale: number;
+    isMain: boolean;
+  };
+  export type MediaFile = {
+    path: string;
+    date: string;
+    width: number;
+    height: number;
+    duration?: number;
+  };
   /** `timeout` is in seconds. */
   export type Question = { message: string; detail?: string; timeout?: number };
   export type PluginInfo = {
@@ -363,7 +465,12 @@ declare module "foo" {
     problem?: string;
     source: string;
   };
-  export type Setting = { key: string; value: string; defaultValue: string; allowed?: string[] };
+  export type Setting = {
+    key: string;
+    value: string;
+    defaultValue: string;
+    allowed?: string[];
+  };
 
   /** The format of messages, tools and events is that of pi-ai: https://docs.earendil.com/pi/latest/ai */
   export type AIRequest = {
@@ -382,7 +489,8 @@ declare module "foo" {
     };
     timeout?: number;
   };
-  export type Reasoning = "off" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max";
+  export type Reasoning =
+    "off" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max";
   /** What is missing is not known, for example for a server of the user. */
   export type AIModel = {
     /** For `model` of a request. */
@@ -401,7 +509,12 @@ declare module "foo" {
     /** How long the provider keeps the cache, in seconds. */
     cacheLifetime?: { short?: number; long?: number };
   };
-  export type Prices = { input: number; output: number; cacheRead: number; cacheWrite: number };
+  export type Prices = {
+    input: number;
+    output: number;
+    cacheRead: number;
+    cacheWrite: number;
+  };
   export type AIMessage = {
     role: "assistant";
     content: AIPart[];
@@ -434,11 +547,29 @@ declare module "foo" {
   export type AIPart =
     | { type: "text"; text: string }
     | { type: "thinking"; thinking: string }
-    | { type: "toolCall"; id: string; name: string; arguments: Record<string, unknown> };
+    | {
+        type: "toolCall";
+        id: string;
+        name: string;
+        arguments: Record<string, unknown>;
+      };
   export type AIEvent =
-    | { type: "text_delta" | "thinking_delta" | "toolcall_delta"; contentIndex: number; delta: string }
+    | {
+        type: "text_delta" | "thinking_delta" | "toolcall_delta";
+        contentIndex: number;
+        delta: string;
+      }
     | { type: "done"; reason: AIMessage["stopReason"]; message: AIMessage }
     /** What there is of the answer. The loop then throws. */
     | { type: "error"; reason: "error" | "aborted"; error: AIMessage }
-    | { type: "start" | "text_start" | "text_end" | "thinking_start" | "thinking_end" | "toolcall_start" | "toolcall_end" };
+    | {
+        type:
+          | "start"
+          | "text_start"
+          | "text_end"
+          | "thinking_start"
+          | "thinking_end"
+          | "toolcall_start"
+          | "toolcall_end";
+      };
 }

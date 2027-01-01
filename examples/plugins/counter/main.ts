@@ -16,7 +16,8 @@ foo.command({
   id: "open",
   title: "计数器",
   inPanel: true,
-  run: () => foo.window({ id: "main", file: "ui/index.html", width: 420, height: 320 }),
+  run: () =>
+    foo.window({ id: "main", file: "ui/index.html", width: 420, height: 320 }),
 });
 foo.command({
   id: "reset",
@@ -33,7 +34,9 @@ foo.interface({ name: "get", description: "读取计数", run: () => ({ count })
 foo.interface({
   name: "add",
   description: "增加计数",
-  arguments: { by: { type: "integer", description: "增加多少，可以是负数", default: 1 } },
+  arguments: {
+    by: { type: "integer", description: "增加多少，可以是负数", default: 1 },
+  },
   run: ({ by }) => set(count + by),
 });
 

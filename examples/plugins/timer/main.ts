@@ -9,12 +9,20 @@ const tray = foo.tray({
   // For a right click.
   menu: [
     { header: "开始倒计时" },
-    ...[5, 15, 25].map((minutes) => ({ label: `${minutes} 分钟`, click: () => foo.send("start", minutes) })),
+    ...[5, 15, 25].map((minutes) => ({
+      label: `${minutes} 分钟`,
+      click: () => foo.send("start", minutes),
+    })),
   ],
 });
 
 // macOS hides icons when the menu bar is full, so there is another way to the view.
-foo.command({ id: "open", title: "倒计时", inPanel: true, run: () => tray.show() });
+foo.command({
+  id: "open",
+  title: "倒计时",
+  inPanel: true,
+  run: () => tray.show(),
+});
 foo.command({
   id: "now",
   title: "拷贝当前日期和时间",
@@ -25,6 +33,8 @@ foo.command({
 
 // For the page.
 foo.handle("title", ({ title }: { title?: string }) => tray.set({ title }));
-foo.handle("done", () => foo.ui.confirm({ message: "时间到", canCancel: false }));
+foo.handle("done", () =>
+  foo.ui.confirm({ message: "时间到", canCancel: false }),
+);
 
 await foo.ready();

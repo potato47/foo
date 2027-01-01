@@ -9,7 +9,14 @@ import {
 import { builtinProviders } from "@earendil-works/pi-ai/providers/all";
 import { isContextOverflow } from "@earendil-works/pi-ai/utils/overflow";
 import { isRetryableAssistantError } from "@earendil-works/pi-ai/utils/retry";
-import type { Api, AssistantMessage, AssistantMessageEvent, Model, ModelThinkingLevel, ThinkingLevelMap } from "@earendil-works/pi-ai";
+import type {
+  Api,
+  AssistantMessage,
+  AssistantMessageEvent,
+  Model,
+  ModelThinkingLevel,
+  ThinkingLevelMap,
+} from "@earendil-works/pi-ai";
 import { type Connection, Failure, type Methods } from "./connection";
 import { KeychainCredentials } from "./credentials";
 import { containsImage, parseRequest } from "./request";
@@ -37,14 +44,26 @@ interface EndpointModel {
 }
 
 /** They need files or addresses besides a key, or a list of models from the network. */
-const unsupported = new Set(["amazon-bedrock", "azure", "github-copilot", "google-vertex", "radius"]);
+const unsupported = new Set([
+  "amazon-bedrock",
+  "azure",
+  "github-copilot",
+  "google-vertex",
+  "radius",
+]);
 
 const supportedProviders = () =>
   builtinProviders().filter(
-    (provider) => !unsupported.has(provider.id) && provider.auth.apiKey?.login && provider.getModels().length > 0,
+    (provider) =>
+      !unsupported.has(provider.id) &&
+      provider.auth.apiKey?.login &&
+      provider.getModels().length > 0,
   );
 
-export function createService(foo: Pick<Connection, "request">, builtin: Provider[] = supportedProviders()): Methods {
+export function createService(
+  foo: Pick<Connection, "request">,
+  builtin: Provider[] = supportedProviders(),
+): Methods {
   const models = createModels({
     credentials: new KeychainCredentials(foo),
     // Only the accounts in the settings count, not what happens to be on this Mac.
@@ -54,28 +73,49 @@ export function createService(foo: Pick<Connection, "request">, builtin: Provide
   let endpoints: Endpoint[] = [];
   /** Nothing for the models of a provider, about which the library knows everything. */
   const endpointModel = (model: Model<Api>) =>
-    endpoints.find(({ id }) => id === model.provider)?.models.find(({ id }) => id === model.id);
+    endpoints
+      .find(({ id }) => id === model.provider)
+      ?.models.find(({ id }) => id === model.id);
   let userAgent = "Foo";
 
   return {
-    async configure(params: { version: string; isChinese: boolean; endpoints: Endpoint[] }) {
+    async configure(params: {
+      version: string;
+      isChinese: boolean;
+      endpoints: Endpoint[];
+    }) {
       userAgent = `Foo/${params.version}`;
       setLanguage(params.isChinese);
       models.clearProviders();
       // A server with the same identifier hides a provider. Foo then only hands out the key of the server.
-      for (const provider of [...builtin, ...params.endpoints.map(endpointProvider)]) models.setProvider(provider);
+      for (const provider of [
+        ...builtin,
+        ...params.endpoints.map(endpointProvider),
+      ])
+        models.setProvider(provider);
       endpoints = params.endpoints;
     },
 
     async providers() {
       return Promise.all(
-        builtin.map(async (provider) => ({ id: provider.id, name: provider.name, fields: await fields(provider) })),
+        builtin.map(async (provider) => ({
+          id: provider.id,
+          name: provider.name,
+          fields: await fields(provider),
+        })),
       );
     },
 
-    async login({ provider: id, values }: { provider: string; values: string[] }, { signal }) {
+    async login(
+      { provider: id, values }: { provider: string; values: string[] },
+      { signal },
+    ) {
       const answers = [...values];
-      await models.login(id, "api_key", { signal, prompt: async () => answers.shift() ?? "", notify() {} });
+      await models.login(id, "api_key", {
+        signal,
+        prompt: async () => answers.shift() ?? "",
+        notify() {},
+      });
     },
 
     async logout({ provider }: { provider: string }) {
@@ -99,12 +139,25 @@ export function createService(foo: Pick<Connection, "request">, builtin: Provide
       });
     },
 
-    async stream(params: { request: string; defaultModel?: string }, { signal, emit }) {
-      const { model: name, context, options } = parseRequest(params.request, params.defaultModel);
+    async stream(
+      params: { request: string; defaultModel?: string },
+      { signal, emit },
+    ) {
+      const {
+        model: name,
+        context,
+        options,
+      } = parseRequest(params.request, params.defaultModel);
       const model = await findModel(models, name.provider, name.id);
       // The library would leave them out without a word.
       if (containsImage(context) && !model.input.includes("image")) {
-        throw new Failure("invalidRequest", text(`“${name.id}” cannot read images.`, `“${name.id}”不能识别图片。`));
+        throw new Failure(
+          "invalidRequest",
+          text(
+            `“${name.id}” cannot read images.`,
+            `“${name.id}”不能识别图片。`,
+          ),
+        );
       }
       const own = endpointModel(model);
       const stream = models.streamSimple(model, context, {
@@ -112,14 +165,17 @@ export function createService(foo: Pick<Connection, "request">, builtin: Provide
         signal,
         identity: { userAgent: { custom: userAgent } },
         // Some servers refuse a limit that is too high, so none is sent if the right one is unknown.
-        ...(own && !own.maxTokens && options.maxTokens === undefined ? { onPayload: withoutLimit } : {}),
+        ...(own && !own.maxTokens && options.maxTokens === undefined
+          ? { onPayload: withoutLimit }
+          : {}),
       });
       for await (const event of stream) {
         await emit(JSON.stringify(publicEvent(event)));
         if (event.type === "error") {
           throw new Failure(
             "failed",
-            event.error.errorMessage || text("The provider reported an error.", "服务商报告了错误。"),
+            event.error.errorMessage ||
+              text("The provider reported an error.", "服务商报告了错误。"),
             reason(event.error),
           );
         }
@@ -128,7 +184,11 @@ export function createService(foo: Pick<Connection, "request">, builtin: Provide
   };
 }
 
-async function findModel(models: MutableModels, provider: string, id: string): Promise<Model<Api>> {
+async function findModel(
+  models: MutableModels,
+  provider: string,
+  id: string,
+): Promise<Model<Api>> {
   const model = models.getModel(provider, id);
   if (!model) {
     throw new Failure(
@@ -168,11 +228,17 @@ export function publicEvent(event: AssistantMessageEvent): object {
   const { partial, ...rest } = event;
   if (event.type !== "toolcall_start") return rest;
   const call = partial.content[event.contentIndex];
-  return call?.type === "toolCall" ? { ...rest, id: call.id, name: call.name } : rest;
+  return call?.type === "toolCall"
+    ? { ...rest, id: call.id, name: call.name }
+    : rest;
 }
 
 function withoutLimit(payload: unknown) {
-  const { max_tokens: _, max_completion_tokens: __, ...rest } = payload as Record<string, unknown>;
+  const {
+    max_tokens: _,
+    max_completion_tokens: __,
+    ...rest
+  } = payload as Record<string, unknown>;
   return rest;
 }
 
@@ -183,7 +249,10 @@ async function fields(provider: Provider) {
     signal: new AbortController().signal,
     notify() {},
     async prompt(prompt) {
-      fields.push({ label: prompt.message.replace(/^Enter /, ""), isSecret: prompt.type === "secret" });
+      fields.push({
+        label: prompt.message.replace(/^Enter /, ""),
+        isSecret: prompt.type === "secret",
+      });
       return "-";
     },
   });
@@ -193,7 +262,15 @@ async function fields(provider: Provider) {
 /** The library leaves out a level that is null, and the highest two unless they have a name. */
 function levelMap(levels: ModelThinkingLevel[]): ThinkingLevelMap {
   const map: ThinkingLevelMap = {};
-  for (const level of ["off", "minimal", "low", "medium", "high", "xhigh", "max"] as const) {
+  for (const level of [
+    "off",
+    "minimal",
+    "low",
+    "medium",
+    "high",
+    "xhigh",
+    "max",
+  ] as const) {
     if (!levels.includes(level)) map[level] = null;
     else if (level !== "off") map[level] = level;
   }
@@ -209,31 +286,35 @@ function endpointProvider({ id, name, baseURL, models }: Endpoint): Provider {
       apiKey: {
         name,
         // Servers on this Mac often need no key, but the library insists on one.
-        resolve: async ({ credential }) => ({ auth: { apiKey: credential?.key || "none" } }),
+        resolve: async ({ credential }) => ({
+          auth: { apiKey: credential?.key || "none" },
+        }),
       },
     },
-    models: models.map(
-      (model): Model<"openai-completions"> => ({
-        id: model.id,
-        name: model.name ?? model.id,
-        api: "openai-completions",
-        provider: id,
-        baseUrl: baseURL,
-        reasoning: model.reasoning !== undefined,
-        thinkingLevelMap: model.reasoning && levelMap(model.reasoning),
-        input: model.readsImages ? ["text", "image"] : ["text"],
-        cost: {
-          input: model.price?.input ?? 0,
-          output: model.price?.output ?? 0,
-          cacheRead: model.price?.cacheRead ?? model.price?.input ?? 0,
-          // These servers do not charge more for it.
-          cacheWrite: model.price?.input ?? 0,
-        },
-        contextWindow: model.contextWindow ?? 1_000_000,
-        maxTokens: model.maxTokens ?? 32_000,
-        compat: { supportsStore: false, supportsDeveloperRole: false, maxTokensField: "max_tokens" },
-      }),
-    ),
+    models: models.map((model): Model<"openai-completions"> => ({
+      id: model.id,
+      name: model.name ?? model.id,
+      api: "openai-completions",
+      provider: id,
+      baseUrl: baseURL,
+      reasoning: model.reasoning !== undefined,
+      thinkingLevelMap: model.reasoning && levelMap(model.reasoning),
+      input: model.readsImages ? ["text", "image"] : ["text"],
+      cost: {
+        input: model.price?.input ?? 0,
+        output: model.price?.output ?? 0,
+        cacheRead: model.price?.cacheRead ?? model.price?.input ?? 0,
+        // These servers do not charge more for it.
+        cacheWrite: model.price?.input ?? 0,
+      },
+      contextWindow: model.contextWindow ?? 1_000_000,
+      maxTokens: model.maxTokens ?? 32_000,
+      compat: {
+        supportsStore: false,
+        supportsDeveloperRole: false,
+        maxTokensField: "max_tokens",
+      },
+    })),
     api: openAICompletionsApi(),
   });
 }

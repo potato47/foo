@@ -1,7 +1,11 @@
 import type { RequestOptions } from "../../sidecar/src/connection";
 
 /** Sends a command of Foo, such as `ui.input`. */
-export type Send = (name: string, body: unknown, options: RequestOptions) => Promise<unknown>;
+export type Send = (
+  name: string,
+  body: unknown,
+  options: RequestOptions,
+) => Promise<unknown>;
 
 type Call = Pick<RequestOptions, "signal">;
 
@@ -9,16 +13,23 @@ type Call = Pick<RequestOptions, "signal">;
 function branch(name: string, send: Send): any {
   return new Proxy(() => {}, {
     // Nobody can wait for a branch, only for the answer of a command.
-    get: (_, member) => (typeof member !== "string" || member === "then" ? undefined : branch(`${name}.${member}`, send)),
+    get: (_, member) =>
+      typeof member !== "string" || member === "then"
+        ? undefined
+        : branch(`${name}.${member}`, send),
     apply: (_, __, [body = {}, call]: [unknown, Call?]) =>
-      name === "ai.stream" ? stream(send, body, call) : send(name, body, { signal: call?.signal }),
+      name === "ai.stream"
+        ? stream(send, body, call)
+        : send(name, body, { signal: call?.signal }),
   });
 }
 
 /** The answer of a model while it is written. Leaving the loop ends the request. */
 async function* stream(send: Send, body: unknown, call?: Call) {
   const controller = new AbortController();
-  const signal = call?.signal ? AbortSignal.any([call.signal, controller.signal]) : controller.signal;
+  const signal = call?.signal
+    ? AbortSignal.any([call.signal, controller.signal])
+    : controller.signal;
   const events: unknown[] = [];
   let hasEnded = false;
   let wake = () => {};
@@ -48,4 +59,9 @@ async function* stream(send: Send, body: unknown, call?: Call) {
 
 /** The parts of `foo` that are commands. */
 export const commands = (send: Send) =>
-  Object.fromEntries(["tool", "ui", "ai", "plugin", "app"].map((module) => [module, branch(module, send)]));
+  Object.fromEntries(
+    ["tool", "ui", "ai", "plugin", "app"].map((module) => [
+      module,
+      branch(module, send),
+    ]),
+  );

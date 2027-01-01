@@ -1,7 +1,13 @@
 /** A failure that Foo reports to its caller. The codes are those of `RemoteError` in FooProtocol. */
 export class Failure extends Error {
   constructor(
-    readonly code: "invalidRequest" | "notAllowed" | "permissionDenied" | "cancelled" | "failed" | "unavailable",
+    readonly code:
+      | "invalidRequest"
+      | "notAllowed"
+      | "permissionDenied"
+      | "cancelled"
+      | "failed"
+      | "unavailable",
     message: string,
     /** What the caller can do about it. */
     readonly reason?: "contextOverflow" | "temporary",
@@ -16,7 +22,10 @@ export interface Call {
   emit(event: string): Promise<void>;
 }
 
-export type Methods = Record<string, (params: any, call: Call) => Promise<unknown>>;
+export type Methods = Record<
+  string,
+  (params: any, call: Call) => Promise<unknown>
+>;
 
 export interface RequestOptions {
   /** Ends the request on the other side as well. */
@@ -25,7 +34,11 @@ export interface RequestOptions {
   onEvent?(event: string): void;
 }
 
-type Pending = { resolve(value: unknown): void; reject(error: Error): void; onEvent?(event: string): void };
+type Pending = {
+  resolve(value: unknown): void;
+  reject(error: Error): void;
+  onEvent?(event: string): void;
+};
 
 /**
  * Requests in both directions, one JSON object per line.
@@ -51,11 +64,17 @@ export class Connection {
     this.methods = methods;
   }
 
-  request<Result>(method: string, params: unknown = {}, { signal, onEvent }: RequestOptions = {}): Promise<Result> {
+  request<Result>(
+    method: string,
+    params: unknown = {},
+    { signal, onEvent }: RequestOptions = {},
+  ): Promise<Result> {
     const id = ++this.lastID;
     return new Promise<Result>((resolve, reject) => {
-      if (signal?.aborted) return reject(new Failure("cancelled", "The request was cancelled."));
-      if (this.isClosed) return reject(new Failure("unavailable", "The other side has gone."));
+      if (signal?.aborted)
+        return reject(new Failure("cancelled", "The request was cancelled."));
+      if (this.isClosed)
+        return reject(new Failure("unavailable", "The other side has gone."));
       const cancel = () => {
         if (!this.pending.delete(id)) return;
         void this.send({ cancel: id });
@@ -88,7 +107,8 @@ export class Connection {
     }
     this.isClosed = true;
     for (const controller of this.running.values()) controller.abort();
-    for (const { reject } of this.pending.values()) reject(new Failure("unavailable", "The other side has gone."));
+    for (const { reject } of this.pending.values())
+      reject(new Failure("unavailable", "The other side has gone."));
     this.pending.clear();
   }
 
@@ -104,7 +124,14 @@ export class Connection {
     } else {
       const pending = this.pending.get(message.id);
       this.pending.delete(message.id);
-      if (message.error) pending?.reject(new Failure(message.error.code, message.error.message, message.error.reason));
+      if (message.error)
+        pending?.reject(
+          new Failure(
+            message.error.code,
+            message.error.message,
+            message.error.reason,
+          ),
+        );
       else pending?.resolve(message.result);
     }
   }
@@ -114,14 +141,22 @@ export class Connection {
     this.running.set(id, controller);
     try {
       const method = this.methods[name];
-      if (!method) throw new Failure("invalidRequest", `Unknown method: ${name}`);
+      if (!method)
+        throw new Failure("invalidRequest", `Unknown method: ${name}`);
       const emit = (event: string) => this.send({ id, event });
       const result = await method(params, { signal: controller.signal, emit });
       await this.send({ id, result: result ?? null });
     } catch (error) {
-      const code = controller.signal.aborted ? "cancelled" : error instanceof Failure ? error.code : "failed";
+      const code = controller.signal.aborted
+        ? "cancelled"
+        : error instanceof Failure
+          ? error.code
+          : "failed";
       const message = error instanceof Error ? error.message : String(error);
-      const reason = code === "failed" && error instanceof Failure ? error.reason : undefined;
+      const reason =
+        code === "failed" && error instanceof Failure
+          ? error.reason
+          : undefined;
       await this.send({ id, error: { code, message, reason } });
     } finally {
       this.running.delete(id);

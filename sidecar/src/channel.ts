@@ -15,6 +15,9 @@ export function openChannel() {
     return new Promise<void>((resolve) => output.once("drain", resolve));
   });
   // Reading a file would keep Node from ending, because it waits for the read.
-  const input = "Bun" in globalThis ? Bun.file(3).stream() : new Socket({ fd: 3, readable: true, writable: false });
+  const input =
+    "Bun" in globalThis
+      ? Bun.file(3).stream()
+      : new Socket({ fd: 3, readable: true, writable: false });
   return { connection, input: input as unknown as AsyncIterable<Uint8Array> };
 }

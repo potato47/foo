@@ -41,7 +41,13 @@
   <body>
     <output id="answer"></output>
     <form>
-      <input name="question" placeholder="问点什么" aria-label="问题" autofocus required />
+      <input
+        name="question"
+        placeholder="问点什么"
+        aria-label="问题"
+        autofocus
+        required
+      />
       <button>提问</button>
     </form>
     <script>
@@ -53,9 +59,15 @@
         button.disabled = true;
         answer.textContent = "";
         try {
-          const response = await fetch("/stream", { method: "POST", body: JSON.stringify({ question }) });
-          const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
-          for (let part; !(part = await reader.read()).done; ) answer.textContent += part.value;
+          const response = await fetch("/stream", {
+            method: "POST",
+            body: JSON.stringify({ question }),
+          });
+          const reader = response.body
+            .pipeThrough(new TextDecoderStream())
+            .getReader();
+          for (let part; !(part = await reader.read()).done;)
+            answer.textContent += part.value;
         } catch (error) {
           answer.textContent += `\n${error.message}`;
         }

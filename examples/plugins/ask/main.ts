@@ -29,12 +29,17 @@ async function* stream(question: Question, signal: AbortSignal) {
 await foo.serve({
   async fetch(request) {
     const { pathname } = new URL(request.url);
-    if (pathname === "/") return new Response(Bun.file(`${import.meta.dir}/index.html`));
-    if (request.method !== "POST" || pathname !== "/stream") return new Response("Not found", { status: 404 });
+    if (pathname === "/")
+      return new Response(Bun.file(`${import.meta.dir}/index.html`));
+    if (request.method !== "POST" || pathname !== "/stream")
+      return new Response("Not found", { status: 404 });
     // The user may close the window before the answer is complete.
-    return new Response(stream((await request.json()) as Question, request.signal), {
-      headers: { "Content-Type": "text/plain; charset=utf-8" },
-    });
+    return new Response(
+      stream((await request.json()) as Question, request.signal),
+      {
+        headers: { "Content-Type": "text/plain; charset=utf-8" },
+      },
+    );
   },
 });
 
@@ -50,13 +55,22 @@ foo.interface({
   description: "向 AI 模型提问",
   arguments: {
     question: { type: "string", required: true, description: "问题" },
-    model: { type: "string", description: "模型，见 foo ai models。省略时使用 Foo 中的默认模型" },
+    model: {
+      type: "string",
+      description: "模型，见 foo ai models。省略时使用 Foo 中的默认模型",
+    },
   },
   async run({ question, model }, { signal }) {
     if (!question.trim()) throw new foo.Invalid("question 不能为空");
     // Ends together with the call.
-    const { content } = await foo.ai.complete(request({ question, model }), { signal });
-    return { answer: content.map((part) => (part.type === "text" ? part.text : "")).join("") };
+    const { content } = await foo.ai.complete(request({ question, model }), {
+      signal,
+    });
+    return {
+      answer: content
+        .map((part) => (part.type === "text" ? part.text : ""))
+        .join(""),
+    };
   },
 });
 

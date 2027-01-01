@@ -1,4 +1,8 @@
-import type { Credential, CredentialInfo, CredentialStore } from "@earendil-works/pi-ai";
+import type {
+  Credential,
+  CredentialInfo,
+  CredentialStore,
+} from "@earendil-works/pi-ai";
 import type { Connection } from "./connection";
 
 /**
@@ -12,7 +16,11 @@ export class KeychainCredentials implements CredentialStore {
   constructor(private readonly foo: Pick<Connection, "request">) {}
 
   async read(provider: string) {
-    return (await this.foo.request<Credential | null>("credentials.read", { provider })) ?? undefined;
+    return (
+      (await this.foo.request<Credential | null>("credentials.read", {
+        provider,
+      })) ?? undefined
+    );
   }
 
   list(): Promise<CredentialInfo[]> {
@@ -20,7 +28,12 @@ export class KeychainCredentials implements CredentialStore {
   }
 
   /** One after the other, because each change depends on the one before. */
-  modify(provider: string, change: (current: Credential | undefined) => Promise<Credential | undefined>) {
+  modify(
+    provider: string,
+    change: (
+      current: Credential | undefined,
+    ) => Promise<Credential | undefined>,
+  ) {
     const previous = this.changes.get(provider) ?? Promise.resolve();
     const next = previous
       .catch(() => {})

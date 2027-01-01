@@ -11,7 +11,10 @@ const tray = foo.tray({
     { header: "Count" },
     { label: "Reset", checked: count === 0, click: () => void (count = 0) },
     "separator",
-    { label: "More", submenu: [{ label: "Ten", click: () => void (count = 10) }] },
+    {
+      label: "More",
+      submenu: [{ label: "Ten", click: () => void (count = 10) }],
+    },
   ],
 });
 const window = () =>
@@ -40,7 +43,8 @@ foo.interface({
 });
 foo.interface({
   name: "wait",
-  run: (_, { signal }) => new Promise((resolve) => signal.addEventListener("abort", resolve)),
+  run: (_, { signal }) =>
+    new Promise((resolve) => signal.addEventListener("abort", resolve)),
 });
 foo.interface({ name: "ask", run: () => foo.ui.input({ message: "Name" }) });
 foo.interface({
@@ -59,6 +63,8 @@ foo.onStop(async () => {
   await Bun.sleep(20);
   await Bun.write(`${foo.dataFolder}/stopped`, "yes");
 });
-const { url } = await foo.serve({ fetch: (request) => new Response(new URL(request.url).pathname) });
+const { url } = await foo.serve({
+  fetch: (request) => new Response(new URL(request.url).pathname),
+});
 foo.interface({ name: "url", run: () => url });
 await foo.ready();

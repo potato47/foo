@@ -1,10 +1,21 @@
 import { timingSafeEqual } from "node:crypto";
-import type { Command, Foo, Interface, Menu, ServeOptions, Tray, TrayOptions, Window, WindowOptions } from "foo";
+import type {
+  Command,
+  Foo,
+  Interface,
+  Menu,
+  ServeOptions,
+  Tray,
+  TrayOptions,
+  Window,
+  WindowOptions,
+} from "foo";
 import { openChannel } from "../../sidecar/src/channel";
 import { Failure, type Call } from "../../sidecar/src/connection";
 import { commands as makeCommands } from "./api";
 
-if (!process.env.FOO_SDK) throw new Error("Start this from Foo, or with `foo plugin try`.");
+if (!process.env.FOO_SDK)
+  throw new Error("Start this from Foo, or with `foo plugin try`.");
 
 class Invalid extends Failure {
   constructor(message: string) {
@@ -18,8 +29,14 @@ const { connection, input } = openChannel();
 const commands = new Map<string, Command>();
 const interfaces = new Map<string, Interface<any>>();
 const handlers = new Map<string, (args: any, call: Call) => unknown>();
-const trays = new Map<string, { handle: Tray; options: TrayOptions; clicks: (() => unknown)[] }>();
-const windows = new Map<string, { handle: Window; onClose?: WindowOptions["onClose"] }>();
+const trays = new Map<
+  string,
+  { handle: Tray; options: TrayOptions; clicks: (() => unknown)[] }
+>();
+const windows = new Map<
+  string,
+  { handle: Window; onClose?: WindowOptions["onClose"] }
+>();
 const stops: (() => unknown)[] = [];
 
 // MARK: Requests to Foo
@@ -44,7 +61,9 @@ function tell(method: string, params: Record<string, unknown>) {
 
 /** The functions stay here. */
 const data = (options: object): Record<string, unknown> =>
-  Object.fromEntries(Object.entries(options).filter(([, value]) => typeof value !== "function"));
+  Object.fromEntries(
+    Object.entries(options).filter(([, value]) => typeof value !== "function"),
+  );
 
 // MARK: Trays
 
@@ -65,14 +84,20 @@ async function menu(id: string) {
         submenu: submenu && describe(submenu),
       };
     });
-  const items = describe((typeof menu === "function" ? await menu() : menu) ?? []);
+  const items = describe(
+    (typeof menu === "function" ? await menu() : menu) ?? [],
+  );
   if (tray) tray.clicks = clicks;
   return { items };
 }
 
 function describeTray(options: Partial<TrayOptions>) {
   const { menu, onClick, ...rest } = options;
-  return { ...rest, hasMenu: menu !== undefined, hasClick: onClick !== undefined };
+  return {
+    ...rest,
+    hasMenu: menu !== undefined,
+    hasClick: onClick !== undefined,
+  };
 }
 
 function makeTray(id: string): Tray {
@@ -93,7 +118,8 @@ function makeTray(id: string): Tray {
 
 function makeWindow(id: string): Window {
   const below = (place?: { below: Tray }) => {
-    const tray = place && [...trays].find(([, { handle }]) => handle === place.below)?.[0];
+    const tray =
+      place && [...trays].find(([, { handle }]) => handle === place.below)?.[0];
     return { id, below: tray };
   };
   return {
@@ -117,23 +143,31 @@ connection.handle({
   "command.run": async ({ id }, call) => {
     const answer = await find(commands, id).run(call);
     if (typeof answer === "string") return { text: answer };
-    if (answer && "copy" in answer) return { text: String(answer.copy), output: "copy" };
-    if (answer && "toast" in answer) return { text: String(answer.toast), output: "toast" };
+    if (answer && "copy" in answer)
+      return { text: String(answer.copy), output: "copy" };
+    if (answer && "toast" in answer)
+      return { text: String(answer.toast), output: "toast" };
     return {};
   },
-  "interface.run": async ({ name, arguments: args }, call) => find(interfaces, name).run(args, call),
-  "page.invoke": async ({ name, arguments: args }, call) => find(handlers, name)(args, call),
+  "interface.run": async ({ name, arguments: args }, call) =>
+    find(interfaces, name).run(args, call),
+  "page.invoke": async ({ name, arguments: args }, call) =>
+    find(handlers, name)(args, call),
   "tray.click": async ({ id }) => {
     const { options, handle } = find(trays, id);
     await options.onClick?.(handle);
   },
   "tray.menu": async ({ id }) => menu(id),
-  "menu.click": async ({ id, item }) => void (await trays.get(id)?.clicks[item]?.()),
+  "menu.click": async ({ id, item }) =>
+    void (await trays.get(id)?.clicks[item]?.()),
   "window.closing": async ({ id }) => {
     const window = windows.get(id);
     let isPrevented = false;
     // The function may go on for longer. Foo only waits for its first part.
-    const result = window?.onClose?.({ preventDefault: () => void (isPrevented = true) }, window.handle);
+    const result = window?.onClose?.(
+      { preventDefault: () => void (isPrevented = true) },
+      window.handle,
+    );
     Promise.resolve(result).catch((error) => console.error(error));
     return { isPrevented };
   },
@@ -169,21 +203,35 @@ export const foo = {
     commands.set(command.id, command);
     tell("command.add", data(command));
     return {
-      remove: () => void (commands.delete(command.id) && tell("command.remove", { id: command.id })),
+      remove: () =>
+        void (
+          commands.delete(command.id) &&
+          tell("command.remove", { id: command.id })
+        ),
     };
   },
   interface(item: Interface<any>) {
-    if (handlers.has(item.name)) throw new Error(`foo.handle already has “${item.name}”.`);
+    if (handlers.has(item.name))
+      throw new Error(`foo.handle already has “${item.name}”.`);
     interfaces.set(item.name, item);
     // A list, because the order of members is lost on the way.
-    const args = Object.entries(item.arguments ?? {}).map(([name, argument]) => ({ name, ...(argument as object) }));
+    const args = Object.entries(item.arguments ?? {}).map(
+      ([name, argument]) => ({ name, ...(argument as object) }),
+    );
     tell("interface.add", { ...data(item), arguments: args });
     return {
-      remove: () => void (interfaces.delete(item.name) && tell("interface.remove", { id: item.name })),
+      remove: () =>
+        void (
+          interfaces.delete(item.name) &&
+          tell("interface.remove", { id: item.name })
+        ),
     };
   },
   handle(name: string, run: (args: any, call: Call) => unknown) {
-    if (interfaces.has(name)) throw new Error(`There is already an interface “${name}”, and pages can invoke it.`);
+    if (interfaces.has(name))
+      throw new Error(
+        `There is already an interface “${name}”, and pages can invoke it.`,
+      );
     handlers.set(name, run);
     return { remove: () => void handlers.delete(name) };
   },
@@ -192,7 +240,10 @@ export const foo = {
     const { id } = options;
     const handle = windows.get(id)?.handle ?? makeWindow(id);
     windows.set(id, { handle, onClose: options.onClose });
-    tell("window.open", { ...data(options), hasClose: options.onClose !== undefined });
+    tell("window.open", {
+      ...data(options),
+      hasClose: options.onClose !== undefined,
+    });
     return handle;
   },
   tray(options: TrayOptions) {
@@ -222,7 +273,8 @@ export const foo = {
 
   port: () => connection.request<{ port: number; secret: string }>("port"),
   async serve(options: ServeOptions) {
-    if (!("Bun" in globalThis)) throw new Error("foo.serve() needs Bun. Use foo.port() instead.");
+    if (!("Bun" in globalThis))
+      throw new Error("foo.serve() needs Bun. Use foo.port() instead.");
     const { port, secret } = await foo.port();
     const expected = Buffer.from(secret);
     const server = Bun.serve<any>({
@@ -234,8 +286,15 @@ export const foo = {
       fetch(request, server) {
         // Any program and any website can send requests to a local port. Only
         // those of Foo contain the secret.
-        const given = Buffer.from(new Bun.CookieMap(request.headers.get("cookie") ?? "").get(cookieName) ?? "");
-        if (given.length !== expected.length || !timingSafeEqual(given, expected)) {
+        const given = Buffer.from(
+          new Bun.CookieMap(request.headers.get("cookie") ?? "").get(
+            cookieName,
+          ) ?? "",
+        );
+        if (
+          given.length !== expected.length ||
+          !timingSafeEqual(given, expected)
+        ) {
           return new Response("Open this page in Foo.", { status: 403 });
         }
         return options.fetch(request, server) as Response;
@@ -244,5 +303,7 @@ export const foo = {
     return { url: `http://localhost:${port}`, stop: () => server.stop(true) };
   },
 
-  ...makeCommands((name, body, options) => connection.request("request", { name, arguments: body }, options)),
+  ...makeCommands((name, body, options) =>
+    connection.request("request", { name, arguments: body }, options),
+  ),
 } as unknown as Foo;
