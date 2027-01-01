@@ -77,6 +77,16 @@ struct PublicFormatTests {
         #expect(throws: DecodingError.self) { try read(ConfirmCommand.self, #"{"choices":[]}"#) }
     }
 
+    @Test func `reads what to say`() throws {
+        let plain = try read(SpeakCommand.self, #"{"text":"Hi"}"#)
+        #expect(plain.voice == nil && plain.rate == nil && plain.volume == 1 && plain.waits)
+        let json = #"{"rate":1.5,"text":"Hi","voice":"v","volume":0.5,"waits":false}"#
+        #expect(try text(read(SpeakCommand.self, json)) == json)
+        for wrong in [#"{}"#, #"{"text":"Hi","rate":3}"#, #"{"text":"Hi","rate":0}"#, #"{"text":"Hi","volume":1.1}"#] {
+            #expect(throws: DecodingError.self) { try read(SpeakCommand.self, wrong) }
+        }
+    }
+
     @Test func `the rest has defaults as well`() throws {
         #expect(try read(HistoryCommand<ScreenshotAPI>.self, "{}").limit == 20)
         #expect(try read(PluginCallCommand.self, #"{"plugin":"a","interface":"b"}"#).arguments == .object([:]))

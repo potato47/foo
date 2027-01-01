@@ -11,6 +11,7 @@ import PreviewTool
 import RecordingTool
 import RemoteUI
 import ScreenshotTool
+import SpeechTool
 import Updates
 
 /// Creates the tools and connects them to the menu bar, the settings window
@@ -68,8 +69,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             willShow: { [unowned self] in statusItem.close() },
         )
         registry = CommandRegistry(modules: [
-            screenshots, recordings, preview, plugins, AIModule(bun: bun.runtime), bun, library, launcher, remoteUI,
-            shell,
+            screenshots, recordings, preview, SpeechModule(), plugins, AIModule(bun: bun.runtime), bun, library,
+            launcher, remoteUI, shell,
         ])
         launcher.registry = registry
         plugins.commandsDidChange = { [registry] in registry!.commandsDidChange() }

@@ -15,6 +15,7 @@ struct APIModuleTests {
             "tool.screenshot",
             "tool.recording",
             "tool.preview",
+            "tool.speech",
             "ui",
             "ai",
             "plugin",
@@ -49,6 +50,7 @@ struct APIModuleTests {
             #expect(command.auditDetail == nil)
         }
         #expect(ChooseCommand(question: question, choices: ["secret"]).auditDetail == nil)
+        #expect(SpeakCommand(text: "secret").auditDetail == nil)
         for (model, detail) in [
             (#""a/b/c:free""#, "a/b/c:free"), (#""a secret/question""#, nil), (#""secret""#, nil), ("null", nil),
         ] as [(String, String?)] {
@@ -104,7 +106,7 @@ struct HelpTests {
 
     @Test(arguments: [["--help"], ["-h"], ["help"]]) func `lists what is open`(arguments: [String]) {
         #expect(commands(in: help(arguments, open: APIModule.defaults)) == ["tool", "ui", "plugin", "app"])
-        #expect(commands(in: help(["tool", "-h"], open: APIModule.defaults)) == ["preview"])
+        #expect(commands(in: help(["tool", "-h"], open: APIModule.defaults)) == ["preview", "speech"])
         #expect(commands(in: help(arguments, open: [.recording])) == ["tool", "plugin", "app"])
         #expect(commands(in: help(["tool", "-h"], open: [.recording])) == ["recording"])
         // The number of commands that are missing.

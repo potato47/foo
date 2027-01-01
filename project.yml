@@ -108,7 +108,7 @@ targets:
         com.apple.security.automation.apple-events: true
     dependencies:
       - package: FooKit
-        products: [FooProtocol, FooCore, FooUI, CaptureEngine, CaptureUI, Annotation, ScreenshotTool, RecordingTool, PreviewTool, Launcher, RemoteUI, Bun, Plugins, AITool, Updates]
+        products: [FooProtocol, FooCore, FooUI, CaptureEngine, CaptureUI, Annotation, ScreenshotTool, RecordingTool, PreviewTool, SpeechTool, Launcher, RemoteUI, Bun, Plugins, AITool, Updates]
       - target: FooCLI
         embed: true
         codeSign: true

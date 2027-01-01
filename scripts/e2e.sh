@@ -309,6 +309,31 @@ else
     has "shows the image" "$($foo tool screenshot ocr $dir/preview.png)" "Hello Foo"
 fi
 
+# Without a sound, because of the volume.
+print "Speech"
+if [[ $open_modules != *\"tool.speech\"* ]]; then
+    exits "not open" 6 $foo tool speech voices
+else
+    has "lists voices" "$($foo tool speech voices)" "en-US"
+    exits "empty text" 64 $foo tool speech say " "
+    exits "unknown voice" 64 $foo tool speech say --voice nobody Hello
+    exits "speed out of range" 64 $foo tool speech say --rate 3 Hello
+    zmodload zsh/datetime
+    typeset -F began=$EPOCHREALTIME
+    exits "reads to the end" 0 $foo tool speech say --volume 0 "This sentence takes more than one second."
+    (( EPOCHREALTIME - began > 1 )) && pass "waits for the end" || fail "waits for the end" "returned at once"
+    exits "reads standard input" 0 $foo tool speech say --volume 0 --rate 2 - <<< "你好"
+    long=$(printf 'It goes on and on. %.0s' {1..40})
+    began=$EPOCHREALTIME
+    exits "does not wait" 0 $foo tool speech say --volume 0 --no-wait $long
+    (( EPOCHREALTIME - began < 2 )) && pass "returns at once" || fail "returns at once" "took too long"
+    $foo tool speech say --volume 0 "This one waits." 2>/dev/null & waiting=$!
+    sleep 0.5
+    exits "stops" 0 $foo tool speech stop
+    wait $waiting
+    is "stops what waits" $? 3
+fi
+
 print "Recordings"
 open_window 600 120 400 300 30 animate
 $foo tool recording start window --window $window --system-audio -o $dir/video.mov >/dev/null

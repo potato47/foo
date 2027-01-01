@@ -397,6 +397,17 @@
         }
       }
     },
+    "It can read text aloud at any time." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "可以随时朗读文本。"
+          }
+        }
+      }
+    },
     "It can record the screen and sound at any time, without asking you." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1097,6 +1108,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "源"
+          }
+        }
+      }
+    },
+    "Speech" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "朗读"
           }
         }
       }

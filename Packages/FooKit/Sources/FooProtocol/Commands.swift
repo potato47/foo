@@ -444,6 +444,70 @@ public struct OpenPreviewCommand: RemoteCommand, Codable {
     }
 }
 
+/// Reads a text aloud, after the ones that came before.
+public struct SpeakCommand: RemoteCommand, Codable {
+    public typealias Response = Acknowledgement
+    public static let module = APIModule.speech
+    public static let action = "say"
+    public static let rates = 0.5 ... 2.0
+    public static let volumes = 0.0 ... 1.0
+
+    public var text: String
+    /// An identifier from `VoicesCommand`. Without one, Foo looks for a voice that suits the text.
+    public var voice: String?
+    /// 1 is the normal speed of the voice. Without it, the one from the settings.
+    public var rate: Double?
+    public var volume = 1.0
+    /// Answers when the text has been read, and not at once.
+    public var waits = true
+
+    public init(text: String) {
+        self.text = text
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        text = try container.decode(String.self, forKey: .text)
+        voice = try container.decodeIfPresent(String.self, forKey: .voice)
+        rate = try container.decode(.rate, where: Self.rates.contains)
+        volume = try container.decode(.volume, where: Self.volumes.contains) ?? 1
+        waits = try container.decode(.waits, or: true)
+    }
+}
+
+/// Ends what is being read, and forgets what waits.
+public struct StopSpeakingCommand: RemoteCommand, Codable {
+    public typealias Response = Acknowledgement
+    public static let module = APIModule.speech
+    public static let action = "stop"
+    public init() {}
+}
+
+public struct VoiceInfo: Codable, Sendable, Equatable, Identifiable {
+    /// The better ones have to be downloaded in System Settings.
+    public enum Quality: String, Codable, Sendable, CaseIterable { case standard, enhanced, premium }
+
+    public let id: String
+    public let name: String
+    /// Like `zh-CN`.
+    public let language: String
+    public let quality: Quality
+
+    public init(id: String, name: String, language: String, quality: Quality) {
+        self.id = id
+        self.name = name
+        self.language = language
+        self.quality = quality
+    }
+}
+
+public struct VoicesCommand: RemoteCommand, Codable {
+    public typealias Response = [VoiceInfo]
+    public static let module = APIModule.speech
+    public static let action = "voices"
+    public init() {}
+}
+
 public struct PickColorCommand: RemoteCommand, Codable {
     public static let module = APIModule.screenshot
     public static let action = "color"

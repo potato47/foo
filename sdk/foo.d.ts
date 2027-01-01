@@ -272,6 +272,34 @@ declare module "foo" {
         /** Shows files or folders to the user. All of them share a window. */
         open: Method<{ paths: string[] }, {}>;
       };
+      /** Permission "tool.speech". */
+      speech: {
+        /**
+         * Reads a text aloud, after the ones that came before, and answers when it ends. With `waits: false`, it
+         * answers at once. `voice` is an `id` from `voices`, `rate` is from 0.5 to 2, and `volume` from 0 to 1.
+         */
+        say: Method<
+          {
+            text: string;
+            voice?: string;
+            rate?: number;
+            volume?: number;
+            waits?: boolean;
+          },
+          {}
+        >;
+        /** Ends everything that is read or waits, also from others. Their calls fail with "cancelled". */
+        stop: Method<{}, {}>;
+        voices: Method<
+          {},
+          {
+            id: string;
+            name: string;
+            language: string;
+            quality: "standard" | "enhanced" | "premium";
+          }[]
+        >;
+      };
     };
     /** Permission "ui". Fails with "cancelled" when the user cancels. */
     ui: {

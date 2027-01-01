@@ -32,6 +32,7 @@ Packages/FooKit/
   ScreenshotTool        截图模块
   RecordingTool         录屏模块
   PreviewTool           预览窗口：图片、音视频、代码、文档和文件夹
+  SpeechTool            朗读模块：使用系统的音色
   Launcher              应用与指令搜索
   RemoteUI              foo ui：供其他程序调用的界面
   Bun                   Bun 的下载、校验和设置，供下面两个模块使用
@@ -95,6 +96,7 @@ Refs #1
 | `screenshot` | ScreenshotTool |
 | `recording` | RecordingTool |
 | `preview` | PreviewTool |
+| `speech` | SpeechTool |
 | `launcher` | Launcher |
 | `remote-ui` | RemoteUI，即 `foo ui` |
 | `bun` | Bun |

@@ -10,7 +10,7 @@ public final class RemoteUIModule: FooModule {
     public let id = "ui"
     public let commands: [FooCommand] = []
 
-    private let queue = PromptQueue()
+    private let queue = TurnQueue()
     private let isBlocked: () -> Bool
     private let willShow: () -> Void
 

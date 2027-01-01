@@ -1,11 +1,14 @@
 import Foundation
 
-/// Lets one question after another onto the screen, in the order they came.
-final class PromptQueue {
+/// Lets one after another take its turn, in the order they came: questions on the
+/// screen, or texts that are read aloud.
+public final class TurnQueue {
     private var isBusy = false
     private var waiting: [(id: UUID, continuation: CheckedContinuation<Void, any Error>)] = []
 
-    func run<Value>(_ body: () async throws -> Value) async throws -> Value {
+    public init() {}
+
+    public func run<Value>(_ body: () async throws -> Value) async throws -> Value {
         try await enter()
         defer { leave() }
         return try await body()

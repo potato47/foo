@@ -6,6 +6,7 @@ import Foundation
 struct ToolCommand: AsyncParsableCommand {
     static let commands = CommandList(
         .init(Screenshot.self, .screenshot), .init(Recording.self, .recording), .init(Preview.self, .preview),
+        .init(Speech.self, .speech),
     )
 
     static var configuration: CommandConfiguration {

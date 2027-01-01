@@ -983,6 +983,17 @@
         }
       }
     },
+    "Read a text aloud" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "朗读一段文本"
+          }
+        }
+      }
+    },
     "Read and change settings, but not this page, accounts or plugins." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -990,6 +1001,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "读取和修改设置，但不包括本页、账户和插件的开关。"
+          }
+        }
+      }
+    },
+    "Read text aloud." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "朗读文本。"
           }
         }
       }
@@ -1331,6 +1353,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在窗口中向你显示文件和文件夹。"
+          }
+        }
+      }
+    },
+    "Speech" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "朗读"
           }
         }
       }

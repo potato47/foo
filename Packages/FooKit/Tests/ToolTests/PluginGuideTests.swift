@@ -10,6 +10,7 @@ import PreviewTool
 import RecordingTool
 import RemoteUI
 import ScreenshotTool
+import SpeechTool
 import Testing
 
 struct PluginGuideTests {
@@ -62,7 +63,7 @@ struct PluginGuideTests {
         let modules: [any FooModule] = [
             ScreenshotModule(), RecordingModule(),
             PreviewModule(tools: .init(annotate: { _ in }, copyText: { _ in }, trim: { _ in })), LibraryModule { _ in },
-            PluginsModule(store: plugins), ai,
+            SpeechModule(), PluginsModule(store: plugins), ai,
             RemoteUIModule(isBlocked: { false }, willShow: {}),
         ]
         for module in modules {

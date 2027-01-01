@@ -12,7 +12,7 @@ struct AccessControlTests {
 
     @Test func `sensitive modules are closed at first`() {
         let access = AccessControl(storage: storage)
-        #expect(open(access) == [.preview, .ui, .plugin, .app])
+        #expect(open(access) == [.preview, .speech, .ui, .plugin, .app])
         #expect(access.modules(for: .commandLine(nil)) == APIModule.defaults)
     }
 
@@ -20,8 +20,8 @@ struct AccessControlTests {
         let access = AccessControl(storage: storage)
         try access.set(.screenshot, isAllowed: true)
         try access.set(.app, isAllowed: false)
-        #expect(open(access) == [.screenshot, .preview, .ui, .plugin])
-        #expect(open(AccessControl(storage: storage)) == [.screenshot, .preview, .ui, .plugin])
+        #expect(open(access) == [.screenshot, .preview, .speech, .ui, .plugin])
+        #expect(open(AccessControl(storage: storage)) == [.screenshot, .preview, .speech, .ui, .plugin])
     }
 
     @Test func `keeps modules of A newer version`() throws {
@@ -63,7 +63,7 @@ struct AccessControlTests {
         let access = AccessControl(storage: storage)
         #expect(open(access).isEmpty)
         try access.reset()
-        #expect(open(access) == [.preview, .ui, .plugin, .app])
+        #expect(open(access) == [.preview, .speech, .ui, .plugin, .app])
     }
 }
 

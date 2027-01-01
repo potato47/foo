@@ -277,6 +277,7 @@ enum PluginGuide {
     | `tool.screenshot` | Take screenshots, read text on the screen or in images, pick colors |
     | `tool.recording` | Record the screen and sound, convert videos |
     | `tool.preview` | Show files and folders to the user in a window |
+    | `tool.speech` | Read text aloud |
     | `ui` | Show messages and ask questions in a panel above all windows |
     | `ai` | Use the AI models that the user has set up, without a key |
     | `plugin` | Call and manage other plugins |
@@ -488,6 +489,7 @@ enum PluginGuide {
     | `tool.screenshot` | 截图、识别屏幕或图片中的文字、取色 |
     | `tool.recording` | 录制屏幕和声音、转换视频 |
     | `tool.preview` | 在窗口中向用户显示文件和文件夹 |
+    | `tool.speech` | 朗读文本 |
     | `ui` | 在所有窗口上方显示提醒和提问 |
     | `ai` | 使用用户设置的 AI 模型，不需要 API key |
     | `plugin` | 调用和管理其他插件 |

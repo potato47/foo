@@ -6,14 +6,14 @@ import Foundation
 import SwiftUI
 import Testing
 
-struct PromptQueueTests {
+struct TurnQueueTests {
     /// Waits until everything that can run has run.
     private func settle() async throws {
         try await Task.sleep(for: .milliseconds(50))
     }
 
     @Test func `shows one at A time, in order`() async throws {
-        let queue = PromptQueue()
+        let queue = TurnQueue()
         var events: [String] = []
         let tasks = (1 ... 3).map { number in
             Task {
@@ -31,7 +31,7 @@ struct PromptQueueTests {
     }
 
     @Test func `forgets who no longer waits`() async throws {
-        let queue = PromptQueue()
+        let queue = TurnQueue()
         var shown: [Int] = []
         func enter(_ number: Int) -> Task<Void, any Error> {
             Task { try await queue.run { shown.append(number); try await Task.sleep(for: .seconds(20)) } }
@@ -57,7 +57,7 @@ struct PromptQueueTests {
     }
 
     @Test func `A failure makes room`() async throws {
-        let queue = PromptQueue()
+        let queue = TurnQueue()
         await #expect(throws: FooError.self) { try await queue.run { throw FooError.failed("") } }
         #expect(try await queue.run { 1 } == 1)
     }

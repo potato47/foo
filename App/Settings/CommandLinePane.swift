@@ -75,6 +75,7 @@ struct CommandLinePane: View {
             (tr("Record for ten seconds"), "tool recording start screen --duration 10"),
             (tr("Convert a recording to GIF"), "tool recording export in.mp4 out.gif"),
             (tr("Preview a file"), "tool preview open README.md"),
+            (tr("Read a text aloud"), "tool speech say \"Finished\""),
             (tr("Ask a question from a script"), "ui confirm \"Continue?\""),
             (tr("Show all commands"), "--help"),
         ]
