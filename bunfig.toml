@@ -1,0 +1,4 @@
+# Everything else follows the defaults of Bun.
+[lint.rules]
+# What plugins, pages and models send is JSON of any shape, also in the types for authors of plugins.
+"@typescript-eslint/no-explicit-any" = "off"

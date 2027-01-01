@@ -15,7 +15,7 @@ const code = (name: string) => {
     guide.match(new RegExp(`static let ${name} = #"""\\n([^]*?)\\n    """#`)) ??
     [];
   if (!text) throw new Error(`The guide has no ${name}.`);
-  return text.replaceAll(/^    /gm, "");
+  return text.replaceAll(/^ {4}/gm, "");
 };
 
 // Inside of this folder, so that the types of Bun are found.
@@ -43,14 +43,12 @@ test("the example has the right types", async () => {
       include: [],
     }),
   );
-  const check = Bun.spawn(
-    ["../sidecar/node_modules/.bin/tsc", "--noEmit", "--project", folder],
-    {
-      cwd: join(import.meta.dir, ".."),
-    },
-  );
-  expect(await check.stdout.text()).toBe("");
-  expect(await check.exited).toBe(0);
+  const check = Bun.spawn([process.execPath, "check", "--project", folder], {
+    stdout: "pipe",
+    stderr: "pipe",
+  });
+  const output = (await check.stdout.text()) + (await check.stderr.text());
+  expect(await check.exited, output).toBe(0);
 }, 30_000);
 
 test("the example runs", async () => {
@@ -82,7 +80,7 @@ test("the example runs", async () => {
     });
   expect(await add("Milk")).toEqual({ count: 1 });
   expect(plugin.offers.trays.get("main").title).toBe("1");
-  expect(add(" ")).rejects.toThrow("text is empty");
+  await expect(add(" ")).rejects.toThrow("text is empty");
   expect(
     await plugin.connection.request<unknown>("page.invoke", {
       name: "list",

@@ -91,13 +91,13 @@ test("registers, answers and stops", async () => {
       arguments: { name: "Ann" },
     }),
   ).toBe("Hello, Ann");
-  expect(
+  await expect(
     request("interface.run", { name: "add", arguments: { by: 101 } }),
   ).rejects.toMatchObject({
     code: "invalidRequest",
     message: "Too much",
   });
-  expect(request("command.run", { id: "gone" })).rejects.toMatchObject({
+  await expect(request("command.run", { id: "gone" })).rejects.toMatchObject({
     code: "invalidRequest",
   });
 
@@ -161,7 +161,7 @@ test("uses the commands of Foo", async () => {
     { signal: controller.signal },
   );
   controller.abort();
-  expect(answer).rejects.toMatchObject({ code: "cancelled" });
+  await expect(answer).rejects.toMatchObject({ code: "cancelled" });
   await stop();
 });
 
@@ -190,7 +190,7 @@ test("fails to start when Foo refuses something", async () => {
       throw new Error("No such symbol");
     },
   });
-  expect(ready).rejects.toThrow("command.add “open”: No such symbol");
+  await expect(ready).rejects.toThrow("command.add “open”: No such symbol");
   expect(await exit).toBe(1);
 });
 

@@ -76,7 +76,7 @@ test("invokes the program and hears from it", async () => {
 
 test("uses the commands of Foo", async () => {
   expect(await foo.ui.input({ message: "Name" })).toEqual({ text: "Name" });
-  expect(foo.app.panel()).rejects.toMatchObject({
+  await expect(foo.app.panel()).rejects.toMatchObject({
     code: "notAllowed",
     message: "No",
   });
@@ -91,7 +91,7 @@ test("uses the commands of Foo", async () => {
     return text;
   };
   expect(await read()).toBe("ab");
-  expect(read({ fails: true })).rejects.toMatchObject({
+  await expect(read({ fails: true })).rejects.toMatchObject({
     code: "failed",
     reason: "temporary",
   });

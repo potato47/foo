@@ -110,7 +110,9 @@ test("lists the providers with what they ask for", async () => {
     { label: "Anthropic API key", isSecret: true },
   ]);
   expect(
-    find("cloudflare-ai-gateway").fields.map((field: any) => field.isSecret),
+    find("cloudflare-ai-gateway").fields.map(
+      (field: { isSecret: boolean }) => field.isSecret,
+    ),
   ).toEqual([true, false, false]);
   for (const id of [
     "amazon-bedrock",

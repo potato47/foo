@@ -3,7 +3,6 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "bun build.ts",
-    "check": "../sidecar/node_modules/.bin/tsc --noEmit"
+    "build": "bun build.ts"
   }
 }

@@ -10,7 +10,7 @@ export type Send = (
 type Call = Pick<RequestOptions, "signal">;
 
 /** `foo.ui.input(body)` sends the command `ui.input`, so that nothing here has to know the commands. */
-function branch(name: string, send: Send): any {
+function branch(name: string, send: Send): unknown {
   return new Proxy(() => {}, {
     // Nobody can wait for a branch, only for the answer of a command.
     get: (_, member) =>

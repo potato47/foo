@@ -13,9 +13,10 @@ Foo 是 macOS 27 上的个人插件平台，自带截图、录屏等工具和命
 ```bash
 make build    # 构建开发版
 make run      # 构建并重新打开开发版
-make test     # 检查翻译和辅助程序，并运行单元测试
+make test     # 检查翻译和 TypeScript，并运行单元测试
 make e2e      # 通过命令行驱动正在运行的开发版，前提见 CONTRIBUTING
-make format   # SwiftFormat
+make format   # 格式化 Swift 和 TypeScript
+make lint     # 检查 TypeScript，并修正能自动修正的问题
 ```
 
 - 提交前运行 `make format` 和 `make test`；改动命令行、截图或录屏时再运行 `make e2e`。
@@ -27,7 +28,8 @@ make format   # SwiftFormat
 - `FooProtocol` 由应用和命令行共用，不依赖 AppKit。`CaptureEngine` 和 `ImageStitching` 不含界面。
 - 有界面的模块默认在主 actor 上运行（见 [Package.swift](Packages/FooKit/Package.swift)），需要在别处运行的类型标 `nonisolated`。
 - 代码、注释和提交日志用英文，README、CONTRIBUTING、更新说明和本文件用中文。README 只写定位、安装和上手，不写详细用法。注释说明原因，不复述代码。
-- Swift 以外的代码优先使用 TypeScript 和 Bun，例如辅助程序、`sdk` 和插件示例，由 `make test` 检查类型。
+- Swift 以外的代码优先使用 TypeScript 和 Bun，例如辅助程序、`sdk` 和插件示例。
+- TypeScript 只用 Bun 自带的 `bun fmt`、`bun lint`、`bun check` 和 `bun test`，由 `make` 调用，不要引入 ESLint、Prettier 或 `tsc`。规则用默认值，[bunfig.toml](bunfig.toml) 只关闭确实不适合的规则，并写明原因。lint 的警告也算不通过；只有一处例外时，只忽略那一行。
 - 界面文字写成 `tr("English")`，并补上简体中文翻译；`foo` 命令的文字用 `text("English", "中文")`。
 
 ## 命令行与插件的接口

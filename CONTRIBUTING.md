@@ -6,9 +6,10 @@
 
 ```bash
 make run      # 构建并打开开发版
-make test     # 检查翻译和辅助程序，并运行单元测试
+make test     # 检查翻译和 TypeScript，并运行单元测试
 make e2e      # 通过命令行驱动开发版，检查生成的文件
-make format
+make format   # 格式化 Swift 和 TypeScript
+make lint     # 检查 TypeScript，并修正能自动修正的问题
 make install  # 构建 Release 版并复制到 /Applications
 ```
 
@@ -60,7 +61,7 @@ examples/plugins/       插件示例
 ## 更新 Bun 和 pi-ai
 
 - **pi-ai**：修改 [sidecar/package.json](sidecar/package.json) 中的版本，在 `sidecar` 中运行 `bun install`，再运行 `make test`。
-- **Bun**：修改 [bun.json](Packages/FooKit/Sources/Bun/Resources/bun.json) 中的 `version`、`url`、`sha256` 和 `size`，SHA-256 见 Bun 发布页的 `SHASUMS256.txt`。用户更新 Foo 后，下次使用时会重新下载。
+- **Bun**：修改 [bun.json](Packages/FooKit/Sources/Bun/Resources/bun.json) 中的 `version`、`url`、`sha256` 和 `size`，SHA-256 见 Bun 发布页的 `SHASUMS256.txt`。用户更新 Foo 后，下次使用时会重新下载。开发用的 Bun 要是同一个版本，否则 `make test`、`make format` 和 `make lint` 会报错。新版本可能改变格式和规则，更新后先运行 `make format` 和 `make lint`。
 
 ## 提交日志
 
