@@ -28,28 +28,33 @@ public final class ScreenshotModule: FooModule {
 
     public private(set) lazy var commands: [FooCommand] = [
         FooCommand(
-            id: "capture.area", title: tr("Area"), fullTitle: { tr("Capture Area") }, symbol: "rectangle.dashed",
-            hotKey: HotKey(settingText: "opt+cmd+4"), capturesPanel: true,
+            id: "capture.area", title: tr("Area"), fullTitle: { tr("Capture Area") },
+            panelTitle: { tr("Capture Area") }, symbol: "rectangle.dashed",
+            hotKey: HotKey(settingText: "opt+cmd+4"), capturesPanel: true, isInPanel: true,
         ) { [self] in try await captureArea() },
         FooCommand(
-            id: "capture.window", title: tr("Window"), fullTitle: { tr("Capture Window") }, symbol: "macwindow",
-            hotKey: HotKey(settingText: "opt+cmd+5"),
+            id: "capture.window", title: tr("Window"), fullTitle: { tr("Capture Window") },
+            panelTitle: { tr("Capture Window") }, symbol: "macwindow",
+            hotKey: HotKey(settingText: "opt+cmd+5"), isInPanel: true,
         ) { [self] in try await captureWindow() },
         FooCommand(
             id: "capture.screen", title: tr("Screen"), fullTitle: { tr("Capture Screen") },
+            panelTitle: { tr("Capture Screen") },
             symbol: "menubar.dock.rectangle",
             hotKey: HotKey(settingText: "opt+cmd+3"), capturesPanel: true,
         ) { [self] in try await captureScreen() },
         FooCommand(
             id: "capture.scroll", title: tr("Scrolling"), fullTitle: { tr("Capture Scrolling Page") },
+            panelTitle: { tr("Long Screenshot") },
             symbol: "arrow.up.and.down.text.horizontal",
         ) { [self] in try await captureScrolling() },
         FooCommand(
             id: "capture.text", title: tr("Text"), fullTitle: { tr("Copy Text from Screen") },
-            symbol: "text.viewfinder",
+            panelTitle: { tr("Copy Text") }, symbol: "text.viewfinder", isInPanel: true,
         ) { [self] in try await captureText() },
         FooCommand(
-            id: "capture.color", title: tr("Color"), fullTitle: { tr("Pick Color") }, symbol: "eyedropper",
+            id: "capture.color", title: tr("Color"), fullTitle: { tr("Pick Color") },
+            panelTitle: { tr("Pick Color") }, symbol: "eyedropper",
         ) { [self] in _ = try await pickColor() },
     ]
 
@@ -271,8 +276,14 @@ public final class ScreenshotModule: FooModule {
 
     // MARK: Interface
 
-    public var panelSection: AnyView? {
-        AnyView(ScreenshotPanelSection(commands: commands, pins: pins))
+    public var panelStatus: AnyView? {
+        AnyView(PinnedStatus(pins: pins))
+    }
+
+    public func panelOptions(for command: String) -> PanelOptions? {
+        // The others start at once, as they have a selection first.
+        guard ["capture.area", "capture.window", "capture.screen"].contains(command) else { return nil }
+        return PanelOptions(opensFirst: false) { TimerOptions(command: command) }
     }
 
     public var settingsPane: SettingsPane? {
@@ -454,58 +465,49 @@ public final class ScreenshotModule: FooModule {
     }
 }
 
-private struct ScreenshotPanelSection: View {
-    let commands: [FooCommand]
-    let pins: PinnedImages
+/// The same for every screenshot that can wait.
+private struct TimerOptions: View {
+    let command: String
     @State private var settings = SettingsStore.shared
+    @Environment(CommandRegistry.self) private var registry
 
     var body: some View {
-        PanelCard {
-            HStack {
-                Text(tr("Screenshot"))
-                    .font(.headline)
-                    .accessibilityAddTraits(.isHeader)
-                Spacer()
-                timer
-            }
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 3), spacing: 12) {
-                ForEach(commands) { PanelButton($0) }
-            }
-            if !pins.pins.isEmpty { pinControls }
-        }
-    }
-
-    private var timer: some View {
-        Menu {
+        VStack(alignment: .leading, spacing: 12) {
             Picker(tr("Timer"), selection: settings.binding(.screenshotDelay)) {
                 Text(tr("No Timer")).tag(0)
                 ForEach([3, 5, 10], id: \.self) { Text(tr("\($0) seconds")).tag($0) }
             }
-            .pickerStyle(.inline)
-        } label: {
-            let delay = settings[.screenshotDelay]
-            Label(delay == 0 ? tr("Timer") : tr("\(delay) seconds"), systemImage: "timer")
-                .font(.caption)
-        }
-        .menuStyle(.button)
-        .buttonStyle(.plain)
-        .foregroundStyle(settings[.screenshotDelay] == 0 ? AnyShapeStyle(.secondary) : AnyShapeStyle(.tint))
-        .fixedSize()
-    }
-
-    private var pinControls: some View {
-        HStack {
-            Label(tr("\(pins.pins.count) pinned"), systemImage: "pin.fill")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            Spacer()
-            if pins.clickThroughCount > 0 {
-                Button(tr("Make Clickable"), action: pins.restoreInteraction)
+            .pickerStyle(.segmented)
+            .buttonSizing(.flexible)
+            .labelsHidden()
+            HStack {
+                Spacer()
+                Button(tr("Capture")) { registry.run(command) }
+                    .buttonStyle(.glassProminent)
+                    .controlSize(.large)
             }
-            Button(tr("Close All"), action: pins.closeAll)
         }
-        .controlSize(.small)
-        .buttonStyle(.bordered)
-        .buttonBorderShape(.capsule)
+    }
+}
+
+private struct PinnedStatus: View {
+    let pins: PinnedImages
+
+    var body: some View {
+        if !pins.pins.isEmpty {
+            PanelCard {
+                HStack {
+                    Label(tr("\(pins.pins.count) pinned"), systemImage: "pin.fill")
+                    Spacer()
+                    if pins.clickThroughCount > 0 {
+                        Button(tr("Make Clickable"), action: pins.restoreInteraction)
+                    }
+                    Button(tr("Close All"), action: pins.closeAll)
+                }
+                .controlSize(.small)
+                .buttonStyle(.bordered)
+                .buttonBorderShape(.capsule)
+            }
+        }
     }
 }

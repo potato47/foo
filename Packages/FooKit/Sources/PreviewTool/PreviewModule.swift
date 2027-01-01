@@ -20,7 +20,10 @@ public final class PreviewModule: FooModule {
             id: "preview.selection", title: tr("Preview Finder Selection"), symbol: "eye",
             hotKey: HotKey(settingText: "opt+cmd+7"),
         ) { [self] in try await open(FinderSelection.files()) },
-        FooCommand(id: "preview.open", title: tr("Open File…"), symbol: "doc.viewfinder") { [self] in
+        FooCommand(
+            id: "preview.open", title: tr("Open File…"), panelTitle: { tr("Preview File") },
+            symbol: "doc.viewfinder", isInPanel: true,
+        ) { [self] in
             try await choose()
         },
     ]

@@ -32,40 +32,31 @@ public enum PanelMetrics {
     public static let cardRadius: CGFloat = 22
 }
 
-/// A round button with a label below, as in Control Center.
-public struct PanelButton: View {
-    private let command: FooCommand
-    @Environment(CommandRegistry.self) private var registry
+/// A round symbol with a label below, as in Control Center.
+public struct PanelButtonLabel: View {
+    private let title: String
+    private let symbol: String
 
-    public init(_ command: FooCommand) {
-        self.command = command
+    public init(_ title: String, symbol: String) {
+        self.title = title
+        self.symbol = symbol
     }
 
     public var body: some View {
-        Button {
-            registry.run(command.id)
-        } label: {
-            VStack(spacing: 6) {
-                Image(systemName: command.symbol)
-                    .font(.system(size: 17, weight: .medium))
-                    .frame(width: 44, height: 44)
-                    .background(.quaternary, in: .circle)
-                Text(command.title)
-                    .font(.caption)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-            }
-            .frame(maxWidth: .infinity)
-            .contentShape(.rect)
+        VStack(spacing: 6) {
+            Image(systemName: symbol)
+                .font(.system(size: 17, weight: .medium))
+                .frame(width: 44, height: 44)
+                .background(.quaternary, in: .circle)
+            Text(verbatim: title)
+                .font(.caption)
+                .multilineTextAlignment(.center)
+                .lineLimit(2)
+                .minimumScaleFactor(0.9)
+                .fixedSize(horizontal: false, vertical: true)
         }
-        .buttonStyle(PanelButtonStyle())
-        .help(helpText)
-        .accessibilityLabel(command.title)
-    }
-
-    private var helpText: String {
-        guard let hotKey = registry.hotKey(for: command) else { return command.title }
-        return "\(command.title)  \(hotKey.displayText)"
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .contentShape(.rect)
     }
 }
 

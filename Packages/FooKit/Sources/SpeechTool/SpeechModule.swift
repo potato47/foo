@@ -1,5 +1,6 @@
 import FooCore
 import FooProtocol
+import FooUI
 import Foundation
 import OSLog
 import SwiftUI
@@ -43,6 +44,10 @@ public final class SpeechModule: FooModule {
             id: "speech.stop", title: tr("Stop Speaking"), symbol: "speaker.slash", isInMenu: false,
             isAvailable: { [unowned self] in isSpeaking },
         ) { [unowned self] in stopSpeaking() }]
+    }
+
+    public var panelStatus: AnyView? {
+        AnyView(SpeechStatus(speech: self))
     }
 
     public var settingsPane: SettingsPane? {
@@ -127,5 +132,25 @@ public final class SpeechModule: FooModule {
             rate: command.rate ?? settings[.speechRate],
             volume: command.volume,
         )
+    }
+}
+
+private struct SpeechStatus: View {
+    let speech: SpeechModule
+
+    var body: some View {
+        if speech.isSpeaking {
+            PanelCard {
+                HStack {
+                    Label(tr("Speaking"), systemImage: "speaker.wave.2.fill")
+                    Spacer()
+                    Button(tr("Stop"), systemImage: "stop.fill", action: speech.stopSpeaking)
+                        .labelStyle(.iconOnly)
+                        .buttonBorderShape(.circle)
+                        .controlSize(.large)
+                        .glassButton()
+                }
+            }
+        }
     }
 }

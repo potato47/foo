@@ -138,6 +138,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         settings.register(.language)
         settings.register(.appearance)
         settings.register(.playsSounds)
+        settings.register(.panelCommands)
         // Not `allowsCommandLine`, so that nobody but the user can open the command line.
 
         router.handle(StatusCommand.self) { [unowned self] _, caller in

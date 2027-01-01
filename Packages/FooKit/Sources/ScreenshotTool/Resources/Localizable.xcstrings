@@ -232,6 +232,17 @@
         }
       }
     },
+    "Copy Text" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "识别文字"
+          }
+        }
+      }
+    },
     "Copy Text from Screen" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -327,6 +338,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "鼠标穿透"
+          }
+        }
+      }
+    },
+    "Long Screenshot" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "截取长图"
           }
         }
       }

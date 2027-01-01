@@ -20,7 +20,7 @@ final class PluginCommands {
                 fullTitle: { plugin.manifest.fullTitle(command.title) },
                 symbol: NSImage.existingSymbol(command.symbol) ?? plugin.manifest.symbol,
                 // A plugin may have many, and the panel is small.
-                isInMenu: command.isInPanel,
+                isInMenu: command.isInPanel, isInPanel: command.isInPanel,
             ) { [weak self] in await self?.start(command, of: plugin) }
         }
     }

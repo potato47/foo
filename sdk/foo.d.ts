@@ -48,7 +48,7 @@ declare module "foo" {
     symbol?: string;
     /** For the callers of `foo plugin run`. */
     description?: string;
-    /** Also in the panel of Foo. */
+    /** In the panel of Foo from the start. The user can add and remove any command there. */
     inPanel?: boolean;
     /** Only `foo plugin run` prints a text. `copy` and `toast` are for the user. */
     run(

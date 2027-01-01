@@ -11,13 +11,15 @@ public struct FooCommand: Identifiable {
     public let defaultHotKey: HotKey?
     /// The shortcut leaves the menu bar panel open, so that it can be captured.
     public let capturesPanel: Bool
-    /// Whether the panel and the menu of the icon show it. The search and the
-    /// shortcuts always do.
+    /// Whether the menu of the icon shows it. The search and the shortcuts always do.
     public let isInMenu: Bool
+    /// Whether the panel shows it until the user decides otherwise. Most are only offered there.
+    public let isInPanel: Bool
     /// Whether it can have a shortcut. Something that is only there for a while cannot.
     public let isLasting: Bool
     private let makeTitle: () -> String
     private let makeFullTitle: (() -> String)?
+    private let makePanelTitle: (() -> String)?
     private let checkAvailability: () -> Bool
     private let checkWindow: () -> Bool
     /// Without `@MainActor`, an action without `await` would run on another thread.
@@ -27,10 +29,12 @@ public struct FooCommand: Identifiable {
         id: String,
         title: @autoclosure @escaping () -> String,
         fullTitle: (() -> String)? = nil,
+        panelTitle: (() -> String)? = nil,
         symbol: String,
         hotKey: HotKey? = nil,
         capturesPanel: Bool = false,
         isInMenu: Bool = true,
+        isInPanel: Bool = false,
         isLasting: Bool = true,
         isAvailable: @escaping () -> Bool = { true },
         hasOpenWindow: @escaping () -> Bool = { false },
@@ -41,9 +45,11 @@ public struct FooCommand: Identifiable {
         self.defaultHotKey = hotKey
         self.capturesPanel = capturesPanel
         self.isInMenu = isInMenu
+        self.isInPanel = isInPanel
         self.isLasting = isLasting
         self.makeTitle = title
         self.makeFullTitle = fullTitle
+        self.makePanelTitle = panelTitle
         self.checkAvailability = isAvailable
         self.checkWindow = hasOpenWindow
         self.action = action
@@ -57,6 +63,11 @@ public struct FooCommand: Identifiable {
     /// The title where nothing around it tells which tool the command belongs to.
     public var fullTitle: String {
         makeFullTitle?() ?? title
+    }
+
+    /// A short title for the panel, next to commands of other tools.
+    public var panelTitle: String {
+        makePanelTitle?() ?? title
     }
 
     /// Whether the command does something in the current state.
@@ -118,12 +129,29 @@ public struct StatusIndicator: Equatable {
     }
 }
 
+/// What the user can choose in the panel before a command runs.
+public struct PanelOptions {
+    /// A click on the command shows the options, which then have a button to run it.
+    /// Otherwise, only its menu leads to them.
+    public let opensFirst: Bool
+    public let content: AnyView
+
+    public init(opensFirst: Bool, @ViewBuilder content: () -> some View) {
+        self.opensFirst = opensFirst
+        self.content = AnyView(content())
+    }
+}
+
 /// One tool. The app shell knows modules only through this protocol.
 public protocol FooModule: AnyObject {
     var id: String { get }
     var commands: [FooCommand] { get }
-    /// The section of the menu bar panel.
+    /// A card at the top of the menu bar panel. It is empty unless something is going
+    /// on that the user may want to end or look at, such as a recording.
+    var panelStatus: AnyView? { get }
+    /// A card below the commands. Only for content, as commands have their place above.
     var panelSection: AnyView? { get }
+    func panelOptions(for command: String) -> PanelOptions?
     var settingsPane: SettingsPane? { get }
     var statusIndicator: StatusIndicator? { get }
     /// Adds the handlers for the command line tool and the names of settings.
@@ -133,6 +161,14 @@ public protocol FooModule: AnyObject {
 }
 
 public extension FooModule {
+    var panelStatus: AnyView? {
+        nil
+    }
+
+    func panelOptions(for _: String) -> PanelOptions? {
+        nil
+    }
+
     var panelSection: AnyView? {
         nil
     }

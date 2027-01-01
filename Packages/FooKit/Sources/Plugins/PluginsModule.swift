@@ -10,6 +10,8 @@ import SwiftUI
 /// Only the settings window turns a plugin on. A command for this would let any
 /// caller run a program through Foo.
 public final class PluginsModule: FooModule {
+    public static let manageCommand = "plugins.manage"
+
     public let id = "plugins"
     let store: PluginStore
     let host: PluginHost
@@ -76,19 +78,19 @@ public final class PluginsModule: FooModule {
         offered + [manage]
     }
 
-    fileprivate var offered: [FooCommand] {
+    private var offered: [FooCommand] {
         store.enabled.flatMap { runner.commands(of: $0) + host.windows.commands(of: $0) }
     }
 
     /// Only opens the settings, because nothing else may turn a plugin on.
     private var manage: FooCommand {
-        FooCommand(id: "plugins.manage", title: tr("Manage Plugins…"), symbol: "puzzlepiece.extension") { [self] in
+        FooCommand(id: Self.manageCommand, title: tr("Manage Plugins…"), symbol: "puzzlepiece.extension") { [self] in
             showInstalled()
         }
     }
 
-    public var panelSection: AnyView? {
-        AnyView(PluginsPanelSection(module: self))
+    public var panelStatus: AnyView? {
+        AnyView(PluginsStatus(module: self))
     }
 
     public var settingsPane: SettingsPane? {
@@ -319,38 +321,16 @@ public final class PluginsModule: FooModule {
     }
 }
 
-private struct PluginsPanelSection: View {
+private struct PluginsStatus: View {
     let module: PluginsModule
 
     var body: some View {
-        let commands = module.offered.filter(\.isInMenu)
-        PanelCard {
-            HStack {
-                Text(tr("Plugins"))
-                    .font(.headline)
-                    .accessibilityAddTraits(.isHeader)
-                Spacer()
-                // In the grid, it would take a row of its own after three plugins.
-                Button(action: module.showInstalled) {
-                    Label(tr("Manage"), systemImage: "puzzlepiece.extension")
-                        .font(.caption)
-                        .contentShape(.rect)
-                }
-                .buttonStyle(.plain)
-                .foregroundStyle(.secondary)
-                .accessibilityLabel(tr("Manage Plugins…"))
-            }
-            if !commands.isEmpty {
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 3), spacing: 12) {
-                    ForEach(commands) { PanelButton($0) }
-                }
-            }
-            if let notice {
+        if let notice {
+            PanelCard {
                 Button(action: module.showInstalled) {
                     Label { Text(verbatim: notice.text) } icon: {
                         Image(systemName: notice.symbol).foregroundStyle(notice.color)
                     }
-                    .font(.callout)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(.rect)
                 }

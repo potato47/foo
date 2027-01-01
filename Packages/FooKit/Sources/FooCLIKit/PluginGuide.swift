@@ -193,9 +193,10 @@ enum PluginGuide {
 
     ## Commands, interfaces and functions
 
-    - `foo.command`: the user starts it from the search, with a shortcut, or with `inPanel` from the panel of Foo. It takes no
-      arguments; ask with `foo.ui.input` and the like. `{ copy }` copies a text, `{ toast }` shows it for a moment, and
-      a string is only for `foo plugin run`. The user sees an error. A command runs only once at a time.
+    - `foo.command`: the user starts it from the search, with a shortcut, or from the panel of Foo, where `inPanel` puts it
+      from the start. It takes no arguments; ask with `foo.ui.input` and the like. `{ copy }` copies a text, `{ toast }`
+      shows it for a moment, and a string is only for `foo plugin run`. The user sees an error. A command runs only once
+      at a time.
     - `foo.interface`: `foo plugin call` starts it, and `foo plugin list <id>` shows its `description` and `arguments`, which are
       all that a caller knows. Foo checks the arguments and fills in the defaults. Answer with JSON, at most 4 MB. To return
       a file, write it and return its path.
@@ -415,8 +416,8 @@ enum PluginGuide {
 
     ## 指令、接口和函数
 
-    - `foo.command`：由用户从搜索或用快捷键启动，加上 `inPanel` 时也在 Foo 的面板中。它没有参数，需要时用 `foo.ui.input`
-      等提问。`{ copy }` 复制文字，`{ toast }` 短暂显示，字符串只供 `foo plugin run` 使用。出错时用户会看到错误。同一条
+    - `foo.command`：由用户从搜索或用快捷键启动，也可以由用户加到 Foo 的面板中，加上 `inPanel` 时默认就在。
+      它没有参数，需要时用 `foo.ui.input` 等提问。`{ copy }` 复制文字，`{ toast }` 短暂显示，字符串只供 `foo plugin run` 使用。出错时用户会看到错误。同一条
       指令同时只运行一次。
     - `foo.interface`：由 `foo plugin call` 调用。`foo plugin list <id>` 显示它的 `description` 和 `arguments`，调用方
       只知道这些。Foo 检查参数并填入默认值。用 JSON 回答，最大 4 MB。要返回文件时，写入文件并返回路径。

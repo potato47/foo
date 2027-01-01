@@ -411,6 +411,17 @@
         }
       }
     },
+    "Preview File" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "预览文件"
+          }
+        }
+      }
+    },
     "Preview Finder Selection" : {
       "extractionState" : "manual",
       "localizations" : {

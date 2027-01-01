@@ -30,8 +30,10 @@ public final class RecordingModule: FooModule {
         FooCommand(
             id: "record.toggle",
             title: self.controller.state == .idle ? tr("Start Recording") : tr("Stop Recording"),
+            // The panel shows the options first.
+            panelTitle: { [self] in controller.state == .idle ? tr("Screen Recording") : tr("Stop Recording") },
             symbol: "record.circle",
-            hotKey: HotKey(settingText: "opt+cmd+6"),
+            hotKey: HotKey(settingText: "opt+cmd+6"), isInPanel: true,
         ) { [self] in try await toggle() },
         FooCommand(
             id: "record.pause",
@@ -105,8 +107,13 @@ public final class RecordingModule: FooModule {
 
     // MARK: Interface
 
-    public var panelSection: AnyView? {
-        AnyView(RecordingPanelSection(controller: controller, module: self))
+    public var panelStatus: AnyView? {
+        AnyView(RecordingStatusCard(controller: controller))
+    }
+
+    public func panelOptions(for command: String) -> PanelOptions? {
+        guard command == "record.toggle", [.idle, .preparing].contains(controller.state) else { return nil }
+        return PanelOptions(opensFirst: true) { RecordingOptions(controller: controller) }
     }
 
     public var settingsPane: SettingsPane? {
@@ -234,23 +241,12 @@ public final class RecordingModule: FooModule {
     }
 }
 
-private struct RecordingPanelSection: View {
+private struct RecordingOptions: View {
     let controller: RecordingController
-    let module: RecordingModule
     @State private var settings = SettingsStore.shared
     @Environment(CommandRegistry.self) private var registry
 
     var body: some View {
-        PanelCard(tr("Screen Recording")) {
-            switch controller.state {
-            case .idle, .preparing: setup
-            case .recording, .paused, .finishing: controls
-            }
-        }
-        .animation(.snappy(duration: 0.25), value: controller.state)
-    }
-
-    private var setup: some View {
         VStack(spacing: 12) {
             Picker(tr("Record"), selection: settings.binding(.recordingTarget)) {
                 Text(tr("Screen")).tag(RecordingTarget.screen)
@@ -290,6 +286,18 @@ private struct RecordingPanelSection: View {
                 .controlSize(.large)
                 .disabled(controller.state == .preparing)
             }
+        }
+    }
+}
+
+private struct RecordingStatusCard: View {
+    let controller: RecordingController
+    @Environment(CommandRegistry.self) private var registry
+
+    var body: some View {
+        switch controller.state {
+        case .idle, .preparing: EmptyView()
+        case .recording, .paused, .finishing: PanelCard { controls }
         }
     }
 

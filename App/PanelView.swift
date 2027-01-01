@@ -1,9 +1,12 @@
 import FooCore
 import FooUI
+import Launcher
+import Plugins
 import SwiftUI
 import Updates
 
-/// The panel below the menu bar icon, with one section for each tool.
+/// The panel below the menu bar icon: what is going on, the commands that the user
+/// has chosen, and what the tools have to show.
 struct PanelView: View {
     /// Space around the cards for the shadow of the glass.
     static let margin: CGFloat = 24
@@ -15,6 +18,9 @@ struct PanelView: View {
     var body: some View {
         GlassEffectContainer(spacing: PanelMetrics.spacing) {
             VStack(spacing: PanelMetrics.spacing) {
+                search
+                ForEach(registry.modules.indices, id: \.self) { registry.modules[$0].panelStatus }
+                PanelCommands()
                 ForEach(registry.modules.indices, id: \.self) { registry.modules[$0].panelSection }
                 footer
             }
@@ -26,19 +32,38 @@ struct PanelView: View {
         .onGeometryChange(for: CGSize.self, of: \.size, action: didResize)
     }
 
-    private var footer: some View {
-        HStack {
-            Button {
-                close()
-                SettingsWindow.show()
-            } label: {
-                Label(tr("Settings…"), systemImage: "gearshape")
-                    .padding(.horizontal, 14)
-                    .frame(height: 34)
-                    .panelGlass(in: .capsule)
-                    .contentShape(.capsule)
+    /// Opens the search field, which has all commands.
+    @ViewBuilder private var search: some View {
+        if let command = registry.command(LauncherModule.showCommand) {
+            Button { registry.run(command.id) } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: command.symbol)
+                    Text(verbatim: command.title)
+                    Spacer()
+                    if let hotKey = registry.hotKey(for: command) {
+                        Text(verbatim: hotKey.displayText).font(.caption)
+                    }
+                }
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 14)
+                .frame(height: 38)
+                .panelGlass(in: .capsule)
+                .contentShape(.capsule)
             }
             .buttonStyle(PanelButtonStyle())
+            .accessibilityLabel(command.title)
+        }
+    }
+
+    private var footer: some View {
+        HStack {
+            footerButton(tr("Settings…"), symbol: "gearshape") {
+                close()
+                SettingsWindow.show()
+            }
+            footerButton(tr("Plugins"), symbol: "puzzlepiece.extension") {
+                registry.run(PluginsModule.manageCommand)
+            }
             Spacer()
             if let version = Updater.shared.availableVersion {
                 Button {
@@ -84,5 +109,24 @@ struct PanelView: View {
             .fixedSize()
             .accessibilityLabel(tr("More"))
         }
+    }
+
+    /// Without its title while there is an update, which needs the space.
+    private func footerButton(_ title: String, symbol: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Group {
+                if Updater.shared.availableVersion == nil {
+                    Label(title, systemImage: symbol).padding(.horizontal, 14)
+                } else {
+                    Image(systemName: symbol).frame(width: 34)
+                }
+            }
+            .frame(height: 34)
+            .panelGlass(in: .capsule)
+            .contentShape(.capsule)
+        }
+        .buttonStyle(PanelButtonStyle())
+        .help(title)
+        .accessibilityLabel(title)
     }
 }

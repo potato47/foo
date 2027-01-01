@@ -48,8 +48,10 @@ examples/plugins/       插件示例
 
 实现 `FooModule`，并在 [AppDelegate](App/AppDelegate.swift) 中加入模块列表。模块提供的内容会自动出现在各处：
 
-- `commands`：右键菜单、快捷键设置与搜索结果
-- `panelSection`：面板中的分区
+- `commands`：右键菜单、快捷键设置、搜索结果，以及面板中可供用户挑选的指令；设置 `isInPanel` 的默认就在面板中
+- `panelOptions(for:)`：指令在面板中的选项，例如录屏的范围和声音
+- `panelStatus`：面板顶部的卡片，只在有事情进行时显示，例如正在录屏
+- `panelSection`：指令下方的卡片，只用来显示内容，例如最近项目
 - `settingsPane`：设置窗口中的页面
 - `register(with:settings:)`：命令行请求，以及 `foo app config` 可读写的设置
 
