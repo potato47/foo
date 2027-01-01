@@ -71,9 +71,20 @@ public final class PluginsModule: FooModule {
         }
     }
 
-    /// What the plugins offer to the user, plugin by plugin.
+    /// What the plugins offer to the user, plugin by plugin, and the way to the plugins themselves.
     public var commands: [FooCommand] {
+        offered + [manage]
+    }
+
+    fileprivate var offered: [FooCommand] {
         store.enabled.flatMap { runner.commands(of: $0) + host.windows.commands(of: $0) }
+    }
+
+    /// Only opens the settings, because nothing else may turn a plugin on.
+    private var manage: FooCommand {
+        FooCommand(id: "plugins.manage", title: tr("Manage Plugins…"), symbol: "puzzlepiece.extension") { [self] in
+            showInstalled()
+        }
     }
 
     public var panelSection: AnyView? {
@@ -312,25 +323,38 @@ private struct PluginsPanelSection: View {
     let module: PluginsModule
 
     var body: some View {
-        let commands = module.commands.filter(\.isInMenu)
-        if !commands.isEmpty || notice != nil {
-            PanelCard(tr("Plugins")) {
-                if !commands.isEmpty {
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 3), spacing: 12) {
-                        ForEach(commands) { PanelButton($0) }
-                    }
-                }
-                if let notice {
-                    Button(action: module.showInstalled) {
-                        Label { Text(verbatim: notice.text) } icon: {
-                            Image(systemName: notice.symbol).foregroundStyle(notice.color)
-                        }
-                        .font(.callout)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+        let commands = module.offered.filter(\.isInMenu)
+        PanelCard {
+            HStack {
+                Text(tr("Plugins"))
+                    .font(.headline)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer()
+                // In the grid, it would take a row of its own after three plugins.
+                Button(action: module.showInstalled) {
+                    Label(tr("Manage"), systemImage: "puzzlepiece.extension")
+                        .font(.caption)
                         .contentShape(.rect)
-                    }
-                    .buttonStyle(PanelButtonStyle())
                 }
+                .buttonStyle(.plain)
+                .foregroundStyle(.secondary)
+                .accessibilityLabel(tr("Manage Plugins…"))
+            }
+            if !commands.isEmpty {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 3), spacing: 12) {
+                    ForEach(commands) { PanelButton($0) }
+                }
+            }
+            if let notice {
+                Button(action: module.showInstalled) {
+                    Label { Text(verbatim: notice.text) } icon: {
+                        Image(systemName: notice.symbol).foregroundStyle(notice.color)
+                    }
+                    .font(.callout)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(.rect)
+                }
+                .buttonStyle(PanelButtonStyle())
             }
         }
     }

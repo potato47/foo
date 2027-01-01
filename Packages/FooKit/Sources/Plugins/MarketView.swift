@@ -30,7 +30,7 @@ struct MarketView: View {
                         }
                         .labelsHidden()
                         .fixedSize()
-                        Button(tr("Manage…")) { actions.sheet = .sources }
+                        Button(tr("Manage") + "…") { actions.sheet = .sources }
                     } label: {
                         Text(tr("Source"))
                         Text(verbatim: source.place).textSelection(.enabled)
@@ -59,7 +59,7 @@ struct MarketView: View {
         } description: {
             Text(tr("Plugins come from sources that you add: an address, or a folder with your own plugins."))
         } actions: {
-            Button(sources.all.isEmpty ? tr("Add a Source") + "…" : tr("Manage…")) { actions.sheet = .sources }
+            Button(sources.all.isEmpty ? tr("Add a Source") + "…" : tr("Manage") + "…") { actions.sheet = .sources }
         }
         // A form gives it only the width of a label.
         .frame(maxWidth: .infinity)

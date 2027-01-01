@@ -93,15 +93,16 @@ struct PluginsModuleTests {
         let settings = try SettingsStore(defaults: #require(UserDefaults(suiteName: "foo-tests-\(UUID().uuidString)")))
         let registry = CommandRegistry(modules: [module], settings: settings)
         module.commandsDidChange = { registry.commandsDidChange() }
-        try await wait { registry.commands.count == 3 }
-        #expect(module.commands.map(\.id) == ["go", "wait", "fails"].map { "plugin.a/command/\($0)" })
-        #expect(module.commands.map(\.isInMenu) == [true, false, false])
+        try await wait { registry.commands.count == 4 }
+        #expect(module.commands.map(\.id) == ["go", "wait", "fails"]
+            .map { "plugin.a/command/\($0)" } + ["plugins.manage"])
+        #expect(module.commands.map(\.isInMenu) == [true, false, false, true])
         #expect(module.commands[0].title == "Go" && module.commands[0].fullTitle.contains("A"))
         let service = try #require(store.services["a"])
         try await service.tell("command.remove", ["id": .string("go")])
         try await wait { registry.command("plugin.a/command/go") == nil }
         try store.disable("a")
-        try await wait { registry.commands.isEmpty }
+        try await wait { registry.commands.map(\.id) == ["plugins.manage"] }
         await module.stop()
     }
 
@@ -209,14 +210,14 @@ struct PluginWindowTests {
         #expect(first.frame.isVisible && first.page.title == "A")
         #expect(first.frame.contentView?.bounds.size == CGSize(width: 300, height: 200 + PluginTitleBar.height))
         #expect(first.frame.styleMask.contains(.resizable) && first.frame is PluginFloatingWindow)
-        #expect(module.commands.map(\.id) == ["plugin.a/window/\(id)"])
+        #expect(module.commands.map(\.id) == ["plugin.a/window/\(id)", "plugins.manage"])
 
         try await tell("window.set", ["title": .string("New"), "width": .integer(400), "resizable": .boolean(false)])
         #expect(first.page.title == "New" && !first.frame.styleMask.contains(.resizable))
         #expect(first.frame.contentView?.bounds.width == 400)
 
         try await tell("window.hide")
-        #expect(!first.frame.isVisible && module.commands.isEmpty)
+        #expect(!first.frame.isVisible && module.commands.map(\.id) == ["plugins.manage"])
         try await tell("window.show")
         #expect(first.frame.isVisible)
         // The same name is the same window, with the same page.

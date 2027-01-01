@@ -700,6 +700,12 @@ struct MarketCommandTests {
         bench = try MarketBench()
     }
 
+    @Test func `leads the user to the installed plugins`() async throws {
+        bench.module.actions.page = .market
+        try await #require(bench.module.commands.last).action()
+        #expect(bench.openedSettings == 1 && bench.module.actions.page == .installed)
+    }
+
     @Test func `searches and installs`() async throws {
         try await bench.publish(MarketBench.manifest("a", "1.0.0", requires: ["lib": "1.0.0"]))
         try await bench.publish(MarketBench.manifest("lib", "1.0.0"))
