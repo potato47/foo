@@ -286,6 +286,29 @@ has "recognizes Chinese" $text "你好世界"
 has "recognizes standard input" "$($foo tool screenshot ocr - < $dir/window.png)" "Row 3"
 has "history" "$($foo tool screenshot history --limit 5)" $dir/area.heic
 
+print "Preview"
+if [[ $open_modules != *\"tool.preview\"* ]]; then
+    exits "not open" 6 $foo tool preview open $dir/window.png
+else
+    exits "file that does not exist" 64 $foo tool preview open $dir/none.png
+    # The windows stay open, so another run needs other names.
+    name=e2e-preview-$$
+    # Counts the windows with this title.
+    titled() { $foo tool screenshot windows | grep -c -- "$1\$" }
+    print 'let answer = 42' > $dir/$name.swift
+    cp $dir/window.png $dir/$name.png
+    exits "opens code" 0 $foo tool preview open $dir/$name.swift
+    sleep 1
+    is "window of the code" "$(titled $name.swift)" 1
+    exits "opens the same file" 0 $foo tool preview open $dir/$name.swift
+    is "still one window" "$(titled $name.swift)" 1
+    exits "opens an image" 0 $foo tool preview open $dir/$name.png
+    sleep 1
+    line=$($foo tool screenshot windows | grep -m1 "$name.png\$")
+    $foo tool screenshot window --window ${line%% *} -o $dir/preview.png >/dev/null
+    has "shows the image" "$($foo tool screenshot ocr $dir/preview.png)" "Hello Foo"
+fi
+
 print "Recordings"
 open_window 600 120 400 300 30 animate
 $foo tool recording start window --window $window --system-audio -o $dir/video.mov >/dev/null

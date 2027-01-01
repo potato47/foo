@@ -19,6 +19,7 @@ let package = Package(
         .library(name: "Annotation", targets: ["Annotation"]),
         .library(name: "ScreenshotTool", targets: ["ScreenshotTool"]),
         .library(name: "RecordingTool", targets: ["RecordingTool"]),
+        .library(name: "PreviewTool", targets: ["PreviewTool"]),
         .library(name: "Launcher", targets: ["Launcher"]),
         .library(name: "RemoteUI", targets: ["RemoteUI"]),
         .library(name: "Bun", targets: ["Bun"]),
@@ -76,6 +77,12 @@ let package = Package(
             resources: strings,
             swiftSettings: mainActor,
         ),
+        .target(
+            name: "PreviewTool",
+            dependencies: ["FooCore", "FooUI", "CaptureEngine"],
+            resources: strings,
+            swiftSettings: mainActor,
+        ),
         .target(name: "Launcher", dependencies: ["FooCore", "FooUI"], resources: strings, swiftSettings: mainActor),
         .target(name: "RemoteUI", dependencies: ["FooCore", "FooUI"], resources: strings, swiftSettings: mainActor),
         // Runs the programs of the two below.
@@ -106,6 +113,7 @@ let package = Package(
                 "Annotation",
                 "ScreenshotTool",
                 "RecordingTool",
+                "PreviewTool",
                 "Launcher",
                 "RemoteUI",
                 "Bun",

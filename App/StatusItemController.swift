@@ -10,8 +10,9 @@ final class StatusItemController {
     private let registry: CommandRegistry
     private let icon = StatusItemPanel(autosaveName: "Foo")
 
-    init(registry: CommandRegistry) {
+    init(registry: CommandRegistry, openFiles: @escaping ([URL]) -> Void) {
         self.registry = registry
+        icon.didReceiveFiles = openFiles
         icon.content = .init(
             margin: PanelView.margin,
             menu: { [unowned self] in menu },

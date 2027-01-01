@@ -6,6 +6,7 @@ extension APIModule {
         switch self {
         case .screenshot: tr("Screenshots")
         case .recording: tr("Recordings")
+        case .preview: tr("Preview of files")
         case .ui: tr("Questions")
         case .ai: tr("AI models")
         case .plugin: tr("Other plugins")
@@ -18,6 +19,7 @@ extension APIModule {
         switch self {
         case .screenshot: tr("It can take screenshots at any time, without asking you.")
         case .recording: tr("It can record the screen and sound at any time, without asking you.")
+        case .preview: tr("It can show you files and folders in a window. It does not get their content.")
         case .ui: tr("It can show messages and ask you questions.")
         case .ai: tr("It can send requests to AI models with your accounts, which may cost money.")
         case .plugin: tr("It can call, install, update, uninstall and restart other plugins, and run their commands.")

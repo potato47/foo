@@ -6,6 +6,7 @@ import CaptureUI
 import FooProtocol
 import Foundation
 @testable import Plugins
+import PreviewTool
 import RecordingTool
 import RemoteUI
 import ScreenshotTool
@@ -59,7 +60,9 @@ struct PluginGuideTests {
             usage: AIUsage(file: folder.appending(path: "usage.json")),
         )
         let modules: [any FooModule] = [
-            ScreenshotModule(), RecordingModule(), LibraryModule { _ in }, PluginsModule(store: plugins), ai,
+            ScreenshotModule(), RecordingModule(),
+            PreviewModule(tools: .init(annotate: { _ in }, copyText: { _ in }, trim: { _ in })), LibraryModule { _ in },
+            PluginsModule(store: plugins), ai,
             RemoteUIModule(isBlocked: { false }, willShow: {}),
         ]
         for module in modules {

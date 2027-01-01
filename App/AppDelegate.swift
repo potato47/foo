@@ -7,6 +7,7 @@ import FooProtocol
 import FooUI
 import Launcher
 import Plugins
+import PreviewTool
 import RecordingTool
 import RemoteUI
 import ScreenshotTool
@@ -23,6 +24,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let screenshots = ScreenshotModule()
     private(set) var recordings: RecordingModule!
     private(set) var plugins: PluginsModule!
+    private(set) var preview: PreviewModule!
+    /// Files to open that arrive before the modules exist.
+    private var waitingFiles: [URL] = []
 
     private let router = RemoteRouter()
     private var statusItem: StatusItemController!
@@ -37,6 +41,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             case .recording: recordings!.open(item)
             }
         }
+        preview = PreviewModule(tools: .init(
+            annotate: { [screenshots] in screenshots.annotate($0) },
+            copyText: { [screenshots] in try await screenshots.copyText(in: $0) },
+            trim: { [recordings] in recordings!.trim($0) },
+        ))
         let shell = ShellModule { [unowned self] in statusItem.toggle() }
         let launcher = LauncherModule {
             var actions = [LauncherModule.Action(id: "app.settings", title: tr("Settings…"), symbol: "gearshape") {
@@ -59,11 +68,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             willShow: { [unowned self] in statusItem.close() },
         )
         registry = CommandRegistry(modules: [
-            screenshots, recordings, plugins, AIModule(bun: bun.runtime), bun, library, launcher, remoteUI, shell,
+            screenshots, recordings, preview, plugins, AIModule(bun: bun.runtime), bun, library, launcher, remoteUI,
+            shell,
         ])
         launcher.registry = registry
         plugins.commandsDidChange = { [registry] in registry!.commandsDidChange() }
-        statusItem = StatusItemController(registry: registry)
+        statusItem = StatusItemController(registry: registry) { [unowned self] in openFiles($0) }
         registry.willRun = { [statusItem] id, keepsPanel in
             if id != LauncherModule.showCommand { launcher.close() }
             if id != ShellModule.panelCommand, !keepsPanel { statusItem!.close() }
@@ -77,6 +87,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         plugins.startChecking()
 
         if !SettingsStore.shared[.didOnboard] { Onboarding.show() }
+        openFiles(waitingFiles)
+    }
+
+    /// “Open With” in the Finder, and files on the icon in the Dock.
+    func application(_: NSApplication, open urls: [URL]) {
+        if preview == nil { waitingFiles += urls } else { openFiles(urls) }
+    }
+
+    private func openFiles(_ urls: [URL]) {
+        let files = urls.filter(\.isFileURL)
+        guard !files.isEmpty else { return }
+        Task {
+            do { try await preview.open(files) } catch { Self.present(error) }
+        }
     }
 
     /// macOS hides menu bar icons that do not fit, so opening the app again has

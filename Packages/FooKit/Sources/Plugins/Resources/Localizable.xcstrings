@@ -430,6 +430,17 @@
         }
       }
     },
+    "It can show you files and folders in a window. It does not get their content." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "它可以在窗口中向你显示文件和文件夹，但不会得到其中的内容。"
+          }
+        }
+      }
+    },
     "It can take screenshots at any time, without asking you." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -899,6 +910,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld 个插件无法运行"
+          }
+        }
+      }
+    },
+    "Preview of files" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "文件预览"
           }
         }
       }

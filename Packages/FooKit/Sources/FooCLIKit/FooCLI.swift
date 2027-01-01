@@ -4,7 +4,7 @@ import Foundation
 
 public struct FooCLI: AsyncParsableCommand {
     static let commands = CommandList(
-        .init(ToolCommand.self, .screenshot, .recording), .init(UI.self, .ui), .init(AI.self, .ai),
+        .init(ToolCommand.self, .screenshot, .recording, .preview), .init(UI.self, .ui), .init(AI.self, .ai),
         .init(Plugin.self), .init(AppCommand.self),
     )
 

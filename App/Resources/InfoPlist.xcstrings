@@ -1,6 +1,13 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "NSAppleEventsUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Foo asks the Finder which files are selected, only when you want to preview them." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "仅在你要预览访达中选中的文件时，Foo 才会向访达询问选中了哪些文件。" } }
+      }
+    },
     "NSAudioCaptureUsageDescription" : {
       "extractionState" : "manual",
       "localizations" : {

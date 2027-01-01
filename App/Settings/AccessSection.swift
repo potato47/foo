@@ -72,7 +72,7 @@ struct AccessSection: View {
 private extension APIModule {
     var isTool: Bool {
         switch self {
-        case .screenshot, .recording: true
+        case .screenshot, .recording, .preview: true
         case .ui, .ai, .plugin, .app: false
         }
     }
@@ -81,6 +81,7 @@ private extension APIModule {
         switch self {
         case .screenshot: tr("Screenshots")
         case .recording: tr("Recordings")
+        case .preview: tr("Preview")
         case .ui: tr("Questions")
         case .ai: tr("AI Models")
         case .plugin: tr("Plugins")
@@ -95,6 +96,7 @@ private extension APIModule {
             tr("Every program you run can then see the screen at any time. macOS does not ask again.")
         case .recording:
             tr("Every program you run can then record the screen and sound at any time. macOS does not ask again.")
+        case .preview: tr("Show you files and folders in a window.")
         case .ui: tr("Show messages and ask you something.")
         case .ai: tr("With your accounts, which may cost money.")
         case .plugin: tr(

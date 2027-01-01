@@ -873,6 +873,17 @@
         }
       }
     },
+    "Open…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开…"
+          }
+        }
+      }
+    },
     "Orange" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -979,6 +990,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "插件"
+          }
+        }
+      }
+    },
+    "Preview" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "预览"
+          }
+        }
+      }
+    },
+    "Preview a file" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "预览一个文件"
           }
         }
       }
@@ -1397,6 +1430,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "显示提醒，向你提问。"
+          }
+        }
+      }
+    },
+    "Show you files and folders in a window." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在窗口中向你显示文件和文件夹。"
           }
         }
       }

@@ -34,6 +34,19 @@ public final class StatusItemPanel: NSObject {
     public var content: Content?
     /// Runs for a click on the icon instead of opening the panel, if there is one.
     public var action: (() -> Void)?
+    /// Runs when files are dropped on the icon.
+    public var didReceiveFiles: (([URL]) -> Void)? {
+        didSet {
+            guard let button = item.button, target == nil else { return }
+            let target = FileDropTarget(frame: button.bounds)
+            target.autoresizingMask = [.width, .height]
+            target.didReceive = { [weak self] in self?.didReceiveFiles?($0) }
+            button.addSubview(target)
+            self.target = target
+        }
+    }
+
+    private weak var target: FileDropTarget?
     private var panel: FloatingPanel?
     private var anchor: (frame: CGRect, screen: NSScreen)?
     private var clicks: Any?
@@ -202,5 +215,44 @@ extension StatusItemPanel: @MainActor NSStatusItemExpandedInterfaceDelegate {
 
     public func statusItemDidEndExpandedInterfaceSession(_: NSStatusItem, animated: Bool) {
         dismiss(animated: animated)
+    }
+}
+
+/// Takes files, and leaves clicks to the button below it.
+private final class FileDropTarget: NSView {
+    var didReceive: ([URL]) -> Void = { _ in }
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        registerForDraggedTypes([.fileURL])
+    }
+
+    @available(*, unavailable) required init?(coder _: NSCoder) {
+        fatalError()
+    }
+
+    override func hitTest(_: NSPoint) -> NSView? {
+        nil
+    }
+
+    override func draggingEntered(_: any NSDraggingInfo) -> NSDragOperation {
+        (superview as? NSButton)?.highlight(true)
+        return .copy
+    }
+
+    override func draggingExited(_: (any NSDraggingInfo)?) {
+        (superview as? NSButton)?.highlight(false)
+    }
+
+    override func draggingEnded(_: any NSDraggingInfo) {
+        (superview as? NSButton)?.highlight(false)
+    }
+
+    override func performDragOperation(_ info: any NSDraggingInfo) -> Bool {
+        let options: [NSPasteboard.ReadingOptionKey: Any] = [.urlReadingFileURLsOnly: true]
+        let files = info.draggingPasteboard.readObjects(forClasses: [NSURL.self], options: options) as? [URL] ?? []
+        guard !files.isEmpty else { return false }
+        didReceive(files)
+        return true
     }
 }

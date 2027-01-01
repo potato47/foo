@@ -7,11 +7,12 @@
 public enum APIModule: String, Codable, Sendable, CaseIterable {
     case screenshot = "tool.screenshot"
     case recording = "tool.recording"
+    case preview = "tool.preview"
     case ui, ai, plugin, app
 
     /// Open to the command line until the user decides otherwise. The others show
     /// the screen, record sound or cost money.
-    public static let defaults: Set<APIModule> = [.ui, .plugin, .app]
+    public static let defaults: Set<APIModule> = [.preview, .ui, .plugin, .app]
 
     /// The command that contains the ones of this module.
     public var commandLine: String {

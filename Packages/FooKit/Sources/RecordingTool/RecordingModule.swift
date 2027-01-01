@@ -95,7 +95,12 @@ public final class RecordingModule: FooModule {
 
     /// Opens a recording from the history.
     public func open(_ item: CaptureItem) {
-        Task { await RecordingEditor.open(item.url) }
+        trim(item.url)
+    }
+
+    /// Opens any video in the editor, which writes a new file.
+    public func trim(_ url: URL) {
+        Task { await RecordingEditor.open(url) }
     }
 
     // MARK: Interface

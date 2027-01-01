@@ -33,6 +33,8 @@ enum MainMenu {
             item(tr("Quit Foo"), #selector(NSApplication.terminate), "q"),
         ]))
         menu.addItem(submenu(tr("File"), [
+            .action(tr("Open…"), key: "o") { AppDelegate.shared.registry.run("preview.open") },
+            .separator(),
             item(tr("Close Window"), #selector(NSWindow.performClose), "w"),
         ]))
         menu.addItem(submenu(tr("Edit"), [

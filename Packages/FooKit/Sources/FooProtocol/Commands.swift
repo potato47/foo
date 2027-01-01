@@ -429,6 +429,21 @@ public struct PinCommand: RemoteCommand, Codable {
     }
 }
 
+/// Shows files or folders in a window.
+public struct OpenPreviewCommand: RemoteCommand, Codable {
+    public typealias Response = Acknowledgement
+    public static let module = APIModule.preview
+    public static let action = "open"
+    public let paths: [String]
+    public init(paths: [String]) {
+        self.paths = paths
+    }
+
+    public var auditDetail: String? {
+        paths.first.map { paths.count == 1 ? $0 : "\($0) + \(paths.count - 1)" }
+    }
+}
+
 public struct PickColorCommand: RemoteCommand, Codable {
     public static let module = APIModule.screenshot
     public static let action = "color"

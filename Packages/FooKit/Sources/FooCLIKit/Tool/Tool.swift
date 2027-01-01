@@ -4,7 +4,9 @@ import Foundation
 
 /// The tools of Foo. A new one is another subcommand with a module of its own.
 struct ToolCommand: AsyncParsableCommand {
-    static let commands = CommandList(.init(Screenshot.self, .screenshot), .init(Recording.self, .recording))
+    static let commands = CommandList(
+        .init(Screenshot.self, .screenshot), .init(Recording.self, .recording), .init(Preview.self, .preview),
+    )
 
     static var configuration: CommandConfiguration {
         CommandConfiguration(

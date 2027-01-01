@@ -232,6 +232,11 @@ declare module "foo" {
         microphones: Method<{}, { id: string; name: string; isDefault: boolean }[]>;
         history: Method<{ limit?: number }, MediaFile[]>;
       };
+      /** Permission "tool.preview". */
+      preview: {
+        /** Shows files or folders to the user. All of them share a window. */
+        open: Method<{ paths: string[] }, {}>;
+      };
     };
     /** Permission "ui". Fails with "cancelled" when the user cancels. */
     ui: {

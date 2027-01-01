@@ -85,15 +85,30 @@ targets:
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
         NSHumanReadableCopyright: © 2026 semicoder.dev
+        # Foo shows files of any kind, but never becomes the default app by itself.
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: Files
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes:
+              - public.image
+              - public.audiovisual-content
+              - public.text
+              - com.adobe.pdf
+              - public.data
+              - public.folder
+        NSAppleEventsUsageDescription: Foo asks the Finder which files are selected, only when you want to preview them.
         NSMicrophoneUsageDescription: Foo records your microphone only while a recording with microphone audio is in progress.
         NSAudioCaptureUsageDescription: Foo records system audio only while a recording with system audio is in progress.
     entitlements:
       path: App/Foo.entitlements
       properties:
         com.apple.security.device.audio-input: true
+        # For the selection in the Finder.
+        com.apple.security.automation.apple-events: true
     dependencies:
       - package: FooKit
-        products: [FooProtocol, FooCore, FooUI, CaptureEngine, CaptureUI, Annotation, ScreenshotTool, RecordingTool, Launcher, RemoteUI, Bun, Plugins, AITool, Updates]
+        products: [FooProtocol, FooCore, FooUI, CaptureEngine, CaptureUI, Annotation, ScreenshotTool, RecordingTool, PreviewTool, Launcher, RemoteUI, Bun, Plugins, AITool, Updates]
       - target: FooCLI
         embed: true
         codeSign: true

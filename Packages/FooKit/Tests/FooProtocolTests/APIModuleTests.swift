@@ -14,6 +14,7 @@ struct APIModuleTests {
         #expect(APIModule.allCases.map(\.rawValue) == [
             "tool.screenshot",
             "tool.recording",
+            "tool.preview",
             "ui",
             "ai",
             "plugin",
@@ -39,6 +40,8 @@ struct APIModuleTests {
         #expect(capture.auditDetail == "area 0,0,800,600 → /tmp/a.png")
         capture.isTransient = true
         #expect(capture.auditDetail == "area 0,0,800,600")
+        #expect(OpenPreviewCommand(paths: ["/a"]).auditDetail == "/a")
+        #expect(OpenPreviewCommand(paths: ["/a", "/b", "/c"]).auditDetail == "/a + 2")
         #expect(RecordStartCommand(target: .screen(7)).auditDetail == "screen 7")
         #expect(ConfigSetCommand(key: "a.b", value: "secret").auditDetail == "a.b")
         #expect(call.auditDetail == "counter add")
@@ -100,11 +103,12 @@ struct HelpTests {
     }
 
     @Test(arguments: [["--help"], ["-h"], ["help"]]) func `lists what is open`(arguments: [String]) {
-        #expect(commands(in: help(arguments, open: APIModule.defaults)) == ["ui", "plugin", "app"])
+        #expect(commands(in: help(arguments, open: APIModule.defaults)) == ["tool", "ui", "plugin", "app"])
+        #expect(commands(in: help(["tool", "-h"], open: APIModule.defaults)) == ["preview"])
         #expect(commands(in: help(arguments, open: [.recording])) == ["tool", "plugin", "app"])
         #expect(commands(in: help(["tool", "-h"], open: [.recording])) == ["recording"])
         // The number of commands that are missing.
-        #expect(help(arguments, open: APIModule.defaults).contains("2"))
+        #expect(help(arguments, open: APIModule.defaults).contains("1"))
     }
 
     /// Without it, nobody would find the guide.

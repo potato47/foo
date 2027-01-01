@@ -252,11 +252,21 @@ public final class ScreenshotModule: FooModule {
 
     /// Opens a screenshot from the history.
     public func open(_ item: CaptureItem) {
+        annotate(item.url)
+    }
+
+    /// Opens any image in the editor. Saving asks for a place, so the file stays as it is.
+    public func annotate(_ url: URL) {
         do {
-            try edit(ImageFile.read(item.url), title: item.url.lastPathComponent)
+            try edit(ImageFile.read(url), title: url.lastPathComponent)
         } catch {
-            Toast.showError(tr("“\(item.url.lastPathComponent)” could not be opened."))
+            Toast.showError(tr("“\(url.lastPathComponent)” could not be opened."))
         }
+    }
+
+    /// Copies the text in an image file.
+    public func copyText(in url: URL) async throws {
+        try await copyText(in: readImage(url.path(percentEncoded: false)))
     }
 
     // MARK: Interface
