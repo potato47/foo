@@ -107,7 +107,7 @@ Refs #1
 1. 在 [project.yml](project.yml) 中提高 `MARKETING_VERSION` 和 `CURRENT_PROJECT_VERSION`。更新时比较的是后者，每次发布都必须增加。
 2. 在 `releases/<版本>.md` 中写更新说明，它会显示在更新窗口和 GitHub 上。
 3. 运行 `make e2e`，然后以 `chore(release): <版本>` 提交并推送 `main`。
-4. `make dist` 运行单元测试，构建、签名并公证安装包，结果在 `build/release/<版本>/`，此时尚未公开。
+4. `make dist` 运行单元测试，构建、签名并公证安装包，再为前 3 个已发布的版本生成增量包，结果在 `build/release/<版本>/`，此时尚未公开。更旧的版本更新时下载完整的安装包。
 5. `make publish` 推送标签并公开 Release，用户随后就能下载和更新。中断后可以重新运行。
 
 发布用的 Mac 需要 Developer ID 证书，以及钥匙串中的两项：

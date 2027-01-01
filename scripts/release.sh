@@ -28,11 +28,17 @@ notes=releases/$version.md
 out=build/release/$version
 # Only the files in this folder are published.
 feed=$out/feed
+# Copies of this many versions before it load only what has changed.
+deltas=3
+
+# GitHub remembers an answer for a while. Without this, installed copies would
+# get the one from before the release.
+fresh() { print -r -- "$1?$RANDOM$RANDOM" }
 
 check_source() {
     [[ -z $(git status --porcelain) ]] || die "there are uncommitted changes"
     [[ -s $notes ]] || die "$notes is missing"
-    [[ $(curl -sSL -o /dev/null -w '%{http_code}' https://github.com/$repository/releases/download/$tag/appcast.xml) == 404 ]] \
+    [[ $(curl -sSL -o /dev/null -w '%{http_code}' $(fresh https://github.com/$repository/releases/download/$tag/appcast.xml)) == 404 ]] \
         || die "$tag is already published"
     # An interrupted run may have pushed the tag already.
     local tagged=$(tagged_commit)
@@ -55,13 +61,40 @@ push_tag() {
 check_build_number() {
     local url=https://github.com/$repository/releases/latest/download/appcast.xml
     local response code published
-    response=$(curl -sSL -w '\n%{http_code}' $url)
+    response=$(curl -sSL -w '\n%{http_code}' $(fresh $url))
     code=${response##*$'\n'}
     [[ $code == 404 ]] && return
     [[ $code == 200 ]] || die "cannot read the published appcast (HTTP $code)"
     published=$(print -r -- $response | sed -nE 's/.*<sparkle:version>([0-9]+)<.*/\1/p' | sort -n | tail -1)
     [[ -n $published ]] || die "the published appcast has no version"
     (( build > published )) || die "the build number must be higher than $published"
+}
+
+# Foo.dmg gets an appcast and the differences to the versions before it. Sparkle
+# loads the whole image when there is none for a copy, or when it does not fit.
+make_appcast() {
+    local work=$out/appcast published previous file signature
+    rm -rf $work
+    mkdir -p $work
+    # On its own line, so that a failure ends the script.
+    published=$(gh release list -R $repository --exclude-drafts --exclude-pre-releases -L $((deltas + 1)) \
+        --json tagName -q "[.[].tagName | select(. != \"$tag\")][:$deltas][]")
+    for previous in ${(f)published}; do
+        gh release download $previous -R $repository -p Foo.dmg -O $work/Foo-$previous.dmg
+    done
+    cp $feed/Foo.dmg $work/Foo.dmg
+    cp $notes $work/Foo.md
+    $sparkle/generate_appcast --account $account --embed-release-notes --maximum-versions 1 --maximum-deltas $deltas \
+        --download-url-prefix https://github.com/$repository/releases/download/$tag/ \
+        --link https://github.com/$repository $work
+    grep -q "<sparkle:version>$build<" $work/appcast.xml || die "the appcast does not contain build $build"
+    mv $work/appcast.xml $work/*.delta(N) $feed/
+
+    for file in $feed/Foo.dmg $feed/*.delta(N); do
+        signature=$(sed -nE "s|.*<enclosure url=\"[^\"]*/${file:t}\".*sparkle:edSignature=\"([^\"]+)\".*|\1|p" $feed/appcast.xml)
+        swift scripts/verify-update.swift $(plutil -extract SUPublicEDKey raw $out/export/Foo.app/Contents/Info.plist) \
+            "$signature" $file
+    done
 }
 
 dist() {
@@ -103,17 +136,11 @@ dist() {
     spctl --assess --type execute $out/export/Foo.app
 
     step "Sign the appcast"
-    cp $notes $feed/Foo.md
-    $sparkle/generate_appcast --account $account --embed-release-notes --maximum-deltas 0 \
-        --download-url-prefix https://github.com/$repository/releases/download/$tag/ \
-        --link https://github.com/$repository $feed
-    grep -q "<sparkle:version>$build<" $feed/appcast.xml || die "the appcast does not contain build $build"
-    swift scripts/verify-update.swift $(plutil -extract SUPublicEDKey raw $out/export/Foo.app/Contents/Info.plist) \
-        $(sed -nE 's/.*<enclosure .*sparkle:edSignature="([^"]+)".*/\1/p' $feed/appcast.xml) $feed/Foo.dmg
+    make_appcast
 
     git rev-parse HEAD > $out/commit
-    step "Ready: $feed/Foo.dmg"
-    shasum -a 256 $feed/Foo.dmg
+    step "Ready: $feed"
+    (cd $feed && shasum -a 256 *)
 }
 
 publish() {
@@ -129,9 +156,9 @@ publish() {
     # interrupted run may have left one.
     gh release view $tag -R $repository >/dev/null 2>&1 \
         || gh release create $tag -R $repository --verify-tag --draft --title "Foo $version" --notes-file $notes
-    gh release upload $tag -R $repository --clobber $feed/Foo.dmg $feed/appcast.xml
+    gh release upload $tag -R $repository --clobber $feed/*
     local file expected
-    for file in Foo.dmg appcast.xml; do
+    for file in $feed/*(:t); do
         expected=sha256:$(shasum -a 256 $feed/$file | cut -d' ' -f1)
         [[ $(gh release view $tag -R $repository --json assets -q ".assets[] | select(.name == \"$file\").digest") == $expected ]] \
             || die "$file was not uploaded correctly. The release is still a draft."
