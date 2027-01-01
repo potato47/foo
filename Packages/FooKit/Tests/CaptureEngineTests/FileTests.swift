@@ -191,3 +191,22 @@ struct TextRecognitionTests {
         #expect(text.matches(of: /你好世界/).count == 75)
     }
 }
+
+struct PhotoTests {
+    /// Cameras store the pixels as they were read, with a note how to turn them.
+    @Test func `turns photos`() throws {
+        let context = try #require(CGContext(
+            data: nil, width: 40, height: 20, bitsPerComponent: 8, bytesPerRow: 0,
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue,
+        ))
+        let url = FileManager.default.temporaryDirectory.appending(path: "foo-photo-\(UUID().uuidString).jpg")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let destination = try #require(CGImageDestinationCreateWithURL(url as CFURL, "public.jpeg" as CFString, 1, nil))
+        try CGImageDestinationAddImage(
+            destination, #require(context.makeImage()), [kCGImagePropertyOrientation: 6] as CFDictionary,
+        )
+        #expect(CGImageDestinationFinalize(destination))
+        let image = try ImageFile.read(url).image
+        #expect(image.width == 20 && image.height == 40)
+    }
+}

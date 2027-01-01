@@ -50,8 +50,16 @@ public enum ImageFile {
 
     public static func read(_ url: URL) throws -> CapturedImage {
         guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
-              let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { throw Failure.unreadable }
+              var image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { throw Failure.unreadable }
         let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]
+        // Photos are stored as the camera saw them, with a note how to turn them.
+        if let orientation = properties?[kCGImagePropertyOrientation] as? Int, orientation != 1,
+           let turned = CGImageSourceCreateThumbnailAtIndex(source, 0, [
+               kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true,
+               kCGImageSourceThumbnailMaxPixelSize: max(image.width, image.height),
+           ] as CFDictionary) {
+            image = turned
+        }
         let dpi = properties?[kCGImagePropertyDPIWidth] as? Double ?? 72
         return CapturedImage(image: image, scale: max(1, (dpi / 72).rounded()))
     }
